@@ -138,7 +138,7 @@ Trace parser ──► Step scorer (small ML model, no LLM) ──► top-k susp
 | Item | Cost |
 |---|---|
 | Development and debugging | Free tiers (Groq, Gemini) and free Colab/Kaggle for training |
-| Final frozen experiments | **≤ US $40 total** paid API spend (hard cap), estimated at about $25 |
+| Final frozen experiments | **≤ US $20 total** paid API spend (hard cap, enforced in code); the strong model runs on the free tier wherever possible |
 | Hosting | Free tiers |
 | Docker | Not required |
 
@@ -179,24 +179,23 @@ Trace parser ──► Step scorer (small ML model, no LLM) ──► top-k susp
 |---|---|
 | The router saves little cost | Report the cost–accuracy curve honestly as a negative result; the comparison of baselines still stands |
 | Similar work is published before March | Re-check on 1 Feb; refocus the paper on whether filter and router savings stack, which is a replication-plus-extension study |
-| API costs grow | Free tiers for all development; offline threshold sweeps; $40 hard cap; smaller test samples |
+| API costs grow | Free tiers for all development; offline threshold sweeps; $20 hard cap enforced in code; smaller test samples |
 | Models are deprecated during the project | Freeze model IDs; run all final experiments within one 2-week window |
 | Injected faults are too easy to detect | Admissibility checks (no error strings, plausible wording); report the rule-based baseline on them |
 | Time runs short | The paper (RQ1 + RQ2) comes first; the dashboard and RQ3 are reduced if needed |
 
-## 14. Provisional tech stack (final choice in the technical specification)
+## 14. Tech stack (details in the technical specification)
 
 | Area | Choice |
 |---|---|
 | Backend, ML and agents | Python |
 | Cheap LLM | Groq `openai/gpt-oss-20b` |
-| Strong LLM | Gemini Pro- or Flash-tier model, exact ID frozen before the final runs |
-| Step scorer | scikit-learn / LightGBM + sentence-transformers |
-| API | FastAPI |
-| Storage | SQLite (Postgres optional) |
-| Dashboard | Next.js + Tailwind |
+| Strong LLM | `gemini-2.5-pro` (fallback `gemini-2.5-flash`), frozen before the final runs |
+| Step scorer | scikit-learn / LightGBM + model2vec static embeddings (no GPU needed) |
+| Storage | SQLite |
+| Dashboard | Streamlit (Python only) |
 | Testing | pytest |
-| Hosting | Render (API) + Vercel (frontend) |
+| Hosting | Streamlit Community Cloud |
 | Version control | Git + GitHub, daily commits |
 
 ## References
