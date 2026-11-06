@@ -1,0 +1,117 @@
+# Decision Log
+
+All locked decisions for AgentDoctor. Each one has an ID, the decision, the reason, the alternatives rejected, and when to revisit it. **ADR** marks the big ones, which get a full write-up.
+
+**Status key:** 🔒 locked · ⏳ closes during Milestone 1 (rule already fixed) · ✅ done
+
+**Changing a locked decision:** it needs a new entry that cites the old ID. Only you (Rehman) can approve it, and Claude Code must ask before acting on it.
+
+---
+
+## Big decisions (ADR)
+
+### ADR-1 / DEC-001 — Routing is the main research question 🔒
+- **Context:** the trained step scorer, cheap-filter-then-LLM, fault-injected data and fix-and-rerun have all been published (AgenTracer, StepFinder, DuoTrace, Who&When Pro, AgentDebugX). No paper we found routes between a cheap and a strong LLM for failure attribution or plots cost vs accuracy (02, 02a).
+- **Decision:** RQ2 (confidence-based escalation, cost–accuracy curve) is the main RQ. The scorer (RQ1) is the routing signal. Fix verification (RQ3) is a secondary result, in the June report only.
+- **Consequences:** the title is *"AgentDoctor: When Is a Cheap Model Enough? Cost-Aware Escalation for Failure Attribution in LLM Multi-Agent Systems"* (wording may change under DEC-021). Success is a cost–accuracy trade-off, not "more accurate than a strong LLM".
+- **Alternatives rejected:** the original "beat strong LLM accuracy" claim (risky and crowded); a new-dataset contribution (Who&When Pro has 12k traces); fix-and-rerun as the main claim (AgentDebugX, AgentDebug).
+- **Revisit if:** the 1 Feb re-check finds a paper doing model routing for attribution → see R6.
+
+### ADR-2 / DEC-002 — Data: Who&When = test only; Who&When Pro = train/val/test-sample 🔒
+- **Decision:** Who&When (184 runs, MIT) is a pure test set (main setting: without ground truth). WWP text split (CC BY 4.0) is split by group into train / val / router-fit / prompt-dev / test-sample, with GAIA overlap removed. ResearchDesk is June-only.
+- **Reason:** it is the only large step-labelled data with a usable licence; it keeps the headline benchmark untouched.
+- **Alternatives rejected:** a big own dataset; TRAIL (evaluation-only licence, gated); Aegis (no step labels, not released); training on Who&When (too small and it is the headline test).
+- **Revisit if:** the WWP licence can't be confirmed, or WWP turns out unusable → fall back to 5-fold cross-validation on Who&When for the scorer and router, and say so.
+
+### ADR-3 / DEC-016 — Python-only stack, Streamlit UI, no backend server 🔒
+- **Decision:** one Python package + CLI + Streamlit dashboard on Streamlit Community Cloud. No TypeScript, Next.js, FastAPI (Could only), Supabase, Render or Vercel.
+- **Reason:** a simple UI is enough (GCUF). It saves about 2–3 weeks and a second deployment, and leaves fewer moving parts before March.
+- **Alternatives rejected:** Next.js + FastAPI (more work, no RQ value); Gradio (Streamlit fits a multipage dashboard better).
+- **Revisit if:** the supervisor requires a web-framework UI → add C3 FastAPI + a minimal frontend in May.
+
+### ADR-4 / DEC-004 + DEC-012 — Budget and models 🔒/⏳
+- **Decision:**
+  - **$20 total hard cap** on paid API spend. You stated both $20 and $40; the stricter one wins. It is enforced in code.
+  - **Cheap model:** Groq `openai/gpt-oss-20b`.
+  - **Strong model:** `gemini-2.5-pro` with thinking level `low`, run on the free tier.
+  - **Fallback rule (closed in W2–W3):** if the AI Studio free quota for 2.5 Pro is under 50 requests per day or not available → strong = `gemini-2.5-flash` (paid, about $4 projected for all strong arms). If the 2.5 Pro quota is fine → keep Pro.
+- **Reason:** the gap between cheap and strong must be big enough to make routing meaningful. 2.5 Pro has a free tier; 3.1 Pro doesn't ($2/$12). Reported cost is always list price (DEC-014), so free usage doesn't distort results.
+- **Alternatives rejected:** gpt-oss-120b as strong (too close to cheap); Gemini 3.1 Pro (no free tier, cost); 3.5 Flash (paid only, $1.50/$9).
+- **Revisit if:** 2.5 Pro is deprecated before 14 Feb, or the pilot shows the cheap and strong models are within 3 points on prompt-dev (then the router question is weak → consider Flash-Lite as "cheap").
+
+### ADR-5 / DEC-010 — Router design: run-level, 4 stored arms, offline τ 🔒
+- **Decision:**
+  - Route per **run**.
+  - Store 4 arms (A1 cheap-full, A2 strong-full, A3 cheap-filtered, A4 strong-filtered).
+  - Two routers (pre-router, cascade), each with a logistic escalation model fitted with 5-fold cross-fitting on 100 router-fit traces.
+  - τ is swept offline; the operating point is the cheapest τ with ≥ 90% of A4 val accuracy; frozen on 31 Jan.
+- **Reason:** one round of API calls gives every curve point; this is the cheapest design that answers RQ2. A4 doubles as the DuoTrace-style B3 baseline.
+- **Alternatives rejected:** per-step routing (the diagnosis needs the whole run); a trained neural router (too little data); online τ tuning on test (leakage).
+- **Revisit if:** the router-fit set gives unstable escalation models (val CI width > 20 points) → grow it to 150 traces using the reserve budget.
+
+### ADR-6 / DEC-030 — Scorer = LightGBM LambdaRank on ~45 cheap features + model2vec 🔒
+- **Decision:** `LGBMRanker` (query = run) with position, agent, kind, text stats, rule flags, and model2vec `potion-base-8M` similarity features + 16 PCA components. LogReg as the simple baseline.
+- **Reason:** CPU-only, trains in minutes on 8 GB RAM, no torch. A ranking objective fits "which step in this run".
+- **Alternatives rejected:** sentence-transformers (torch, heavier, not needed); fine-tuned DeBERTa (GPU, time); a StepFinder-style BiLSTM (fallback only, DEC-031).
+- **Revisit if:** the "good enough" bar in 04 §2.6 fails → DEC-031.
+
+### ADR-7 / DEC-025 — Statistics protocol, fixed before results 🔒
+- **Decision:** bootstrap 95% CIs (10k resamples, stratified); exact McNemar + Holm over the pre-declared family; non-inferiority only if the lower CI bound of Δ (router − strong) > −5 points on the pooled test set; cheap model 3 seeds, strong model 1.
+- **Reason:** n = 184 can only detect about 6–11 point differences (03 §8.1). Fixing the rules in advance prevents p-hacking.
+- **Revisit if:** never after the 31 Jan freeze.
+
+### ADR-8 / DEC-026 — RQ3 protocol: fix vs plain re-run, fault stays active 🔒
+- **Decision:** replay the prefix to the diagnosed step; keep the fault active; 3 fix runs vs 3 control runs; 2 regression checks; paired tests; the Fixer can only append prompt text or switch on a guard from a fixed menu.
+- **Reason:** handles the circular-fix problem and the "lucky re-run" effect (Repair-or-Resample).
+- **Revisit if:** fewer than 15 kept traces per type → reduce the fault types as in 03 §8.4.
+
+---
+
+## All decisions
+
+| ID | Decision | Reason | Alternatives rejected | Revisit if… |
+|---|---|---|---|---|
+| DEC-001 | Routing is the main RQ (ADR-1) | See ADR-1 | See ADR-1 | New overlapping paper (1 Feb) |
+| DEC-002 | Data roles (ADR-2) | See ADR-2 | See ADR-2 | WWP licence/usability issue |
+| DEC-003 | RQ3 only in the June report; ResearchDesk starts ≥ 1 Apr | Protects Dec–Mar (03 §8.4) | Building ResearchDesk in Jan | Never before the paper gate |
+| DEC-004 | $20 hard cap, enforced in code (ADR-4) | Your hard limit | $40 | You raise the cap in writing |
+| DEC-005 | Main Who&When setting = without ground truth | Realistic for developers | With GT as main | Supervisor asks for the GT-setting comparison → secondary row |
+| DEC-006 | Test B = 120 traces; router-fit = 100; prompt-dev = 30 | Fits $20 | 200 / 150 | Pilot shows spare budget → grow Test B to 200 |
+| DEC-007 | Drop B3 step-by-step as a run baseline; quote published numbers | ~60% of the original cost; all-at-once usually wins (WWP) | Running it | Never |
+| DEC-008 | Merge Investigator + Diagnoser into one Diagnoser call | No tested benefit; adds cost | Separate agents | Never (MVP) |
+| DEC-009 | Add a DuoTrace-style baseline = A4 (scorer filter + strong judge) | Closest prior work | Re-implementing the VAE | Never |
+| DEC-010 | Router design (ADR-5) | See ADR-5 | See ADR-5 | Unstable escalation model |
+| DEC-011 | Filtered view = task + agents + step 1 + top-k ±1 + last step; original indices kept | Simple and transparent | LLM-written summaries | — |
+| DEC-012 | Strong model rule (ADR-4) ⏳ | See ADR-4 | See ADR-4 | Closed in W2–W3 |
+| DEC-013 | Gemini thinking level `low`; no chain-of-thought text requested in the output | Bounds output-token cost | Default thinking | Pilot shows accuracy collapse (> 10 points vs default on prompt-dev) |
+| DEC-014 | Reported cost = token counts × list price; billed $ tracked separately | Free tier would show $0 | Billed only | — |
+| DEC-015 | No LangGraph | Diagnoser is one call; ResearchDesk is a fixed loop | LangGraph | Never (MVP) |
+| DEC-016 | Python-only + Streamlit (ADR-3) | See ADR-3 | Next.js + FastAPI | Supervisor requires a web framework |
+| DEC-017 | No FastAPI in the MVP (Could C3) | No consumer needs it | FastAPI | DEC-016 revisited |
+| DEC-018 | No Langfuse; own JSONL + SQLite logging | No Docker; no RQ need | Langfuse self-host / cloud | Need to import live Langfuse traces (C4) |
+| DEC-019 | No MLflow; YAML config + git hash + Parquet results | Simpler | MLflow | Never |
+| DEC-020 | SQLite as the single database | Zero ops | Supabase Postgres | Multi-user hosting needed |
+| DEC-021 | Multi-agent rule for WWP (03 §8.2) ⏳ | Fixed in advance | Deciding after seeing results | Closed in W1 |
+| DEC-022 | Split by group_id (benchmark + seed task); 70/15/15; seed 42; SHA-256 committed | Leakage | Row split | — |
+| DEC-023 | Remove WWP traces matching a Who&When question (exact or cosine ≥ 0.90 + manual review) | GAIA in both | Ignore | — |
+| DEC-024 | Prompts frozen per arm before that arm sees a test set; all-at-once prompt frozen 11 Dec; filtered prompt frozen 31 Jan | No test tuning | Iterating on test | Never |
+| DEC-025 | Statistics protocol (ADR-7) | See ADR-7 | — | Never after freeze |
+| DEC-026 | RQ3 protocol (ADR-8) | See ADR-8 | Fixer sees the fault; no control | < 15 traces/type |
+| DEC-027 | Fixer never sees fault type or injection metadata | Avoids circular fixes | — | Never |
+| DEC-028 | Failure types = 6 WWP families + "unknown"; MAST mapped onto them; type accuracy on WWP only | Labels exist only in WWP | MAST 14 modes as output | WWP mode codes don't map cleanly → keep "unknown" for unmapped codes |
+| DEC-029 | Diagnoser output JSON schema (04 §4.1) with confidence + abstain | Signals for the cascade | Free text | — |
+| DEC-030 | Scorer design (ADR-6) | See ADR-6 | See ADR-6 | DEC-031 trigger |
+| DEC-031 | Scorer fallback: BiLSTM on Colab (≤ 1 week), else "first 40% + last" filter | Bounded effort | Open-ended tuning | — |
+| DEC-032 | Embeddings: model2vec `minishlab/potion-base-8M` (MIT) | No torch; small | sentence-transformers | Recall@k far below a quick MiniLM check on Colab (> 10 points) |
+| DEC-033 | Cheap arms: 3 seeds; strong: 1 run at temperature 0 / default | Budget | 3 seeds strong | Spare budget after Feb |
+| DEC-034 | Invalid JSON → 1 retry → abstain (counted wrong; cascade escalates) | Honest accounting | Dropping traces | Invalid rate > 5% → fix the prompt before freeze |
+| DEC-035 | Hosted dashboard: cheap path only unless `ALLOW_STRONG=1` | Protect budget | Open strong access | — |
+| DEC-036 | Who&When + WWP strong-arm calls on the Gemini free tier; only public data on the free tier | Budget; data policy | Paid everything | Free tier unavailable → DEC-012 fallback |
+| DEC-037 | All final frozen runs within 1–14 Feb 2027 | Model deprecation risk | Spread out | — |
+| DEC-038 | uv + pyproject + uv.lock; Python 3.12; pins in 06 §1 | Reproducible, no Docker | pip + requirements.txt; conda | A pin conflicts → newest compatible, logged |
+| DEC-039 | Repo = the existing folder `F:\PIAIC_6_PROJECTS\Agent_Detector`; code MIT licence | — | — | — |
+| DEC-040 | Git: commit per task/logical unit, real timestamps, no squash/rebase, author `Rehman Ayoub <ranarehman333x@gmail.com>` | Your rule; contribution graph | — | Never |
+| DEC-041 | Early-results note (5 Jan): A1/A2/B0/B1 on Who&When + WWP test with CIs and $; scorer val only; no router | Realistic, no extra work | Router results by Jan | — |
+| DEC-042 | 1 Feb novelty re-check: repeat the 02/02a searches and update 02a | Fast-moving field | — | — |
+| DEC-043 | No GPU needed anywhere in the MVP | 8 GB RAM, no GPU | Colab-dependent pipeline | DEC-031 fallback |
+| DEC-044 | Planning repo history is synced to your PC by a git bundle (`_git_sync/`), because the device shell is unavailable (virtualization off) | Tooling limit | — | Once Claude Code works locally, commit directly there |
