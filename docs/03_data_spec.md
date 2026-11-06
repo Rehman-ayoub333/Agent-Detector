@@ -1,6 +1,6 @@
 # 03 — Data Specification (Phase 3)
 
-**Date:** 6 Nov 2026 · **Status:** Phase 3 draft, waiting for approval
+**Date:** 6 Nov 2026 · **Status:** ✅ Approved. v1.1 adds the four requested changes (see **§8**), which override any earlier text they conflict with.
 **Depends on:** decisions D5–D10 (Phase 2) and the overlap check (02a).
 
 > **Rules followed:** every size, licence and field name below comes from a source I opened today (links in each section). Where I could only see part of a dataset (e.g. the Hugging Face preview), I say so and add the item to the **week-1 verification list** (§6). Nothing here is invented. Numbers marked *estimate* are planning guesses, not facts.
@@ -217,9 +217,9 @@ We keep `reasoning` and `tool_args` on purpose. TelemetrySuffBench found that re
 | **RQ3 set** | ResearchDesk injected failures (test seeds) | ≈ **100** | Fix vs plain re-run (June report) |
 | *Optional Test D* | TraceElephant | 220 | Extra out-of-domain check, only if time allows in Feb |
 
-**Updated API cost (adding the router-fit and Test C runs to the Phase 2 estimate):** roughly **$25–30 paid**. That is still under the **$40 cap**. If the week-1 token-count pilot shows higher numbers, we cut first the Test B sample (200 → 120), then Test C (150 → 100).
+**API cost:** superseded by §8.5. The budget is now **$20 hard**, with Test B = 120 traces and router-fit = 100 traces.
 
-**Timing:** Tests A and B and all Who&When Pro work happen Nov–Feb, before the paper. ResearchDesk (Test C and the RQ3 set) is built in **Apr**. So **Test C appears only in the June report**, unless there is time to pull it forward. The March paper uses Tests A and B.
+**Timing:** superseded by §8.4. ResearchDesk starts **after** the March paper draft.
 
 ---
 
@@ -227,8 +227,8 @@ We keep `reasoning` and `tool_args` on purpose. TelemetrySuffBench found that re
 
 These are quick checks. They need loading the files, so they happen when implementation starts.
 
-1. Who&When: the exact keys inside `history` messages; whether Hand-Crafted has extra fields (e.g. system prompts); 0- or 1-based step numbering.
-2. Who&When Pro: the full list of the 8 frameworks and 16 benchmarks in the text split; **how many text traces are multi-agent** (`agent` not null); the field that gives the seed task (for `group_id`); the list of the 18 mode codes.
+1. **FIRST TASK — Who&When Pro multi-agent count:** how many text traces have `agent` not null, broken down by framework and benchmark. The decision rule is in §8.2. Also check: the field that gives the seed task (for `group_id`), and the list of the 18 mode codes.
+2. Who&When: the exact keys inside `history` messages; whether Hand-Crafted has extra fields (e.g. system prompts); 0- or 1-based step numbering.
 3. Who&When Pro: confirm the dataset licence with the authors or on the HF card (the repo has no LICENSE file).
 4. GAIA overlap count between Who&When and Who&When Pro.
 5. Token counts per trace on 20 traces of each dataset, to recompute the cost estimate.
@@ -247,3 +247,92 @@ These are quick checks. They need loading the files, so they happen when impleme
 | D14 | ResearchDesk test app on HotpotQA-distractor with 3 agents and local tools; faults F1–F7 with admissibility checks and a hardness audit | ⏳ |
 | D15 | RQ3 keeps the fault **active** during re-runs; the Fixer never sees injection metadata | ⏳ |
 | D16 | Final data plan in §5; total paid API ≈ $25–30, under the $40 cap | ⏳ |
+
+---
+
+## 8. Revisions v1.1 (approved changes from the Phase 3 review)
+
+### 8.1 Statistics: what we can and cannot detect with 184 runs
+
+**Methods (fixed now, before any results exist):**
+- **Accuracy confidence intervals:** 95% **bootstrap** CIs, with 10,000 resamples of runs, stratified by dataset subset.
+- **Cost confidence intervals:** bootstrap, the same way.
+- **Paired comparisons** (two systems on the same runs): **exact McNemar test** on step-exact correctness, plus a bootstrap CI of the **accuracy difference**.
+- **Many comparisons:** Holm correction across the pre-declared comparison family (each AgentDoctor variant vs B2b strong-only, and vs B2a cheap-only).
+- **Cheap-model randomness:** 3 seeds, reported as mean ± SD. Tests use seed 0. The other seeds are only used to show stability.
+
+**Smallest real difference we can detect** (80% power, α = 0.05, two-sided McNemar). The answer depends on how often two systems *disagree* (the discordant rate). The numbers below are computed, not guessed:
+
+| Test set | n | Detectable gap if 10% of runs disagree | 20% disagree | 30% disagree | ± half-width of a single accuracy CI (acc ≈ 30–50%) |
+|---|---|---|---|---|---|
+| Who&When, all | 184 | **6.5 pts** | 9.2 pts | 11.2 pts | ±6.6–7.2 pts |
+| Who&When Alg-Gen | 126 | 7.8 | 11.1 | 13.5 | ±8.0–8.7 |
+| Who&When Hand-Crafted | 58 | 11.4 | 16.1 | 19.7 | ±11.8–12.9 |
+| Who&When Pro test sample | 120 | 8.0 | 11.3 | 13.9 | ±8.2–8.9 |
+| Pooled (Who&When + WWP) | 304 | 5.1 | 7.2 | 8.8 | ±5.2–5.6 |
+
+**What this means in plain English:**
+- On Who&When we **cannot** reliably detect differences smaller than about **6–11 points**. On the Hand-Crafted subset alone, nothing under about 11 points.
+- So the paper **will not claim** "the router is as accurate as the strong model" just because the p-value is large. **No significant difference is not the same as equal.**
+- Instead the main claim is a **non-inferiority statement**, decided now: *"the router loses at most X points"*, where X = the **lower end of the 95% bootstrap CI of (router − strong-only)** on the pooled test set. We call the router **"non-inferior" only if that lower bound is above −5 points.** Otherwise we report the CI as it is.
+- **Cost savings** are measured much more precisely than accuracy, because cost differs on every run. The cost claim will be the stronger, cleaner result.
+
+### 8.2 Who&When Pro single-agent issue: decided in advance
+
+Counting multi-agent text traces is the **first** Milestone-1 task. Let **M** = the number of text traces with `agent` not null, *after* removing the GAIA overlap.
+
+| Case | What we do | Title / RQ wording |
+|---|---|---|
+| **M ≥ 1,000** (enough) | Train the scorer on **all** text traces (step label). Test B = **120 multi-agent** traces from the test split. Report agent-level accuracy on Test B and on Who&When | Keep **"Multi-Agent Systems"** |
+| **300 ≤ M < 1,000** (some) | Train on all text traces. Test B = all multi-agent traces in the test split (capped at 120, even if fewer). Add a breakdown table: single-agent vs multi-agent (val split) | Keep **"Multi-Agent Systems"**. The headline benchmark (Who&When) is fully multi-agent, and we note the training mix as a limitation |
+| **M < 300** (too few) | Train on all text traces. Test B = 120 traces, mixed single- and multi-agent, reported separately. Agent-level accuracy only on Who&When | **Change to "LLM Agent Systems"** in the title and RQs, e.g. *"…Cost-Aware Escalation for Failure Attribution in LLM Agent Systems"*. Using the word "multi-agent" while most training and test evidence is single-agent would be misleading |
+
+This decision is recorded as **DEC-021** in `decisions.md` and closed during Milestone 1.
+
+### 8.3 Known limitation: train/test shift (injected vs natural failures)
+
+**The problem:**
+- We **train** on **injected** faults (Who&When Pro: one corrupted step put into a successful run).
+- We **test** on **natural** failures (Who&When: real mistakes, often with errors stacking up, and logs that show outputs only).
+- These differ in **length** (Who&When Pro averages 7.5 steps), **style**, **where the error sits** (injection positions are sampled by rule), and **how visible** the error is.
+
+**What we do about it (cheap: no LLM calls needed):**
+1. **Measure it.** Report scorer recall@1/3/5 on WWP-test (in-distribution) vs Who&When (natural). The **gap** is the measured shift.
+2. **Reference model.** Train the same scorer with **5-fold cross-validation on Who&When itself** (grouped by run). It shows what in-domain training would give, **for analysis only**; it is never used in the routed system that we evaluate on Who&When.
+3. **Position check.** Compare the distribution of label positions (step index / length) in WWP vs Who&When. If the scorer mostly learned "where injections tend to sit", it shows up here, and in the B0 position baseline.
+4. **Report it as a limitation** in the paper and FYP report, with the numbers from points 1–3.
+
+The router is affected too: it is fitted on WWP validation and applied to Who&When unchanged, so its calibration may shift. We report the router's realised escalation rate on each test set next to the rate it was aiming for.
+
+### 8.4 Scope protection: ResearchDesk and RQ3 come after the paper
+
+- **Nothing in §3 (ResearchDesk app, fault types F1–F7, RQ3) starts before 1 Apr 2027.** It is not on the critical path for any December–March milestone.
+- The March paper uses **Test A (Who&When)** and **Test B (WWP)** only. Test C and the RQ3 results appear **only in the June FYP report**.
+- If April–May slips, RQ3 is reduced in this order:
+  1. fewer fault types (keep F1, F2, F5);
+  2. fewer traces (≥ 15 per type);
+  3. drop Test C attribution and keep only RQ3.
+
+  The dashboard keeps working on Who&When / WWP data regardless.
+
+### 8.5 Budget update: $20 hard cap
+
+You set **$20 total as the hard limit**. That is stricter than the earlier $40, so $20 applies (decision DEC-004). Changes:
+- **Test B:** 200 → **120** traces.
+- **Router-fit set:** 150 → **100** traces.
+- **Strong model** runs on the **Gemini free tier** where possible (see the technical spec). Paid calls are the fallback only.
+- **Every** paid call is logged in a cost ledger, and the code **refuses** any call that would push total spend past $20.
+- **Reported** cost always uses token counts × list price, whether or not the call was free.
+
+Updated final data plan:
+
+| Role | Data | Size |
+|---|---|---|
+| Train | WWP text train split (after removing GAIA overlap) | *estimate* ~4k |
+| Validation | WWP text val split | *estimate* ~900 |
+| Router-fit sample | from WWP val | **100** |
+| Prompt-dev sample | from WWP val (separate from the router-fit sample) | 30 |
+| Test A (headline) | Who&When, all | 184 |
+| Test B | WWP test split, rule in §8.2 | **120** |
+| Test C (June only) | ResearchDesk | ≤ 150 |
+| RQ3 set (June only) | ResearchDesk | ≈ 100 |
