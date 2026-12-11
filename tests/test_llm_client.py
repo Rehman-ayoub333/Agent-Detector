@@ -534,6 +534,32 @@ def test_5xx_is_retried_but_4xx_is_not(conn: sqlite3.Connection) -> None:
     assert len(provider_400.calls) == 1, "a 4xx must not be retried"
 
 
+def test_a_failed_call_records_the_provider_error_text(conn: sqlite3.Connection) -> None:
+    """Without this the ledger says only 'error_400' and the cause cannot be diagnosed later."""
+    provider = FakeProvider(replies=[ProviderError("json_validate_failed: empty", status=400)])
+    client = make_client(conn, provider)
+
+    call(client)
+
+    row = conn.execute(
+        "SELECT status, response_json FROM llm_calls WHERE status != 'ok'"
+    ).fetchone()
+    assert row["status"] == "error_400"
+    payload = json.loads(row["response_json"])
+    assert "json_validate_failed" in payload["error"]
+    assert payload["attempts"] >= 1
+
+
+def test_a_successful_call_still_stores_its_parsed_response(conn: sqlite3.Connection) -> None:
+    provider = FakeProvider(replies=[ok_response()])
+    client = make_client(conn, provider)
+
+    call(client)
+
+    row = conn.execute("SELECT response_json FROM llm_calls WHERE status = 'ok'").fetchone()
+    assert json.loads(row["response_json"]) == GOOD_DIAGNOSIS
+
+
 def test_every_failure_is_logged_in_llm_calls(conn: sqlite3.Connection) -> None:
     """06 §7.3: every call is recorded, failures included."""
     provider = FakeProvider(replies=[RateLimited("429"), ProviderError("boom", 503), ok_response()])

@@ -119,6 +119,16 @@ def store(conn: sqlite3.Connection, record: Any) -> None:
       silently drop the successful retry's row and its cost would never reach the ledger.
     """
     key = record.cache_key if record.status == "ok" else None
+
+    # For a failed call, keep the provider's error text in `response_json`, which is otherwise
+    # empty for failures. Without it the ledger says only "error_400" and the cause cannot be
+    # diagnosed afterwards without paying to reproduce it — which is exactly what happened to the
+    # 6 failed A1 calls in the M1 pilot. 06 §4 keeps its columns; the field just carries the
+    # diagnostic payload that fits it.
+    payload = record.response_json
+    if record.status != "ok" and record.error:
+        payload = json.dumps({"error": record.error[:2000], "attempts": record.attempts})
+
     conn.execute(
         """
         INSERT OR IGNORE INTO llm_calls (
@@ -144,7 +154,7 @@ def store(conn: sqlite3.Connection, record: Any) -> None:
             record.latency_ms,
             record.status,
             record.created_at,
-            record.response_json,
+            payload,
         ),
     )
     conn.commit()
