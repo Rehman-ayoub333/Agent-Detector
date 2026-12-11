@@ -469,9 +469,10 @@ def render_report(
         add(f"| `{prefix}` | {family} | {codes} |")
     add("")
     add(
-        "⚠️ One judgement call: `V.1 Context/memory loss` sits under the `V` (verification) "
-        'prefix, but 04 §5 lists "loss of history" under **coordination**. We map by prefix, so '
-        "V.1 counts as verification. Flagged for the advisor; it only affects the secondary "
+        "**Decided by DEC-056:** mapping is by code prefix, so `V.1 Context/memory loss` counts "
+        'as **verification**, even though 04 §5 lists "loss of history" under coordination. The '
+        "labels being scored are Who&When Pro's own, so WWP's grouping wins; the 04 §5 table was "
+        "a mapping of MAST's modes, not of WWP's. Affects 128 traces and only the secondary "
         "family metric."
     )
     add("")

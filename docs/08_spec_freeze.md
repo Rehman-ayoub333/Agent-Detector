@@ -76,7 +76,7 @@ Supporting specs:
 | Component | Version |
 |---|---|
 | Python | 3.12 (latest 3.12 patch at setup) |
-| uv | 0.13.7 |
+| uv | 0.7.13 — corrected 11 Dec (typo; the earlier "0.13.7" does not exist). This is the version installed and used to resolve `uv.lock` |
 | groq (SDK) | 1.7.0 · model `openai/gpt-oss-20b` |
 | google-genai (SDK) | 3.0.0 (or newest compatible if the strong model needs it) · model `gemini-2.5-pro` (fallback `gemini-2.5-flash`) — ⚠️ **both retired for new users → now `gemini-4-hydrogen` (fallback `gemini-3.5-flash-lite`), DEC-046** |
 | model2vec | 0.10.0 · model `minishlab/potion-base-8M` |

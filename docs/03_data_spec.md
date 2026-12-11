@@ -2,6 +2,7 @@
 
 **Date:** 6 Nov 2026 · **Status:** ✅ Approved. v1.1 adds the four requested changes (see **§8**), which override any earlier text they conflict with.
 **Depends on:** decisions D5–D10 (Phase 2) and the overlap check (02a).
+**M1 findings (JSONL, 17 mode codes, 0-based Who&When steps, step addressing) are in DEC-051…053; they override this file.**
 
 > **Rules followed:** every size, licence and field name below comes from a source I opened today (links in each section). Where I could only see part of a dataset (e.g. the Hugging Face preview), I say so and add the item to the **week-1 verification list** (§6). Nothing here is invented. Numbers marked *estimate* are planning guesses, not facts.
 

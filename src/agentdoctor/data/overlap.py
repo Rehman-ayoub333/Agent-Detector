@@ -364,9 +364,10 @@ def render_overlap_section(result: OverlapResult) -> list[str]:
         add("")
 
     add(
-        f"**`reports/overlap_review.csv` holds {result.n_review} borderline pair(s)** for manual "
-        "review. The file is written even when empty. Fill its `keep_or_remove` column to put a "
-        "pair back. Until then those runs stay excluded, which is the safe state."
+        f"**`reports/overlap_review.csv` holds {result.n_review} borderline pair(s).** "
+        "**DEC-057 decided they stay excluded**: that is 11 of 6,257 runs, so excluding them "
+        "costs 0.18% of the data and removes any leakage doubt about the headline benchmark. "
+        "The CSV is kept as the evidence trail, and is written even when empty."
     )
     add("")
     add("### 6.1 M recomputed after removal")
