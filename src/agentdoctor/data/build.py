@@ -55,6 +55,7 @@ class BuildStats:
 
     per_source: dict[str, SourceStats] = field(default_factory=dict)
     duplicate_run_ids: list[str] = field(default_factory=list)
+    overlap: Any | None = None  # OverlapResult, filled by task 5
 
     @property
     def n_runs(self) -> int:
@@ -123,8 +124,9 @@ def build_all(
     wwp_path: Path | None = None,
     limit: int | None = None,
     write_report: bool = True,
+    remove_overlap: bool = True,
 ) -> BuildStats:
-    """Parse both datasets into SQLite and report what happened."""
+    """Parse both datasets into SQLite, remove the GAIA overlap, and report what happened."""
     stats = BuildStats()
     seen: set[str] = set()
 
@@ -139,12 +141,18 @@ def build_all(
             conn,
             _safe_parse("who_when_pro", parse_wwp(wwp_path, limit=limit), stats, seen),
         )
+
+        if remove_overlap:
+            from agentdoctor.data.overlap import remove_overlap as run_overlap
+
+            stats.overlap = run_overlap(conn)
+
         print_build_summary(stats, conn)
 
     if write_report:
         from agentdoctor.data.checks import run_checks
 
-        run_checks(build=stats)
+        run_checks(build=stats, overlap=stats.overlap)
 
     return stats
 
@@ -160,9 +168,16 @@ def print_build_summary(stats: BuildStats, conn: sqlite3.Connection | None = Non
         )
     if stats.duplicate_run_ids:
         print(f"DUPLICATE run_ids: {stats.duplicate_run_ids[:10]}")
+    if stats.overlap is not None:
+        result = stats.overlap
+        print(
+            f"\nGAIA overlap   : excluded {result.n_excluded} runs {result.band_counts}; "
+            f"{result.n_review} pair(s) need manual review"
+        )
+        print(f"M              : {result.m_before} -> {result.m_after} (after overlap removal)")
     if conn is not None:
-        print(f"rows in db      : {len(db.run_ids(conn))}")
-        print(f"by split        : {db.counts_by(conn, 'split')}")
+        print(f"rows in db     : {len(db.run_ids(conn))}")
+        print(f"by split       : {db.counts_by(conn, 'split')}")
 
 
 def render_build_section(stats: BuildStats) -> list[str]:

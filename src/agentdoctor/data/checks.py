@@ -396,7 +396,7 @@ def render_report(
     tokens: TokenStats,
     licence: str,
     *,
-    overlap: dict[str, Any] | None = None,
+    overlap: Any | None = None,  # OverlapResult from task 5
     build: Any | None = None,
 ) -> str:
     case, action, title = dec021_case(wwp.m_multi_agent)
@@ -550,11 +550,13 @@ def render_report(
     add(f"- What we do: {action}")
     add(f"- Title / RQ wording: {title}")
     add("")
-    if overlap:
+    if overlap is not None:
+        case_after, _, title_after = dec021_case(overlap.m_after)
         add(
-            f"- **M after GAIA-overlap removal = {overlap.get('m_after', '—')}** "
-            f"(case: {overlap.get('case_after', '—')})"
+            f"- **M after GAIA-overlap removal = {overlap.m_after}** "
+            f"(case: {case_after}) — see §6"
         )
+        add(f"- Title / RQ wording after removal: {title_after}")
     else:
         add(
             "- M after GAIA-overlap removal: computed in task 5; this report is regenerated then "
@@ -732,6 +734,17 @@ def render_report(
         add("Not run yet — `agentdoctor data build` fills this section in.")
         add("")
 
+    # ---- 6. GAIA-overlap removal (task 5)
+    if overlap is not None:
+        from agentdoctor.data.overlap import render_overlap_section
+
+        out.extend(render_overlap_section(overlap))
+    else:
+        add("## 6. GAIA-overlap removal (DEC-023)")
+        add("")
+        add("Not run yet — `agentdoctor data build` fills this section in.")
+        add("")
+
     return "\n".join(out) + "\n"
 
 
@@ -739,7 +752,7 @@ def run_checks(
     *,
     sample: int | None = None,
     report_path: Path | None = None,
-    overlap: dict[str, Any] | None = None,
+    overlap: Any | None = None,  # OverlapResult from task 5
     build: Any | None = None,
 ) -> Path:
     """Run every week-1 check and write the report. Called by `agentdoctor data check`."""
