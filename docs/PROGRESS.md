@@ -52,14 +52,15 @@
 - ⚠️ Groq price up (DEC-047); the M1 cost pilot re-checks the $20 plan.
 - ✅ **Published to GitHub (DEC-055):** <https://github.com/Rehman-ayoub333/Agent-Detector>, branch `main`, **45 commits pushed**, in sync at `984d6b7`. GitHub's auto-created initial commit was merged once with `--allow-unrelated-histories`. Professional README + MIT `LICENSE` added. **From now on: push right after every commit.** The first push needed `http.postBuffer` raised and HTTP/1.1 after an HTTP 408 timeout; it then succeeded.
 - ✅ **`.env` created and proven git-ignored** (`git check-ignore` → `.gitignore:2:.env`, absent from `git status`). `.env.example` is the agreed template with placeholders only.
-- ⛔ **M1 held before any paid call — two key problems (11 Dec).** Both keys are present in `.env` and have the right shape for Groq (correct prefix, 56 chars) but the wrong shape for Gemini (prefix `AQ.`, 53 chars).
-  1. **Both keys must be rotated.** Claude Code printed the file contents once while checking it, so both values entered the session transcript. No key was ever committed — `.env` is untracked and ignored — but a value in a log is a value to replace. Revoke and regenerate both, then paste the new ones.
-  2. **The Gemini value does not look like an API key.** A Generative Language API key uses the documented Google prefix shown in `.env.example` and is about 39 characters; this one starts `AQ.` and is 53, which matches an AI Studio **ephemeral / Live-API token**. It would almost certainly fail authentication for `generateContent`. Take the key from AI Studio → **"Get API key"**, not from the Live-API or ephemeral-token panel.
-  Nothing was spent: paid total is still **$0.00**.
+- ✅ **M1 Task 7 fully accepted — both live smoke tests pass.** Groq and Gemini each identified the planted error in the toy trace. Three real defects were found that no mocked test could catch, all fixed: Gemini's `response_schema` rejects JSON Schema's `["string","null"]` union (new `llm/schema_convert.py`, which raises rather than silently dropping a keyword); `gpt-oss-20b` needs far more than a 300-token output budget because reasoning is billed as completion tokens; and the live tests wrote to a throwaway DB so real spend never reached the ledger the $20 cap guards. The key-shape checker also wrongly flagged a valid `AQ.`-prefixed Gemini key — false alarm, fixed.
+- ✅ **M1 Task 8 done — `reports/cost_pilot.md`.** A1 ran on all 30 prompt-dev traces, A2 on 10. **Measured:** Groq 3732 in / 358 out per call, ~25 s; Gemini 4949 in / 106 out / 494 thinking, ~11 s per successful call. **Full-plan projection with measured tokens: $9.41 paid of $20** (down from the $10.62 estimate). The report can now be rebuilt from the ledger with `agentdoctor pilot --report-only`, which costs nothing — needed because the first run was killed by a shell timeout *after* both arms had stored their answers.
+- ⚠️ **Two call-level failures the pilot exposed, both to fix before the 8 Jan freeze.** (1) **A1: 6 of 30 traces produced no answer** — 4× `error_400` (Groq strict-schema `json_validate_failed` with an empty generation, because reasoning consumed the 800-token cap) and 2× `error_413` (request too large). (2) **A2: 8× `error_429`** — the key reaches `gemini-4-hydrogen` but is throttled hard, and 2 traces exhausted all 5 attempts. **Invalid/abstain rates are 20% (A1) and 50% (A2) against DEC-034's 5% ceiling**, so the prompt and output budget get fixed, not the traces dropped.
+- ✅ **M1 Task 9 complete — A1's prompt-dev row added.** A1 **63.3% [46.7, 80.0]** step-exact on prompt-dev, against B1's 26.7% [10.0, 43.3] and B0's 23.3%; CIs barely overlap. A1's agent accuracy is also 63.3%, abstain rate 20%.
+- ℹ️ **Gemini tier: answered for access, not for money.** The model is reachable, so DEC-058's stop-and-ask trigger did **not** fire. The 8 × 429 pattern is per-minute throttling, not a daily ceiling, so ADR-4's "under 50 requests/day" trigger is not demonstrated either. **Our `billed_usd` is computed from config, not reported by Google — only Rehman's AI Studio / Cloud billing page can say whether these calls actually cost anything.**
+- 📌 **DEC-012 recommendation: keep `gemini-4-hydrogen`, no change.** Neither ADR-4 trigger fired (one untested, one unobserved); the problem is throughput, not model choice; and the fallback is a weaker model on the same throttled account, which would shrink the cheap-vs-strong gap RQ2 depends on. Budget is not the constraint at $9.41 of $20.
 - ✅ **DEC-055…058 recorded.** Push-after-commit; family mapping by code prefix (so `V.1` → verification); the 11 borderline overlap pairs stay excluded; Gemini tier = try free tier first and **stop and ask** if Hydrogen is refused, never auto-switch to the fallback.
 - ✅ **Git repaired:** branch renamed `master` → `main`, history fast-forwarded to `a5cae4d`, identity set. Bundle retired (DEC-050).
-- ⏳ **M1 Task 8 built, not run — blocked on keys + one approval.** Diagnoser, full-log view, prompt v0 (hashed, **not** frozen), 2 train-only few-shot examples, `arms run --dry-run`, the plan projection and `reports/cost_pilot.md` all exist. **Dry run:** A1 on 30 prompt-dev traces = **$0.0282 paid** (fine); A2 on 10 traces = **$0.1270 paid**, which is over the $0.10 that rule 5 lets me spend without asking → see §7 Q1. **Full plan A1–A4 over routerfit/testA/testB = $10.62 paid, which FITS the $20 cap** (A1 $1.14, A2 $5.13, A3 $0.71, A4 $3.64; 3232 calls).
-- ✅ **M1 Task 9 done (no-LLM part) — B0, B0r, B1 + metrics with bootstrap CIs.** Step-exact: testA **B0 2.7 / B0r 9.7 / B1 10.3**; testB 23.3 / 16.2 / 22.5; val 36.9 / 19.0 / 37.9; promptdev 23.3 / 17.9 / 26.7. **Finding: B0 is worse than random on Who&When** (the WWP prior sits at relative position 0.975, i.e. the last step) — that is 03 §8.3's train/test shift, measured. 3747 predictions stored, $0.00 spent. A1's prompt-dev row is still to come from Task 8.
+- ✅ **M1 Task 9 (no-LLM part) — B0, B0r, B1 + metrics with bootstrap CIs.** Step-exact: testA **B0 2.7 / B0r 9.7 / B1 10.3**; testB 23.3 / 16.2 / 22.5; val 36.9 / 19.0 / 37.9; promptdev 23.3 / 17.9 / 26.7. **Finding: B0 is worse than random on Who&When** (the WWP prior sits at relative position 0.975, i.e. the last step) — that is 03 §8.3's train/test shift, measured. 3747 predictions stored, $0.00 spent. A1's prompt-dev row is still to come from Task 8.
 - ✅ **M1 Task 7 done (code + mocked tests) — LLM client, cache, pricing, ledger, $20 guard.** `configs/models.yaml` (DEC-046 models, thinking `low`) and `configs/pricing.yaml` (dated prices with source + check date, DEC-047). One `complete()` entry point with SQLite cache, 1 JSON-repair retry then abstain (DEC-034), 429/5xx backoff honouring `retry-after` (max 5), every call logged. `agentdoctor budget` works ($0.00 so far). **Prices re-checked on the official pages: unchanged — Groq $0.17/$0.36, Hydrogen $1.50/$7.50, Flash-Lite $0.30/$2.50.** ⏳ Only the 2 `@pytest.mark.live` smoke tests remain, and they need your keys.
 - ✅ **M1 Task 6 done — grouped splits (seed 42), hashes committed.** `train 4376 · val 915 · test 943 · routerfit 100 · promptdev 30 · testB 120 · testA 184`. Split **by `group_id`** (1816/391/388 groups), stratified by benchmark — all 16 benchmarks reach all 3 splits. Test B = 120 multi-agent (DEC-021 "enough" case). Files written with LF and `data/splits/SHA256SUMS` committed; **a full re-run reproduced the hashes byte-identically**.
 - ✅ **M1 Task 5 done — GAIA-overlap removal (DEC-023).** 6257 WWP questions × 184 Who&When questions. **23 runs excluded** (0 exact, 12 at cosine ≥ 0.95, 11 in the 0.90–0.95 review band), all of them `gaia` + `magentic-one`. **M: 2073 → 2050**, still the "enough" case, so the title and Test B are unchanged. `reports/overlap_review.csv` has the **11 pairs for Rehman** — they look like genuine GAIA duplicates to me; they stay excluded until reviewed.
@@ -71,17 +72,16 @@
 
 ## 4. Next step (do these in order)
 
-**Everything that can be done without an API key is done.** M1 is blocked on exactly one thing: the keys.
+**✅ M1 is complete.** All 9 tasks accepted; $0.1189 spent of the $0.50 M1 allowance.
 
-1. **Rehman: rotate both keys and fix the Gemini one** (see §3). Revoke the current Groq key at <https://console.groq.com/keys> and create a new one; in AI Studio use **"Get API key"** to create a proper API key (the prefix is documented in `.env.example`), not the `AQ.` ephemeral token that is in `.env` now. Paste both into `.env` (open in VS Code) and say "keys added".
-2. **Claude Code, then, in one pass:** check the keys without printing them → `uv run pytest -m live -v` (2 smoke calls, < $0.01) → `agentdoctor pilot --dry-run` → `agentdoctor pilot --approve` (A2 approved to $0.127 by DEC-054; all of M1 stays ≤ $0.50) → finish `reports/cost_pilot.md` with the free-tier result and add A1's prompt-dev row to `reports/m1_baselines.md`. That closes Tasks 7, 8, 9 and all of M1.
-3. If Gemini refuses `gemini-4-hydrogen` on the free tier, **DEC-058 says stop and ask Rehman** — do not switch to `gemini-3.5-flash-lite` unilaterally.
-4. Then M2 (scorer v1 + frozen all-at-once baselines; ⚡ target 28 Dec, prompt freeze 8 Jan).
+1. **Rehman, when convenient:** check AI Studio / Cloud billing to see whether the Gemini calls actually cost money. It does not block anything — the plan fits either way — but the paper should state the strong arm's real cost basis.
+2. **Claude Code: M2 Part 1 — step scorer v1** (04 §2, no API calls, $0): features with train-only PCA, LogReg + `LGBMRanker`, val metrics vs B0/B0r, the 04 §2.6 "good enough" gate, score every run into `step_scores`, `reports/scorer_v1.md`. **No test-set scorer numbers** (DEC-060).
+3. **Then M2 Part 2 — prompt iteration before the 8 Jan freeze.** Must fix the two pilot failures first: raise the cheap arm's output budget above 800 tokens, and handle the oversized requests that returned `error_413`. Re-running prompt-dev afterwards is nearly free, because successful calls are cached.
 
 ## 5. Milestones (re-dated 11 Dec, DEC-045)
 | Milestone | Dates | Status |
 |---|---|---|
-| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ tasks 1–6 + 9 done, 7–8 built but **blocked on API keys + §7 Q1** |
+| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ✅ **done 11 Dec**, 5 days ahead of the fast-track target |
 | Slack | 25–27 Dec | — |
 | M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze 8 Jan; ⚡ target 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | — |
 | M3 Router (🔒 freeze 7 Feb; ⚡ target 17 Jan) | 18 Jan–7 Feb (⚡ target 4–17 Jan) | — |
@@ -93,14 +93,14 @@
 
 ## 5a. % complete (DEC-059 rule 3)
 
-**Overall: 9%** · **Paper track (M1–M5): 13%**
+**Overall: 10%** · **Paper track (M1–M5): 14%**
 
 Weights: M1 10 · M2 15 · M3 15 · M4 15 · M5 15 · M6 10 · M7 10 · M8 10 = 100.
 Overall % = Σ(weight × that milestone's share done). Paper track = M1–M5 out of 70.
 
 | Milestone | Weight | Share done | Contribution |
 |---|---:|---:|---:|
-| M1 Data foundation + baselines | 10 | 90% | 9.0 |
+| M1 Data foundation + baselines | 10 | **100%** | **10.0** |
 | M2 Scorer + frozen baselines | 15 | 0% | 0.0 |
 | M3 Router | 15 | 0% | 0.0 |
 | M4 Final runs + results | 15 | 0% | 0.0 |
@@ -108,14 +108,21 @@ Overall % = Σ(weight × that milestone's share done). Paper track = M1–M5 out
 | M6 RQ3 / ResearchDesk | 10 | 0% | 0.0 |
 | M7 Dashboard | 10 | 0% | 0.0 |
 | M8 Final submission | 10 | 0% | 0.0 |
-| **total** | **100** | | **9.0** |
+| **total** | **100** | | **10.0** |
 
-M1 is at 90% because Tasks 1–6 and 9's no-LLM part are accepted and Tasks 7–8 are built and
-tested; only the live smoke calls and the pilot run remain.
+M1 is at 100%: all 9 tasks accepted, three reports committed, splits hashed and reproducible,
+and $0.1189 spent of the $0.50 allowance.
 
 ## 6. Budget ledger summary
-- Paid API spend so far: **$0.00 — no API calls yet** (of $20). List-price $0.00.
-- M1 cap: $0.50. First calls happen in Task 8 (cost pilot), and only on the 30 prompt-dev traces.
+
+From `agentdoctor budget` on 11 Dec 2026:
+
+- Paid: **$0.1189** of $20 · list price: **$0.1189** (DEC-014) · 56 calls · **$19.88 left**.
+- By purpose: `pilot` $0.1160 (54 calls) · `smoke` $0.0029 (2 calls).
+- By model: `gemini-4-hydrogen` $0.1003 (14 calls) · `openai/gpt-oss-20b` $0.0186 (32 calls).
+- **M1 allowance $0.50 — not breached** ($0.1189 used, and the whole M1 is now finished).
+- Full remaining plan projects **$9.41 paid**, so about $10 of head-room stays unused.
+- Failed calls are logged at $0, which is why the call count exceeds the number of answers.
 
 ## 7. Open questions for Rehman
 
@@ -129,6 +136,7 @@ tested; only the live smoke calls and the pilot run remain.
 **Answered 11 Dec:** DEC-046 approved · supervisor said start building + wants a methodology document · 5 Jan note skipped · semester ends mid/late Jan · full time (~10–12 focused h/day) · **DEC-054** A2 pilot approved at $0.127 · **DEC-055** push after every commit · **DEC-056** families map by code prefix, so `V.1` → verification · **DEC-057** the 11 borderline overlap pairs stay excluded · **DEC-058** Gemini tier rule · `03` amended with a pointer to DEC-051…053 instead of a rewrite · `08 §3` and `06 §1` uv version corrected to the installed **0.7.13**.
 
 ## 8. Session log (newest first, one line each)
+- **2026-12-11** — Claude Code: **M1 COMPLETE (Part D)**. Live smoke tests pass both providers after fixing 3 real defects (Gemini schema dialect, gpt-oss output budget, live tests bypassing the ledger). Pilot ran: **A1 63.3% step-exact on prompt-dev** vs B1 26.7%; A2 on 10 traces. **Full plan now projects $9.41 of $20** on measured tokens. Spent **$0.1189** of the $0.50 M1 allowance. Found two call-level failures to fix before 8 Jan (A1 20% / A2 50% invalid vs DEC-034's 5%). DEC-012 recommendation: keep Hydrogen. Next: M2 scorer v1.
 - **2026-12-11** — Claude Code: advisor parts A–C done. **DEC-055…058** recorded; `03` pointer line + uv version corrected in `08`/`06`; `.env` created and proven ignored; **repo published to GitHub with README + MIT licence, 45 commits pushed, in sync at `984d6b7`**. Fixed `uv sync` not installing pytest (the README's quickstart would have failed) and tightened the secret scan instead of loosening it for the new `.env.example`. Next: Rehman pastes the keys, then I finish M1 in one pass.
 - **2026-12-11** — Claude Code: Task 9 no-LLM part done (B0/B0r/B1 + bootstrap CIs; **B0 2.7 / B0r 9.7 / B1 10.3 step-exact on testA**; B0 below random there = the 03 §8.3 shift measured) and Task 8 fully built but not run (**full plan projects $10.62 paid, fits $20**; A2's 10-trace batch projects $0.127 so it needs approval). 379 tests green, $0.00 spent. **Blocked on: API keys + §7 Q1/Q2.**
 - **2026-12-11** — Claude Code: Task 7 code done (LLM client + cache + dated pricing + $20 guard, 69 mocked tests; prices re-checked and unchanged; found the Gemini free-tier contradiction between Google's two pages). Next: Task 9's no-LLM baselines while waiting for keys.

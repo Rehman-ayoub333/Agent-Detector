@@ -14,8 +14,12 @@ Cells are **percent [95% bootstrap CI]**, 10,000 resamples of runs, seed 42 (DEC
 | **B0r** | agent | 34.4 [31.4, 37.5] | 36.2 [34.2, 38.3] | 37.0 [35.6, 38.3] | 38.7 [34.5, 43.0] |
 | **B1** | step exact | 10.3 [6.0, 15.2] | 22.5 [15.0, 30.0] | 37.9 [34.9, 41.0] | 26.7 [10.0, 43.3] |
 | **B1** | agent | 34.2 [27.2, 41.3] | 30.0 [21.7, 38.3] | 33.8 [28.6, 39.2] | 40.0 [23.3, 56.7] |
+| **A1** | step exact | — | — | — | 63.3 [46.7, 80.0] |
+| **A1** | agent | — | — | — | 63.3 [46.7, 80.0] |
 
 Set sizes: testA = 184, testB = 120, val = 915, promptdev = 30.
+
+A1 (cheap LLM, full log) was run on **promptdev only** (30 traces), because docs/09 forbids any LLM call on Who&When or Test B in M1.
 
 ## What these numbers mean
 
@@ -38,6 +42,9 @@ Set sizes: testA = 184, testB = 120, val = 915, promptdev = 30.
 | B1 | ±0 | 10.3 [6.0, 15.2] | 22.5 [15.0, 30.0] | 37.9 [34.9, 41.0] | 26.7 [10.0, 43.3] |
 | B1 | ±1 | 32.6 [26.1, 39.7] | 71.7 [63.3, 80.0] | 72.6 [69.6, 75.4] | 63.3 [46.7, 80.0] |
 | B1 | ±3 | 51.1 [44.0, 58.2] | 90.0 [84.2, 95.0] | 89.3 [87.2, 91.3] | 76.7 [60.0, 90.0] |
+| A1 | ±0 | — | — | — | 63.3 [46.7, 80.0] |
+| A1 | ±1 | — | — | — | 73.3 [56.7, 86.7] |
+| A1 | ±3 | — | — | — | 73.3 [56.7, 86.7] |
 
 ## Abstain and invalid rates
 
@@ -49,6 +56,8 @@ Set sizes: testA = 184, testB = 120, val = 915, promptdev = 30.
 | B0r | invalid | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] |
 | B1 | abstain | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] |
 | B1 | invalid | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] |
+| A1 | abstain | — | — | — | 20.0 [6.7, 36.7] |
+| A1 | invalid | — | — | — | 0.0 [0.0, 0.0] |
 
 B0, B0r and B1 always answer, so their abstain rate is 0 by construction and their invalid rate is 0 because every predicted step is clamped into 1..n.
 

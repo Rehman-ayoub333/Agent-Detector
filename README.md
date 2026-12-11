@@ -52,24 +52,27 @@ parser ──► step scorer (LightGBM ranker, no LLM) ──► top-k steps + c
 Splits are grouped by seed task, so no task appears in two splits. GAIA questions shared with Who&When are removed. Split files are SHA-256 hashed and committed. Raw data is downloaded, never committed.
 
 ## Status
+**Overall progress: 10%** · paper track (M1–M5): 14%
+
 | Milestone | Status |
 |---|---|
-| M1 Data foundation + baselines | 🟡 in progress |
-| M2 Step scorer + frozen prompt baselines | ⬜ planned |
+| M1 Data foundation + baselines | ✅ done (11 Dec 2026) |
+| M2 Step scorer + frozen prompt baselines | 🟡 in progress |
 | M3 Router | ⬜ planned |
 | M4 Final runs + results | ⬜ planned |
 | M5 Paper draft (Mar 2027) | ⬜ planned |
 | M6–M8 RQ3, dashboard, final report (Jun 2027) | ⬜ planned |
 
-**First baselines (no LLM), step-exact accuracy %.** Confidence intervals are in `reports/m1_baselines.md`.
+**First results, step-exact accuracy %.** Full confidence intervals are in `reports/m1_baselines.md`.
 
-| System | Who&When (Test A) | Who&When Pro (Test B) |
-|---|---|---|
-| B0 — position prior | 2.7 | 23.3 |
-| B0r — random step | 9.7 | 16.2 |
-| B1 — rules (tool error / duplicate) | 10.3 | 22.5 |
+| System | Who&When (Test A) | Who&When Pro (Test B) | Prompt-dev |
+|---|---|---|---|
+| B0 — position prior | 2.7 | 23.3 | 23.3 |
+| B0r — random step | 9.7 | 16.2 | 17.9 |
+| B1 — rules (tool error / duplicate) | 10.3 | 22.5 | 26.7 |
+| A1 — cheap LLM, full log | — | — | **63.3** |
 
-A position prior learned from injected faults falls below random on natural failures. This is the train/test shift the project measures.
+Two things to read from this. First, a position prior learned from injected faults falls **below random** on natural failures — that is the train/test shift this project sets out to measure. Second, the cheap LLM is already far ahead of every free baseline, which is what makes "when is a cheap model enough?" the right question. A1 is reported on prompt-dev only: the test sets stay untouched until the prompt is frozen.
 
 ## Quickstart
 Needs Python 3.12 and [uv](https://docs.astral.sh/uv/). Runs on a laptop CPU: no GPU, no Docker.

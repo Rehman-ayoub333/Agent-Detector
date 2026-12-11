@@ -91,7 +91,12 @@ def _cmd_build_fewshot(_args: argparse.Namespace) -> int:
 def _cmd_pilot(args: argparse.Namespace) -> int:
     from agentdoctor.eval.cost_pilot import main_pilot
 
-    main_pilot(dry_run=args.dry_run, approve=args.approve, strong_limit=args.strong_limit)
+    main_pilot(
+        dry_run=args.dry_run,
+        approve=args.approve,
+        strong_limit=args.strong_limit,
+        report_only=args.report_only,
+    )
     return 0
 
 
@@ -176,6 +181,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--approve", action="store_true", help="proceed over the $0.10 ask-first limit"
     )
     p.add_argument("--strong-limit", type=int, default=10, help="strong-arm traces (default 10)")
+    p.add_argument(
+        "--report-only",
+        action="store_true",
+        help="rebuild reports/cost_pilot.md from the ledger; makes no calls",
+    )
     p.set_defaults(func=_cmd_pilot)
 
     router = sub.add_parser("router", help="router fitting and tau sweep (M3)")
