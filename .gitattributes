@@ -1,0 +1,9 @@
+# Keep LF in the repo and in the working tree on Windows, so golden files,
+# split files and SHA256SUMS hash identically on every machine.
+* text=auto eol=lf
+
+*.pdf binary
+*.parquet binary
+*.db binary
+*.png binary
+*.bundle binary
