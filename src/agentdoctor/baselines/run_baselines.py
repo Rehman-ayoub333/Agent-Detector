@@ -148,6 +148,44 @@ def read_predictions(
     return [(row["run_id"], row["step"], row["agent"]) for row in rows]
 
 
+def metrics_from_db(
+    conn: sqlite3.Connection,
+    system: str,
+    dataset: str,
+    *,
+    seed: int | None = 0,
+    splits_dir: Path | None = None,
+) -> Metrics | None:
+    """Re-compute a system's metrics from the stored `predictions` rows.
+
+    Used for the LLM arms: the pilot stores A1's answers, and the baselines report then scores
+    them with the same metric code as B0/B0r/B1, so the table is apples to apples. Returns None
+    when that system has no predictions for the set.
+    """
+    rows = conn.execute(
+        "SELECT run_id, step, agent, abstain FROM predictions WHERE system = ? "
+        "AND config_hash LIKE ? AND COALESCE(seed, 0) = COALESCE(?, 0) ORDER BY run_id",
+        (system, f"{dataset}:%", seed),
+    ).fetchall()
+    if not rows:
+        return None
+
+    runs = {run.run_id: run for run in load_runs_for_set(conn, dataset, splits_dir=splits_dir)}
+    predictions = [
+        to_prediction(
+            runs[row["run_id"]],
+            row["step"],
+            row["agent"],
+            abstain=bool(row["abstain"]),
+        )
+        for row in rows
+        if row["run_id"] in runs
+    ]
+    if not predictions:
+        return None
+    return evaluate(predictions, system=system, dataset=dataset)
+
+
 # --------------------------------------------------------------------------- the run
 
 
@@ -440,8 +478,13 @@ def main_baselines(
     report: bool = True,
 ) -> BaselineResults:
     """`agentdoctor baselines`."""
+    a1: Metrics | None = None
     with db.open_db(db_path) as conn:
         results = run_baselines(conn, sets=sets, splits_dir=splits_dir)
+        # A1 is the cheap LLM arm. In M1 it exists only on prompt-dev (docs/09 forbids LLM calls
+        # on Who&When or Test B), so it is scored there and nowhere else.
+        if "promptdev" in sets:
+            a1 = metrics_from_db(conn, "A1", "promptdev", splits_dir=splits_dir)
 
     print("\n=== BASELINES (no LLM, $0) ===")
     if results.prior:
@@ -463,7 +506,15 @@ def main_baselines(
                 f"agent {agent:>22s}"
             )
 
+    if a1 is not None:
+        agent = a1.agent.as_percent() if a1.agent else "n/a"
+        print(
+            f"\nA1 (cheap LLM) on promptdev (n={a1.n_runs}):"
+            f"\n  A1   step exact {_cell(a1, '0'):>22s}   agent {agent:>22s}"
+            f"\n       abstain {a1.abstain_rate.as_percent() if a1.abstain_rate else 'n/a'}"
+        )
+
     if report:
-        path = write_report(results)
+        path = write_report(results, a1=a1)
         print(f"\nreport: {path}")
     return results

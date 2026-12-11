@@ -347,6 +347,61 @@ def test_rerunning_replaces_predictions_instead_of_duplicating(
         assert count == len(rows)
 
 
+def test_metrics_from_db_rescores_a_stored_llm_arm(tmp_path: Path, wwp_jsonl: Path) -> None:
+    """A1's answers are scored with the same metric code as B0/B0r/B1, so the table matches."""
+    from agentdoctor.baselines.run_baselines import metrics_from_db
+
+    runs = list(parse_wwp(wwp_jsonl))
+    with db.open_db(tmp_path / "t.db") as conn:
+        db.write_runs(conn, runs)
+        db.set_splits(conn, [(run.run_id, "val") for run in runs])
+
+        assert metrics_from_db(conn, "A1", "val") is None, "no predictions yet"
+
+        # one exactly right, one wrong, one abstained
+        conn.executemany(
+            "INSERT INTO predictions (pred_id, run_id, system, seed, agent, step, family, "
+            "confidence, abstain, call_ids, cost_usd, latency_ms, config_hash) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            [
+                ("p1", runs[0].run_id, "A1", 0, None, runs[0].label.step, "action", 0.8, 0,
+                 "[]", 0.0, 0, "val:abc"),
+                ("p2", runs[1].run_id, "A1", 0, "websurfer", 1, "reasoning", 0.4, 0,
+                 "[]", 0.0, 0, "val:abc"),
+                ("p3", runs[2].run_id, "A1", 0, None, None, "unknown", 0.0, 1,
+                 "[]", 0.0, 0, "val:abc"),
+            ],
+        )
+        conn.commit()
+
+        metrics = metrics_from_db(conn, "A1", "val")
+
+    assert metrics is not None
+    assert metrics.system == "A1"
+    assert metrics.n_runs == 3
+    assert metrics.step[0].point == pytest.approx(1 / 3), "one of three exactly right"
+    assert metrics.abstain_rate.point == pytest.approx(1 / 3)
+
+
+def test_metrics_from_db_respects_the_seed(tmp_path: Path, wwp_jsonl: Path) -> None:
+    from agentdoctor.baselines.run_baselines import metrics_from_db
+
+    runs = list(parse_wwp(wwp_jsonl))
+    with db.open_db(tmp_path / "t.db") as conn:
+        db.write_runs(conn, runs)
+        db.set_splits(conn, [(run.run_id, "val") for run in runs])
+        conn.execute(
+            "INSERT INTO predictions (pred_id, run_id, system, seed, agent, step, family, "
+            "confidence, abstain, call_ids, cost_usd, latency_ms, config_hash) "
+            "VALUES ('p9',?,'A1',7,NULL,1,'action',0.5,0,'[]',0.0,0,'val:abc')",
+            (runs[0].run_id,),
+        )
+        conn.commit()
+
+        assert metrics_from_db(conn, "A1", "val", seed=0) is None
+        assert metrics_from_db(conn, "A1", "val", seed=7) is not None
+
+
 def test_baseline_predictions_cost_nothing(tmp_path: Path, wwp_jsonl: Path) -> None:
     """B0/B0r/B1 make no LLM calls, so the ledger must stay empty."""
     from agentdoctor.llm.budget import read_spend
