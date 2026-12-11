@@ -237,7 +237,7 @@ Add one `@pytest.mark.live` smoke test per provider, which I'll run manually.
 4. Write `reports/cost_pilot.md`:
    - the measured tokens per call by dataset and arm;
    - the **projected list-price and paid cost for the whole plan** (arms A1–A4 × sets in `docs/03_data_spec.md` §8.5, cheap 3 seeds, strong 1), using the **new** Groq price (DEC-047). If it projects more than $20 paid, say so clearly and list the R14 options from `docs/07_plan_risks.md`;
-   - a recommendation for **DEC-012**, i.e. keep Pro or switch to Flash, using the rule in `decisions.md`.
+   - a recommendation for **DEC-012**, i.e. keep the approved strong model or switch to its fallback (DEC-046), using the rule in `decisions.md`.
 
    **Do not change DEC-012 yourself; report the recommendation.**
 

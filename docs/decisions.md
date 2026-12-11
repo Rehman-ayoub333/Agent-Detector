@@ -59,7 +59,7 @@ All locked decisions for AgentDoctor. Each one has an ID, the decision, the reas
 ### ADR-7 / DEC-025 — Statistics protocol, fixed before results 🔒
 - **Decision:** bootstrap 95% CIs (10k resamples, stratified); exact McNemar + Holm over the pre-declared family; non-inferiority only if the lower CI bound of Δ (router − strong) > −5 points on the pooled test set; cheap model 3 seeds, strong model 1.
 - **Reason:** n = 184 can only detect about 6–11 point differences (03 §8.1). Fixing the rules in advance prevents p-hacking.
-- **Revisit if:** never after the 31 Jan freeze.
+- **Revisit if:** never after the 7 Feb freeze (was 31 Jan; DEC-045).
 
 ### ADR-8 / DEC-026 — RQ3 protocol: fix vs plain re-run, fault stays active 🔒
 - **Decision:** replay the prefix to the diagnosed step; keep the fault active; 3 fix runs vs 3 control runs; 2 regression checks; paired tests; the Fixer can only append prompt text or switch on a guard from a fixed menu.
