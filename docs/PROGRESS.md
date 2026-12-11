@@ -67,7 +67,7 @@
 **Everything that can be done without an API key is done.** M1 is blocked only on the two items below.
 
 1. **Rehman: create the Groq + Gemini keys** and put them in `.env` (never committed). Then run `uv run pytest -m live -v` — 2 smoke tests, together well under $0.01. That closes Task 7.
-2. **Rehman: answer §7 Q1** (approve the $0.127 A2 pilot batch, or cap its output tokens) and **§7 Q2** (which Gemini tier your key is on).
+2. **Rehman: answer §7 Q2** (which Gemini tier your key is on). ~~Q1~~ is answered: the A2 batch is approved at $0.127 (DEC-054).
 3. **Claude Code: run Task 8** — `agentdoctor pilot` (A1 on 30 prompt-dev traces, A2 on 10), then regenerate `reports/cost_pilot.md` and add A1's prompt-dev row to `reports/m1_baselines.md`. That closes Tasks 8 and 9 and all of M1.
 
 ## 5. Milestones (re-dated 11 Dec, DEC-045)
@@ -89,10 +89,7 @@
 
 ## 7. Open questions for Rehman
 
-**Q1 — ⛔ BLOCKING: approve the A2 pilot batch, or cap its output?** The A2 dry run (strong model, 10 prompt-dev traces) projects **$0.127 paid**, over the $0.10 that docs/09 rule 5 lets me spend without asking. The projection is pessimistic on purpose: it assumes every call emits the full 800-token output cap, whereas a valid Diagnosis JSON is about 150 tokens, so the real cost is likely ~$0.08. Options:
-- **(a) Approve the $0.127 as projected** — simplest; M1 total would be ~$0.16 of the $0.50 cap. **My recommendation.**
-- **(b) Cut A2's `max_output_tokens` from 800 to 400** in `configs/models.yaml` → projection drops to ~$0.097, under the limit, and the whole plan gets cheaper too. **Risk:** Gemini counts thinking tokens against the output budget in some SDK versions, so with thinking `low` a 400-token cap could truncate before any answer appears. I would want to test it on 2 traces first.
-- **(c) Run A2 on 8 traces instead of 10** → ~$0.102, still marginal, and it weakens the pilot.
+**Q1 — ✅ ANSWERED 11 Dec: the A2 pilot batch is approved at its projected $0.127** (option (a); recorded as **DEC-054**). Task 8 will be run with `--approve`.
 
 **Q2 — ⛔ BLOCKING for the strong arms: which Gemini tier is your key on?** Google's two official pages contradict each other — the **pricing page** lists `gemini-4-hydrogen` and `gemini-3.5-flash-lite` as "Free of charge" on the free tier; the **rate-limits page** lists both as **"Not supported"** on the free tier, needing paid **Tier 1**. DEC-036 assumed the strong arms run free. `configs/models.yaml` assumes **paid** (safe for the guard). When you make the key, please say what the AI Studio rate-limit dashboard shows for your account and whether billing is enabled. Good news either way: the full plan projects **$10.62 paid**, which fits $20 even with no free tier at all.
 
