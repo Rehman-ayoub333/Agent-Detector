@@ -51,19 +51,20 @@
 - ✅ 5 Jan note: skipped. Semester ends mid/late Jan; Rehman full time.
 - ⚠️ Groq price up (DEC-047); the M1 cost pilot re-checks the $20 plan.
 - ✅ **Git repaired:** branch renamed `master` → `main`, history fast-forwarded to `a5cae4d`, identity set. Bundle retired (DEC-050).
+- ✅ **M1 Task 2 done — data download.** `agentdoctor data download` → `data/raw/`. Who&When: all 188 files (2 parquet configs + 184 raw JSONs), 8.68 MB, HF commit `59b9fcba1aae`. Who&When Pro: `data/text.jsonl` only (75.6 MB) + `README.md` (licence **cc-by-4.0**, confirmed on the card) + `taxonomy.yaml` (error-mode codes), HF commit `0bd196c8a040`. The other WWP splits are 6.8 GB / 11.2 GB / 21 MB, so `allow_patterns` was essential. `data/raw/MANIFEST.json` committed with per-file size + sha256; raw data not committed.
 - ✅ **M1 Task 1 done — repo and environment.** `pyproject.toml` (Python 3.12, src layout, console entry `agentdoctor`), `uv.lock`, `.gitignore`, `.gitattributes`, `.env.example`, README, the `06 §6` folder layout, ruff + pytest config (`live` marker), JSONL logger, CLI skeleton. **Every target pin in `08 §3` resolved exactly — no relaxations.** `uv run pytest`: 25 passed, 3 skipped. `uv run ruff check .`: clean.
 - ❌ Groq and Gemini API keys: not yet created (needed for Task 7–8, target 15 Dec).
 
 ## 4. Next step (do these in order)
-1. **Claude Code: Task 2 — data download** (`agentdoctor data download`: Who&When all files, Who&When Pro text-split files only, `data/raw/MANIFEST.json` with HF commit hashes). Nothing blocking it.
-2. Then Tasks 3–6 without stopping (target Mon 14 Dec).
+1. **Claude Code: Task 3 — week-1 data checks** (`agentdoctor data check` → `reports/week1_checks.md`; the multi-agent count **M** and the DEC-021 case come first). Nothing blocking it.
+2. Then Tasks 4–6 without stopping (target Mon 14 Dec).
 3. **Rehman: create the Groq + Gemini keys today**, put them in `.env` only. They block the *live* parts of Tasks 7–8; the code and mocked tests get built regardless (DEC-049: never idle on a blocker).
 4. Claude Code: Tasks 7–9 (target Wed 16 Dec), then HANDOFF → advisor.
 
 ## 5. Milestones (re-dated 11 Dec, DEC-045)
 | Milestone | Dates | Status |
 |---|---|---|
-| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ in progress — task 1/9 done |
+| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ in progress — tasks 1–2/9 done |
 | Slack | 25–27 Dec | — |
 | M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze 8 Jan; ⚡ target 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | — |
 | M3 Router (🔒 freeze 7 Feb; ⚡ target 17 Jan) | 18 Jan–7 Feb (⚡ target 4–17 Jan) | — |
@@ -86,6 +87,7 @@
 **Answered 11 Dec:** DEC-046 approved · supervisor said start building + wants a methodology document · 5 Jan note skipped · semester ends mid/late Jan · full time (planned at ~10–12 focused h/day).
 
 ## 8. Session log (newest first, one line each)
+- **2026-12-11** — Claude Code: Task 2 done (data download; Who&When 188 files / 8.68 MB, WWP text 75.6 MB + taxonomy.yaml; MANIFEST.json with HF shas + sha256 committed; WWP licence cc-by-4.0 confirmed). Next: Task 3 week-1 checks.
 - **2026-12-11** — Claude Code: git repaired (→ `main` @ `a5cae4d`, bundle retired); Task 1 done (uv env with all `08 §3` pins exact, repo layout, CLI skeleton, JSONL logger, smoke + secret-scan tests green, ruff clean). Next: Task 2 data download.
 - **2026-12-11** — Advisor: DEC-046 approved; fast-track mode (DEC-049); one writer + HANDOFF loop (DEC-050); M1 prompt v3. Next: Claude Code git repair + Tasks 1–6.
 - **2026-12-11** — Planning chat: re-dated the plan (DEC-045); found `gemini-2.5-pro` retired (DEC-046 proposed) and new Groq price (DEC-047); branch rule (DEC-048); wrote M1 prompt v2. Next: Rehman answers §7, then runs M1 in Claude Code.
