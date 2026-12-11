@@ -47,6 +47,14 @@ def _cmd_data_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_baselines(args: argparse.Namespace) -> int:
+    from agentdoctor.baselines.run_baselines import main_baselines
+
+    sets = tuple(name.strip() for name in args.sets.split(",") if name.strip())
+    main_baselines(sets=sets, report=not args.no_report)
+    return 0
+
+
 def _cmd_budget(args: argparse.Namespace) -> int:
     from agentdoctor.llm.budget import print_budget_report
 
@@ -111,8 +119,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("baselines", help="run the no-LLM baselines B0, B0r, B1")
     p.add_argument("--sets", default="testA,testB,val,promptdev")
-    p.add_argument("--report", action="store_true", help="also write reports/m1_baselines.md")
-    p.set_defaults(func=_todo("Milestone 1 task 9", "baselines"))
+    p.add_argument(
+        "--no-report", action="store_true", help="skip writing reports/m1_baselines.md"
+    )
+    p.set_defaults(func=_cmd_baselines)
 
     p = sub.add_parser("eval", help="metrics, bootstrap CIs, results tables")
     p.add_argument("--sets", default="testA,testB")
