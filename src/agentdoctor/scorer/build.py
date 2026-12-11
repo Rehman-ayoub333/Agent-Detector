@@ -29,8 +29,9 @@ FEATURES_DIR = DATA_DIR / "features"
 
 FEATURE_NAMES: tuple[str, ...] = (*BASE_FEATURE_NAMES, *SEMANTIC_FEATURE_NAMES)
 
-# Columns that identify a row but are not features.
-ID_COLUMNS = ("run_id", "idx", "split", "benchmark", "framework")
+# Columns that identify a row but are not features. `step_agent` is carried so agent recall@1
+# can be computed from the ranking without going back to the database.
+ID_COLUMNS = ("run_id", "idx", "split", "benchmark", "framework", "step_agent")
 LABEL_COLUMNS = ("y", "label_step", "label_agent", "step_valid", "is_multi_agent", "n_steps_run")
 
 
@@ -79,6 +80,7 @@ class FeatureBuilder:
                 "split": run.meta.split or "",
                 "benchmark": run.meta.benchmark,
                 "framework": run.meta.framework,
+                "step_agent": step.agent or "",
             }
             row.update(base[position])
             row.update(semantic[position])
