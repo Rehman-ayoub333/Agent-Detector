@@ -95,6 +95,13 @@ def _cmd_pilot(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_keys(_args: argparse.Namespace) -> int:
+    from agentdoctor.keys import print_key_status
+
+    statuses = print_key_status()
+    return 0 if all(status.usable for status in statuses) else 1
+
+
 def _cmd_budget(args: argparse.Namespace) -> int:
     from agentdoctor.llm.budget import print_budget_report
 
@@ -187,6 +194,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("eval", help="metrics, bootstrap CIs, results tables")
     p.add_argument("--sets", default="testA,testB")
     p.set_defaults(func=_todo("Milestone 1 task 9", "eval"))
+
+    p = sub.add_parser(
+        "keys", help="API key status: set/missing/placeholder, prefix and length only"
+    )
+    p.set_defaults(func=_cmd_keys)
 
     p = sub.add_parser("budget", help="spend so far: paid vs list price, by purpose")
     p.add_argument("--total-only", action="store_true", help="skip the per-purpose breakdown")

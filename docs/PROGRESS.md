@@ -91,6 +91,28 @@
 | M7 Dashboard | 3–30 May | — |
 | M8 Final submission | 31 May–27 Jun | — |
 
+## 5a. % complete (DEC-059 rule 3)
+
+**Overall: 9%** · **Paper track (M1–M5): 13%**
+
+Weights: M1 10 · M2 15 · M3 15 · M4 15 · M5 15 · M6 10 · M7 10 · M8 10 = 100.
+Overall % = Σ(weight × that milestone's share done). Paper track = M1–M5 out of 70.
+
+| Milestone | Weight | Share done | Contribution |
+|---|---:|---:|---:|
+| M1 Data foundation + baselines | 10 | 90% | 9.0 |
+| M2 Scorer + frozen baselines | 15 | 0% | 0.0 |
+| M3 Router | 15 | 0% | 0.0 |
+| M4 Final runs + results | 15 | 0% | 0.0 |
+| M5 Paper draft | 15 | 0% | 0.0 |
+| M6 RQ3 / ResearchDesk | 10 | 0% | 0.0 |
+| M7 Dashboard | 10 | 0% | 0.0 |
+| M8 Final submission | 10 | 0% | 0.0 |
+| **total** | **100** | | **9.0** |
+
+M1 is at 90% because Tasks 1–6 and 9's no-LLM part are accepted and Tasks 7–8 are built and
+tested; only the live smoke calls and the pilot run remain.
+
 ## 6. Budget ledger summary
 - Paid API spend so far: **$0.00 — no API calls yet** (of $20). List-price $0.00.
 - M1 cap: $0.50. First calls happen in Task 8 (cost pilot), and only on the 30 prompt-dev traces.
