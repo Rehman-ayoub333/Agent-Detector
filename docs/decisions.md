@@ -37,6 +37,7 @@ All locked decisions for AgentDoctor. Each one has an ID, the decision, the reas
   - **Fallback rule (closed in W2–W3):** if the AI Studio free quota for 2.5 Pro is under 50 requests per day or not available → strong = `gemini-2.5-flash` (paid, about $4 projected for all strong arms). If the 2.5 Pro quota is fine → keep Pro.
 - **Reason:** the gap between cheap and strong must be big enough to make routing meaningful. 2.5 Pro has a free tier; 3.1 Pro doesn't ($2/$12). Reported cost is always list price (DEC-014), so free usage doesn't distort results.
 - **Alternatives rejected:** gpt-oss-120b as strong (too close to cheap); Gemini 3.1 Pro (no free tier, cost); 3.5 Flash (paid only, $1.50/$9).
+- **⚠️ Update 11 Dec 2026:** the first revisit trigger has fired. `gemini-2.5-pro` and `gemini-2.5-flash` were deprecated on 2 Nov 2026, are blocked for new users, and are routed to other models since 1 Dec. See **DEC-046** (proposed replacement, needs Rehman's OK). The cheap model stays, but its price rose (DEC-047).
 - **Revisit if:** 2.5 Pro is deprecated before 14 Feb, or the pilot shows the cheap and strong models are within 3 points on prompt-dev (then the router question is weak → consider Flash-Lite as "cheap").
 
 ### ADR-5 / DEC-010 — Router design: run-level, 4 stored arms, offline τ 🔒
@@ -44,7 +45,7 @@ All locked decisions for AgentDoctor. Each one has an ID, the decision, the reas
   - Route per **run**.
   - Store 4 arms (A1 cheap-full, A2 strong-full, A3 cheap-filtered, A4 strong-filtered).
   - Two routers (pre-router, cascade), each with a logistic escalation model fitted with 5-fold cross-fitting on 100 router-fit traces.
-  - τ is swept offline; the operating point is the cheapest τ with ≥ 90% of A4 val accuracy; frozen on 31 Jan.
+  - τ is swept offline; the operating point is the cheapest τ with ≥ 90% of A4 val accuracy; frozen on 31 Jan (moved to 7 Feb by DEC-045).
 - **Reason:** one round of API calls gives every curve point; this is the cheapest design that answers RQ2. A4 doubles as the DuoTrace-style B3 baseline.
 - **Alternatives rejected:** per-step routing (the diagnosis needs the whole run); a trained neural router (too little data); online τ tuning on test (leakage).
 - **Revisit if:** the router-fit set gives unstable escalation models (val CI width > 20 points) → grow it to 150 traces using the reserve budget.
@@ -82,7 +83,7 @@ All locked decisions for AgentDoctor. Each one has an ID, the decision, the reas
 | DEC-009 | Add a DuoTrace-style baseline = A4 (scorer filter + strong judge) | Closest prior work | Re-implementing the VAE | Never |
 | DEC-010 | Router design (ADR-5) | See ADR-5 | See ADR-5 | Unstable escalation model |
 | DEC-011 | Filtered view = task + agents + step 1 + top-k ±1 + last step; original indices kept | Simple and transparent | LLM-written summaries | — |
-| DEC-012 | Strong model rule (ADR-4) ⏳ | See ADR-4 | See ADR-4 | Closed in W2–W3 |
+| DEC-012 | Strong model rule (ADR-4) ⏳ — model choice pending DEC-046 | See ADR-4 | See ADR-4 | Closed in W2–W3 |
 | DEC-013 | Gemini thinking level `low`; no chain-of-thought text requested in the output | Bounds output-token cost | Default thinking | Pilot shows accuracy collapse (> 10 points vs default on prompt-dev) |
 | DEC-014 | Reported cost = token counts × list price; billed $ tracked separately | Free tier would show $0 | Billed only | — |
 | DEC-015 | No LangGraph | Diagnoser is one call; ResearchDesk is a fixed loop | LangGraph | Never (MVP) |
@@ -94,7 +95,7 @@ All locked decisions for AgentDoctor. Each one has an ID, the decision, the reas
 | DEC-021 | Multi-agent rule for WWP (03 §8.2) ⏳ | Fixed in advance | Deciding after seeing results | Closed in W1 |
 | DEC-022 | Split by group_id (benchmark + seed task); 70/15/15; seed 42; SHA-256 committed | Leakage | Row split | — |
 | DEC-023 | Remove WWP traces matching a Who&When question (exact or cosine ≥ 0.90 + manual review) | GAIA in both | Ignore | — |
-| DEC-024 | Prompts frozen per arm before that arm sees a test set; all-at-once prompt frozen 11 Dec; filtered prompt frozen 31 Jan | No test tuning | Iterating on test | Never |
+| DEC-024 | Prompts frozen per arm before that arm sees a test set; all-at-once prompt frozen 11 Dec; filtered prompt frozen 31 Jan (→ **8 Jan / 7 Feb**, DEC-045) | No test tuning | Iterating on test | Never |
 | DEC-025 | Statistics protocol (ADR-7) | See ADR-7 | — | Never after freeze |
 | DEC-026 | RQ3 protocol (ADR-8) | See ADR-8 | Fixer sees the fault; no control | < 15 traces/type |
 | DEC-027 | Fixer never sees fault type or injection metadata | Avoids circular fixes | — | Never |
@@ -107,11 +108,15 @@ All locked decisions for AgentDoctor. Each one has an ID, the decision, the reas
 | DEC-034 | Invalid JSON → 1 retry → abstain (counted wrong; cascade escalates) | Honest accounting | Dropping traces | Invalid rate > 5% → fix the prompt before freeze |
 | DEC-035 | Hosted dashboard: cheap path only unless `ALLOW_STRONG=1` | Protect budget | Open strong access | — |
 | DEC-036 | Who&When + WWP strong-arm calls on the Gemini free tier; only public data on the free tier | Budget; data policy | Paid everything | Free tier unavailable → DEC-012 fallback |
-| DEC-037 | All final frozen runs within 1–14 Feb 2027 | Model deprecation risk | Spread out | — |
+| DEC-037 | All final frozen runs within 1–14 Feb 2027 (→ **8–21 Feb**, DEC-045) | Model deprecation risk | Spread out | — |
 | DEC-038 | uv + pyproject + uv.lock; Python 3.12; pins in 06 §1 | Reproducible, no Docker | pip + requirements.txt; conda | A pin conflicts → newest compatible, logged |
 | DEC-039 | Repo = the existing folder `F:\PIAIC_6_PROJECTS\Agent_Detector`; code MIT licence | — | — | — |
 | DEC-040 | Git: commit per task/logical unit, real timestamps, no squash/rebase, author `Rehman Ayoub <ranarehman333x@gmail.com>` | Your rule; contribution graph | — | Never |
-| DEC-041 | Early-results note (5 Jan): A1/A2/B0/B1 on Who&When + WWP test with CIs and $; scorer val only; no router | Realistic, no extra work | Router results by Jan | — |
+| DEC-041 | Early-results note (5 Jan): A1/A2/B0/B1 on Who&When + WWP test with CIs and $; scorer val only; no router (→ **optional and thin**, DEC-045) | Realistic, no extra work | Router results by Jan | — |
 | DEC-042 | 1 Feb novelty re-check: repeat the 02/02a searches and update 02a | Fast-moving field | — | — |
 | DEC-043 | No GPU needed anywhere in the MVP | 8 GB RAM, no GPU | Colab-dependent pipeline | DEC-031 fallback |
-| DEC-044 | Planning repo history is synced to your PC by a git bundle (`_git_sync/`), because the device shell is unavailable (virtualization off) | Tooling limit | — | Once Claude Code works locally, commit directly there |
+| DEC-044 | Planning repo history is synced to your PC by a git bundle (`_git_sync/`), because the device shell is unavailable (virtualization off; on 11 Dec the cause was low free disk space — the shell needs up to 17 GB) | Tooling limit | — | Once Claude Code works locally, commit directly there |
+| DEC-045 | **Re-date the plan from 11 Dec 2026.** M1 11–24 Dec; slack 25–27 Dec; M2 28 Dec–17 Jan with the all-at-once prompt freeze on **8 Jan** (replaces 11 Dec in DEC-024); M3 18 Jan–7 Feb with the router/τ/filtered-prompt/price freeze on **7 Feb** (replaces 31 Jan in DEC-024 and ADR-5); final runs **8–21 Feb** (replaces 1–14 Feb in DEC-037); results frozen **28 Feb** (was 26 Feb); **26 Mar paper gate unchanged**; the 29 Mar–4 Apr buffer week is used up; 1 Feb novelty re-check unchanged; the 5 Jan note becomes **optional and thin** (baselines, dev/pilot numbers, scorer val; no A1/A2 test numbers, because the prompt freezes on 8 Jan) — changes DEC-041. Scope, stack and RQs unchanged | Coding had not started by 11 Dec (about 3 weeks behind); the paper gate drives the MAECI application | Moving the paper gate to April; cutting scope now | Any gate missed by > 3 days → use the R8 cut order |
+| DEC-046 | ⚠️ **PROPOSED — needs Rehman's OK. Not in force until marked "approved".** Replace the strong model in ADR-4/DEC-012: `gemini-2.5-pro` → **`gemini-4-hydrogen`**, thinking level `low` (keeps DEC-013), on the free tier. Fallback (replaces `gemini-2.5-flash`): **`gemini-3.5-flash-lite`** paid ($0.30 / $2.50). DEC-012's quota rule stays the same with the new names: Hydrogen free quota < 50 requests/day or unavailable → use the fallback. | `gemini-2.5-pro` and `-flash` were deprecated on 2 Nov 2026 and return "no longer available to new users" for new keys; since 1 Dec, existing users' calls are routed to `gemini-3.8-flash` / `gemini-3.5-flash-lite`. Rehman has no Gemini key yet, so 2.5 Pro cannot be used. Hydrogen is a stable Gemini 4 model with a free tier, list price $1.50 / $7.50, and supports thinking levels; Google recommends it as the upgrade from 2.5 models | `gemini-3.8-flash` (same list price as Hydrogen from 1 Jan 2027 but a weaker model); `gemini-3.1-pro-preview` (no free tier, preview, $2 / $12); Gemini 4 Carbon/Neon/Argon (no free tier, $3–4 / $15–20) | Hydrogen free quota too small (fallback rule); Hydrogen deprecated before 21 Feb (R3); pilot shows cheap and strong within 3 points (ADR-4 rule) |
+| DEC-047 | Update the cheap-model list price: Groq `openai/gpt-oss-20b` = **$0.17 / $0.36** per 1M tokens from 1 Dec 2026 (was $0.075 / $0.30). Model unchanged. `configs/pricing.yaml` stores prices **with an effective date**, and each call is costed at the price on its run date | Groq repriced on 1 Dec 2026 (input +127%). Cheap-arm cost roughly doubles; the M1 cost pilot re-projects the full plan against $20 | Keeping old prices (would under-report cost) | Cost pilot projects > $20 → R14 fallbacks (Groq Batch API 50% off, smaller Test B) |
+| DEC-048 | The default branch is **`main`** (as in the bundle). If the local repo is on `master`, Claude Code renames it with `git branch -m master main` before the first M1 commit. Small decision, made by Claude in the planning chat | The bundle and the docs use `main`; one name avoids push mistakes later | Keeping `master` | Never |
