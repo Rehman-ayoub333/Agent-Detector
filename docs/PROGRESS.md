@@ -1,4 +1,4 @@
-# AgentDoctor — PROGRESS (read this first)
+﻿# AgentDoctor — PROGRESS (read this first)
 
 > **RULE FOR EVERY NEW CHAT AND EVERY CLAUDE CODE SESSION**
 > 1. Read this file **first**, before doing anything else.
@@ -10,7 +10,7 @@
 > 4. Commit the update: `docs: update progress`. Use real timestamps; never squash or rebase.
 > 5. **Advisor loop (DEC-050):** Claude Code is the only one that commits here. It ends each session with a HANDOFF block; Rehman pastes it to the planning chat (advisor), which sends back doc changes + the next prompt.
 
-**Last updated:** 11 Dec 2026 · by: Claude Code (M1 task 1)
+**Last updated:** 11 Dec 2026 · by: Claude Code (M1 task 7)
 
 ---
 
@@ -51,6 +51,7 @@
 - ✅ 5 Jan note: skipped. Semester ends mid/late Jan; Rehman full time.
 - ⚠️ Groq price up (DEC-047); the M1 cost pilot re-checks the $20 plan.
 - ✅ **Git repaired:** branch renamed `master` → `main`, history fast-forwarded to `a5cae4d`, identity set. Bundle retired (DEC-050).
+- ✅ **M1 Task 7 done (code + mocked tests) — LLM client, cache, pricing, ledger, $20 guard.** `configs/models.yaml` (DEC-046 models, thinking `low`) and `configs/pricing.yaml` (dated prices with source + check date, DEC-047). One `complete()` entry point with SQLite cache, 1 JSON-repair retry then abstain (DEC-034), 429/5xx backoff honouring `retry-after` (max 5), every call logged. `agentdoctor budget` works ($0.00 so far). **Prices re-checked on the official pages: unchanged — Groq $0.17/$0.36, Hydrogen $1.50/$7.50, Flash-Lite $0.30/$2.50.** ⏳ Only the 2 `@pytest.mark.live` smoke tests remain, and they need your keys.
 - ✅ **M1 Task 6 done — grouped splits (seed 42), hashes committed.** `train 4376 · val 915 · test 943 · routerfit 100 · promptdev 30 · testB 120 · testA 184`. Split **by `group_id`** (1816/391/388 groups), stratified by benchmark — all 16 benchmarks reach all 3 splits. Test B = 120 multi-agent (DEC-021 "enough" case). Files written with LF and `data/splits/SHA256SUMS` committed; **a full re-run reproduced the hashes byte-identically**.
 - ✅ **M1 Task 5 done — GAIA-overlap removal (DEC-023).** 6257 WWP questions × 184 Who&When questions. **23 runs excluded** (0 exact, 12 at cosine ≥ 0.95, 11 in the 0.90–0.95 review band), all of them `gaia` + `magentic-one`. **M: 2073 → 2050**, still the "enough" case, so the title and Test B are unchanged. `reports/overlap_review.csv` has the **11 pairs for Rehman** — they look like genuine GAIA duplicates to me; they stay excluded until reviewed.
 - ✅ **M1 Task 4 done — step schema, parsers, SQLite.** `agentdoctor data build` loads **all 184 Who&When runs (4092 steps) and all 6257 WWP text runs (44212 steps) with 0 parse failures**. Pydantic `Run`/`Step`/`Label` per 03 §3.7 with the invariants enforced; `db.py` has the six M1 tables from 06 §4; report gained §5. Fixed a parser bug that had counted 2464 multi-agent WWP runs instead of 2073 (it fell back to `ground_truth.agents`; DEC-021 keys M on `agent`) — the two numbers now agree. 7 golden-file tests.
@@ -60,16 +61,15 @@
 - ❌ Groq and Gemini API keys: not yet created (needed for Task 7–8, target 15 Dec).
 
 ## 4. Next step (do these in order)
-1. **Claude Code: Task 7 — LLM client, cache, pricing, ledger, budget guard.** `configs/models.yaml` + `configs/pricing.yaml` (DEC-046 models, DEC-047 prices with effective-from dates), `llm/client.py`, SQLite cache, `budget.py` with the $20 hard stop, `agentdoctor budget`. **Not blocked:** everything is built with mocked tests; only the two `@pytest.mark.live` smoke tests need keys.
-2. **Rehman: create the Groq + Gemini keys** and put them in `.env` (never committed). Needed for the Task 7 live smoke tests and for Task 8's pilot.
-3. If the keys are not there yet, Claude Code jumps to the no-LLM parts of **Task 9** (B0/B0r/B1) and returns to Tasks 7–8's live parts afterwards (DEC-049: never idle on a blocker).
-3. **Rehman: create the Groq + Gemini keys today**, put them in `.env` only. They block the *live* parts of Tasks 7–8; the code and mocked tests get built regardless (DEC-049: never idle on a blocker).
-4. Claude Code: Tasks 7–9 (target Wed 16 Dec), then HANDOFF → advisor.
+1. **Claude Code: Task 9's no-LLM parts — baselines B0, B0r, B1 + metrics with bootstrap CIs**, since Task 8 needs keys. (DEC-049: never idle on a blocker.)
+2. **Rehman: create the Groq + Gemini keys** and put them in `.env` (never committed), then run `uv run pytest -m live -v` — 2 smoke tests, together well under $0.01. That closes Task 7.
+3. **Claude Code: Task 8** — A1 on the 30 prompt-dev traces + A2 on 10 of them, dry-run first, then `reports/cost_pilot.md` with the full-plan projection and the DEC-012 recommendation.
+4. Then the M1 close-out report + HANDOFF → advisor (target Wed 16 Dec).
 
 ## 5. Milestones (re-dated 11 Dec, DEC-045)
 | Milestone | Dates | Status |
 |---|---|---|
-| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ in progress — tasks 1–6/9 done (data foundation complete) |
+| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ in progress — tasks 1–7/9 done (7 pending your live smoke run) |
 | Slack | 25–27 Dec | — |
 | M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze 8 Jan; ⚡ target 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | — |
 | M3 Router (🔒 freeze 7 Feb; ⚡ target 17 Jan) | 18 Jan–7 Feb (⚡ target 4–17 Jan) | — |
@@ -89,12 +89,14 @@
 3. Free disk space on your PC (optional; the bundle route is retired anyway).
 4. **Not urgent (task 1):** `08 §3` names uv **0.13.7**; the installed uv is **0.7.13** (looks like transposed digits — 0.13.7 does not exist yet). 0.7.13 locked every pin exactly, so nothing is blocked. Should `08 §3` say "uv ≥ 0.7.13"?
 5. **Not urgent (task 3), family mapping:** WWP mode code **`V.1` is "Context/memory loss"**, which sits under the `V` (verification) prefix, but `04 §5` lists "loss of history" under **coordination**. I map by prefix, so V.1 counts as verification (128 traces). Confirm, or move V.1 to coordination? It only affects the secondary family metric.
-6. **Action for Rehman (task 5):** review the **11 borderline GAIA pairs** in `reports/overlap_review.csv` and fill the `keep_or_remove` column. They are two distinct GAIA questions (cosine 0.9345 and 0.9456) each appearing in several injected traces; **they look like genuine duplicates, so my recommendation is "remove" for all 11.** They are already excluded, so nothing is blocked either way — but the paper should state the final number.
-7. **Not urgent (task 3), doc fixes to make:** `03 §2` says WWP has **18** mode codes (the repo ships **17**) and that WWP is read as Parquet (it is **JSONL**); `03 §1`'s "step numbering checked in week 1" is now answered (**0-based**). All three are recorded in DEC-051/052, but `03` itself still carries the old text.
+6. **⚠️ Decision needed before the strong arms (task 7 finding):** Google's two official pages contradict each other. The **pricing page** lists `gemini-4-hydrogen` and `gemini-3.5-flash-lite` as "Free of charge" on the free tier; the **rate-limits page** lists both as **"Not supported"** on the free tier, needing a paid **Tier 1** key. **DEC-036 assumed the strong arms run free.** If they are in fact paid-only, the strong arms must come out of the $20. `configs/models.yaml` assumes paid (the safe setting for the guard) and task 8 will settle it from the real API response. **What I need from you:** when you create the Gemini key, say whether AI Studio shows you on the free tier or Tier 1, and whether billing is enabled.
+7. **Action for Rehman (task 5):** review the **11 borderline GAIA pairs** in `reports/overlap_review.csv` and fill the `keep_or_remove` column. They are two distinct GAIA questions (cosine 0.9345 and 0.9456) each appearing in several injected traces; **they look like genuine duplicates, so my recommendation is "remove" for all 11.** They are already excluded, so nothing is blocked either way — but the paper should state the final number.
+8. **Not urgent (task 3), doc fixes to make:** `03 §2` says WWP has **18** mode codes (the repo ships **17**) and that WWP is read as Parquet (it is **JSONL**); `03 §1`'s "step numbering checked in week 1" is now answered (**0-based**). All three are recorded in DEC-051/052, but `03` itself still carries the old text.
 
 **Answered 11 Dec:** DEC-046 approved · supervisor said start building + wants a methodology document · 5 Jan note skipped · semester ends mid/late Jan · full time (planned at ~10–12 focused h/day).
 
 ## 8. Session log (newest first, one line each)
+- **2026-12-11** — Claude Code: Task 7 code done (LLM client + cache + dated pricing + $20 guard, 69 mocked tests; prices re-checked and unchanged; found the Gemini free-tier contradiction between Google's two pages). Next: Task 9's no-LLM baselines while waiting for keys.
 - **2026-12-11** — Claude Code: Task 6 done (grouped splits seed 42: **train 4376 / val 915 / test 943 / routerfit 100 / promptdev 30 / testB 120 / testA 184**; SHA256SUMS committed and reproduced byte-identically). **Tasks 1–6 done, so the data foundation is complete, 3 days ahead of the 14 Dec target.** Next: Task 7 LLM client (needs no key until the live smoke tests).
 - **2026-12-11** — Claude Code: Task 5 done (GAIA-overlap removal; 23 runs excluded, all gaia/magentic-one; **M 2073 → 2050**, case unchanged; 11 pairs in `reports/overlap_review.csv` for Rehman). Next: Task 6 grouped splits.
 - **2026-12-11** — Claude Code: Task 4 done (schema + both parsers + SQLite; **184 + 6257 runs, 48304 steps, 0 parse failures**; fixed the multi-agent count to agree with M = 2073). Next: Task 5 GAIA-overlap removal.
