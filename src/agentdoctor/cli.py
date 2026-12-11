@@ -47,6 +47,14 @@ def _cmd_data_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_scorer_features(args: argparse.Namespace) -> int:
+    from agentdoctor.scorer.build import build_features
+
+    splits = tuple(name.strip() for name in args.splits.split(",") if name.strip())
+    build_features(version=args.version, splits=splits, limit=args.limit)
+    return 0
+
+
 def _cmd_baselines(args: argparse.Namespace) -> int:
     from agentdoctor.baselines.run_baselines import main_baselines
 
@@ -147,6 +155,12 @@ def build_parser() -> argparse.ArgumentParser:
     # --- later milestones -------------------------------------------------
     scorer = sub.add_parser("scorer", help="step scorer (M2)")
     scorer_sub = scorer.add_subparsers(dest="scorer_command", metavar="<subcommand>")
+    p = scorer_sub.add_parser("features", help="build and cache the scorer feature table")
+    p.add_argument("--version", default="v1")
+    p.add_argument("--splits", default="train,val,test")
+    p.add_argument("--limit", type=int, default=None, help="first N runs per split (debugging)")
+    p.set_defaults(func=_cmd_scorer_features)
+
     p = scorer_sub.add_parser("train", help="train the LightGBM step scorer (M2)")
     p.add_argument("--config", default="configs/scorer.yaml")
     p.set_defaults(func=_todo("Milestone 2", "scorer train"))

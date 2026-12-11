@@ -29,6 +29,9 @@ data/*.db-journal
 data/*.db-wal
 data/*.db-shm
 
+# scorer feature cache: regenerable from the DB with `agentdoctor scorer features`
+data/features/
+
 # logs (folder kept via .gitkeep)
 logs/*
 !logs/.gitkeep
