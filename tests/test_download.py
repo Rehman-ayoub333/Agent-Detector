@@ -9,7 +9,6 @@ import pytest
 
 from agentdoctor.data import download as dl
 
-
 TEXT_LINE = b'{"id": "a"}\n'
 
 
