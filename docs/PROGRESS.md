@@ -10,7 +10,7 @@
 > 4. Commit the update: `docs: update progress`. Use real timestamps; never squash or rebase.
 > 5. **Advisor loop (DEC-050):** Claude Code is the only one that commits here. It ends each session with a HANDOFF block; Rehman pastes it to the planning chat (advisor), which sends back doc changes + the next prompt.
 
-**Last updated:** 11 Dec 2026 · by: Claude Code (M1 tasks 8–9)
+**Last updated:** 11 Dec 2026 · by: Claude Code (advisor parts A–C: decisions, .env, GitHub)
 
 ---
 
@@ -50,6 +50,9 @@
 - ✅ **Supervisor said start building.** He also wants a **methodology + technical document** → being written by the advisor chat (Docs artifact, exportable to Word/PDF).
 - ✅ 5 Jan note: skipped. Semester ends mid/late Jan; Rehman full time.
 - ⚠️ Groq price up (DEC-047); the M1 cost pilot re-checks the $20 plan.
+- ✅ **Published to GitHub (DEC-055):** <https://github.com/Rehman-ayoub333/Agent-Detector>, branch `main`, **45 commits pushed**, in sync at `984d6b7`. GitHub's auto-created initial commit was merged once with `--allow-unrelated-histories`. Professional README + MIT `LICENSE` added. **From now on: push right after every commit.** The first push needed `http.postBuffer` raised and HTTP/1.1 after an HTTP 408 timeout; it then succeeded.
+- ✅ **`.env` created and proven git-ignored** (`git check-ignore` → `.gitignore:2:.env`, absent from `git status`). `.env.example` is the agreed template with placeholders only. ⏳ **Waiting for Rehman to paste the two keys.**
+- ✅ **DEC-055…058 recorded.** Push-after-commit; family mapping by code prefix (so `V.1` → verification); the 11 borderline overlap pairs stay excluded; Gemini tier = try free tier first and **stop and ask** if Hydrogen is refused, never auto-switch to the fallback.
 - ✅ **Git repaired:** branch renamed `master` → `main`, history fast-forwarded to `a5cae4d`, identity set. Bundle retired (DEC-050).
 - ⏳ **M1 Task 8 built, not run — blocked on keys + one approval.** Diagnoser, full-log view, prompt v0 (hashed, **not** frozen), 2 train-only few-shot examples, `arms run --dry-run`, the plan projection and `reports/cost_pilot.md` all exist. **Dry run:** A1 on 30 prompt-dev traces = **$0.0282 paid** (fine); A2 on 10 traces = **$0.1270 paid**, which is over the $0.10 that rule 5 lets me spend without asking → see §7 Q1. **Full plan A1–A4 over routerfit/testA/testB = $10.62 paid, which FITS the $20 cap** (A1 $1.14, A2 $5.13, A3 $0.71, A4 $3.64; 3232 calls).
 - ✅ **M1 Task 9 done (no-LLM part) — B0, B0r, B1 + metrics with bootstrap CIs.** Step-exact: testA **B0 2.7 / B0r 9.7 / B1 10.3**; testB 23.3 / 16.2 / 22.5; val 36.9 / 19.0 / 37.9; promptdev 23.3 / 17.9 / 26.7. **Finding: B0 is worse than random on Who&When** (the WWP prior sits at relative position 0.975, i.e. the last step) — that is 03 §8.3's train/test shift, measured. 3747 predictions stored, $0.00 spent. A1's prompt-dev row is still to come from Task 8.
@@ -64,11 +67,12 @@
 
 ## 4. Next step (do these in order)
 
-**Everything that can be done without an API key is done.** M1 is blocked only on the two items below.
+**Everything that can be done without an API key is done.** M1 is blocked on exactly one thing: the keys.
 
-1. **Rehman: create the Groq + Gemini keys** and put them in `.env` (never committed). Then run `uv run pytest -m live -v` — 2 smoke tests, together well under $0.01. That closes Task 7.
-2. **Rehman: answer §7 Q2** (which Gemini tier your key is on). ~~Q1~~ is answered: the A2 batch is approved at $0.127 (DEC-054).
-3. **Claude Code: run Task 8** — `agentdoctor pilot` (A1 on 30 prompt-dev traces, A2 on 10), then regenerate `reports/cost_pilot.md` and add A1's prompt-dev row to `reports/m1_baselines.md`. That closes Tasks 8 and 9 and all of M1.
+1. **Rehman: paste the two keys into `.env`** (it is open in Notepad) and say "keys added". `.env` is git-ignored and is never committed.
+2. **Claude Code, then, in one pass:** check the keys without printing them → `uv run pytest -m live -v` (2 smoke calls, < $0.01) → `agentdoctor pilot --dry-run` → `agentdoctor pilot --approve` (A2 approved to $0.127 by DEC-054; all of M1 stays ≤ $0.50) → finish `reports/cost_pilot.md` with the free-tier result and add A1's prompt-dev row to `reports/m1_baselines.md`. That closes Tasks 7, 8, 9 and all of M1.
+3. If Gemini refuses `gemini-4-hydrogen` on the free tier, **DEC-058 says stop and ask Rehman** — do not switch to `gemini-3.5-flash-lite` unilaterally.
+4. Then M2 (scorer v1 + frozen all-at-once baselines; ⚡ target 28 Dec, prompt freeze 8 Jan).
 
 ## 5. Milestones (re-dated 11 Dec, DEC-045)
 | Milestone | Dates | Status |
@@ -89,22 +93,17 @@
 
 ## 7. Open questions for Rehman
 
-**Q1 — ✅ ANSWERED 11 Dec: the A2 pilot batch is approved at its projected $0.127** (option (a); recorded as **DEC-054**). Task 8 will be run with `--approve`.
-
-**Q2 — ⛔ BLOCKING for the strong arms: which Gemini tier is your key on?** Google's two official pages contradict each other — the **pricing page** lists `gemini-4-hydrogen` and `gemini-3.5-flash-lite` as "Free of charge" on the free tier; the **rate-limits page** lists both as **"Not supported"** on the free tier, needing paid **Tier 1**. DEC-036 assumed the strong arms run free. `configs/models.yaml` assumes **paid** (safe for the guard). When you make the key, please say what the AI Studio rate-limit dashboard shows for your account and whether billing is enabled. Good news either way: the full plan projects **$10.62 paid**, which fits $20 even with no free tier at all.
+**Still open (none of them blocks M1):**
 
 1. Exact semester exam dates (mid/late Jan) — to move that week's targets.
 2. Supervisor's preferred format for the methodology document (Word or PDF) and any GCUF template.
 3. Free disk space on your PC (optional; the bundle route is retired anyway).
-4. **Not urgent (task 1):** `08 §3` names uv **0.13.7**; the installed uv is **0.7.13** (looks like transposed digits — 0.13.7 does not exist yet). 0.7.13 locked every pin exactly, so nothing is blocked. Should `08 §3` say "uv ≥ 0.7.13"?
-5. **Not urgent (task 3), family mapping:** WWP mode code **`V.1` is "Context/memory loss"**, which sits under the `V` (verification) prefix, but `04 §5` lists "loss of history" under **coordination**. I map by prefix, so V.1 counts as verification (128 traces). Confirm, or move V.1 to coordination? It only affects the secondary family metric.
-6. **⚠️ Decision needed before the strong arms (task 7 finding):** Google's two official pages contradict each other. The **pricing page** lists `gemini-4-hydrogen` and `gemini-3.5-flash-lite` as "Free of charge" on the free tier; the **rate-limits page** lists both as **"Not supported"** on the free tier, needing a paid **Tier 1** key. **DEC-036 assumed the strong arms run free.** If they are in fact paid-only, the strong arms must come out of the $20. `configs/models.yaml` assumes paid (the safe setting for the guard) and task 8 will settle it from the real API response. **What I need from you:** when you create the Gemini key, say whether AI Studio shows you on the free tier or Tier 1, and whether billing is enabled.
-7. **Action for Rehman (task 5):** review the **11 borderline GAIA pairs** in `reports/overlap_review.csv` and fill the `keep_or_remove` column. They are two distinct GAIA questions (cosine 0.9345 and 0.9456) each appearing in several injected traces; **they look like genuine duplicates, so my recommendation is "remove" for all 11.** They are already excluded, so nothing is blocked either way — but the paper should state the final number.
-8. **Not urgent (task 3), doc fixes to make:** `03 §2` says WWP has **18** mode codes (the repo ships **17**) and that WWP is read as Parquet (it is **JSONL**); `03 §1`'s "step numbering checked in week 1" is now answered (**0-based**). All three are recorded in DEC-051/052, but `03` itself still carries the old text.
+4. **For the record, not a blocker:** which Gemini tier your key lands on. DEC-058 now tells me how to act either way — try the free tier, and stop and ask if Hydrogen is refused — so this is only useful context. The full plan projects **$10.62 paid**, which fits $20 even with no free tier at all.
 
-**Answered 11 Dec:** DEC-046 approved · supervisor said start building + wants a methodology document · 5 Jan note skipped · semester ends mid/late Jan · full time (planned at ~10–12 focused h/day).
+**Answered 11 Dec:** DEC-046 approved · supervisor said start building + wants a methodology document · 5 Jan note skipped · semester ends mid/late Jan · full time (~10–12 focused h/day) · **DEC-054** A2 pilot approved at $0.127 · **DEC-055** push after every commit · **DEC-056** families map by code prefix, so `V.1` → verification · **DEC-057** the 11 borderline overlap pairs stay excluded · **DEC-058** Gemini tier rule · `03` amended with a pointer to DEC-051…053 instead of a rewrite · `08 §3` and `06 §1` uv version corrected to the installed **0.7.13**.
 
 ## 8. Session log (newest first, one line each)
+- **2026-12-11** — Claude Code: advisor parts A–C done. **DEC-055…058** recorded; `03` pointer line + uv version corrected in `08`/`06`; `.env` created and proven ignored; **repo published to GitHub with README + MIT licence, 45 commits pushed, in sync at `984d6b7`**. Fixed `uv sync` not installing pytest (the README's quickstart would have failed) and tightened the secret scan instead of loosening it for the new `.env.example`. Next: Rehman pastes the keys, then I finish M1 in one pass.
 - **2026-12-11** — Claude Code: Task 9 no-LLM part done (B0/B0r/B1 + bootstrap CIs; **B0 2.7 / B0r 9.7 / B1 10.3 step-exact on testA**; B0 below random there = the 03 §8.3 shift measured) and Task 8 fully built but not run (**full plan projects $10.62 paid, fits $20**; A2's 10-trace batch projects $0.127 so it needs approval). 379 tests green, $0.00 spent. **Blocked on: API keys + §7 Q1/Q2.**
 - **2026-12-11** — Claude Code: Task 7 code done (LLM client + cache + dated pricing + $20 guard, 69 mocked tests; prices re-checked and unchanged; found the Gemini free-tier contradiction between Google's two pages). Next: Task 9's no-LLM baselines while waiting for keys.
 - **2026-12-11** — Claude Code: Task 6 done (grouped splits seed 42: **train 4376 / val 915 / test 943 / routerfit 100 / promptdev 30 / testB 120 / testA 184**; SHA256SUMS committed and reproduced byte-identically). **Tasks 1–6 done, so the data foundation is complete, 3 days ahead of the 14 Dec target.** Next: Task 7 LLM client (needs no key until the live smoke tests).
