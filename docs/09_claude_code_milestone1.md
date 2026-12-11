@@ -1,30 +1,36 @@
 # 09 — Claude Code Prompt: Milestone 1
 
+**Version:** 2 · re-dated 11 Dec 2026 (DEC-045). Replaces the 6 Nov version.
+
 Paste everything below the line into Claude Code, opened in `F:\PIAIC_6_PROJECTS\Agent_Detector`.
 
 ---
 
-You are my implementation engineer for **AgentDoctor**, my BS CS final year project. Planning is finished and frozen. Your job now is to build **Milestone 1 only**, exactly as specified.
+You are my implementation engineer for **AgentDoctor**, my BS CS final year project. Planning is finished and frozen. Your job now is to build **Milestone 1 only**, exactly as specified. Talk to me in short, plain, simple English.
 
 ## 0. Context (read first)
+
+**Step 0 — read `docs/PROGRESS.md` first, before anything else.** It says what is done, what is next, and how much budget is spent. If it says some M1 tasks are already done, continue from its "Next step" instead of starting again.
 
 **What the project is, in five lines:**
 1. AgentDoctor finds which agent, and at which step, caused a failed LLM multi-agent run ("failure attribution").
 2. A cheap ML step scorer ranks the steps without calling any LLM.
-3. A cheap LLM (Groq `openai/gpt-oss-20b`) and a strong LLM (`gemini-2.5-pro`) diagnose the run.
+3. A cheap LLM (Groq `openai/gpt-oss-20b`) and a strong LLM diagnose the run. **The strong model is set by DEC-012 as changed by DEC-046** (proposed: `gemini-4-hydrogen`, because `gemini-2.5-pro` is retired for new users).
 4. A router decides when to escalate to the strong model, and we report cost-vs-accuracy curves.
 5. Data: Who&When (184 runs, test only) and Who&When Pro (text traces: train, validation and test sample). Paid API spend has a $20 hard cap.
 
-**Read these files fully before writing any code, in this order:**
-1. `docs/08_spec_freeze.md` — summary, stack, gates, readiness checklist
-2. `docs/decisions.md` — every locked decision (DEC-xxx, ADRs)
+**Then read these files fully before writing any code, in this order:**
+1. `docs/08_spec_freeze.md` — summary, stack, prices, gates, readiness checklist
+2. `docs/decisions.md` — every locked decision (DEC-xxx, ADRs). **Newer entries override older text everywhere.** In particular DEC-045 (dates), DEC-046 (strong model), DEC-047 (Groq price) and DEC-048 (branch name) override any older dates, model names and prices you see in `03`, `04`, `06` or `07`.
 3. `docs/03_data_spec.md` — data, splits, leakage rules; **§8 overrides earlier sections**
 4. `docs/06_technical_spec.md` — stack, DB schema, CLI, repo layout, NFRs
 5. `docs/04_system_spec.md` §1, §2.2, §4.1 and §6.1 — the parts M1 touches
 
 Then reply with a short summary of what you understood and your plan for Task 1. Wait for my "go" only for that first summary. After that, work through the tasks without stopping, except where the rules below say to stop.
 
-## 1. Goal of Milestone 1 (9–22 Nov 2026)
+## 1. Goal of Milestone 1 (11–24 Dec 2026)
+
+Target pace: Tasks 1–4 by Thu 17 Dec, Tasks 5–9 by Thu 24 Dec. 25–27 Dec is the only slack before the 26 Mar paper gate, so tell me early if you are falling behind.
 
 Build a clean, tested data foundation and the first cheap baseline:
 - environment;
@@ -70,6 +76,17 @@ If you think something out of scope is needed, stop and ask me.
    - you hit something that changes the RQs.
 
    Collect non-urgent questions and ask them together at the end.
+10. **Update `docs/PROGRESS.md` after every task** (and at the end of every session, even if a task is unfinished). Update:
+    - §3 "Current status" — what is now done, with the task number;
+    - §4 "Next step" — the exact next task and anything blocking it;
+    - §5 milestone table — M1 status;
+    - §6 "Budget ledger summary" — paid $ and list-price $ so far, copied from `agentdoctor budget` (write "$0.00 — no API calls yet" before Task 7);
+    - §7 open questions for me, if any;
+    - §8 session log — add **one line**, newest first: `YYYY-MM-DD — Claude Code: Task N done (…). Next: …`;
+    - any new `DEC-0xx` you added (also in `docs/decisions.md`).
+
+    Then **commit it right away** as its own commit: `docs: update progress (task N)`. Never batch several tasks into one PROGRESS update.
+11. **Strong-model gate (DEC-046).** Before Task 7, open `docs/decisions.md` and check DEC-046. If it is marked **approved**, use the model it names. If it is still **PROPOSED**, stop and ask me which strong model to use. Do **not** call `gemini-2.5-pro` or `gemini-2.5-flash`: they are retired for new users. Keep model IDs in `configs/` only, never hard-coded in Python.
 
 ## 3. Git rules (strict)
 
@@ -81,12 +98,14 @@ If you think something out of scope is needed, stop and ask me.
     git reset --hard FETCH_HEAD
     ```
     This restores the planning history.
-  - If `.git` exists, run `git log --oneline -3` to confirm the planning commits are there.
+  - If `.git` exists, run `git status` and `git log --oneline -5`. The newest commits must include the 11 Dec re-dating commits (`docs: re-date plan…`, `docs: add DEC-045…`, `docs: update progress…`). If they are missing, **ask me first**, then run `git fetch _git_sync/agentdoctor.bundle main` and `git reset --hard FETCH_HEAD`. Never run `reset --hard` while there are uncommitted changes you didn't make.
+  - If the current branch is `master`, rename it: `git branch -m master main` (DEC-048).
 - Set the identity locally: `git config user.name "Rehman Ayoub"` and `git config user.email "ranarehman333x@gmail.com"`.
 - **Commit locally after each task or logical unit, as the work happens.** Several commits per day is fine. Use clear messages: `feat:`, `fix:`, `test:`, `docs:`, `chore:` (e.g. `feat(data): Who&When parser to step schema`).
 - **Keep real timestamps.** Never use `--date`, never change `GIT_AUTHOR_DATE` / `GIT_COMMITTER_DATE`, never backdate.
 - **Never squash, rebase, amend pushed commits, or force-push.** Don't push unless I ask.
 - Never commit `.env`, `data/raw/`, `data/*.db`, `.venv/` or `_git_sync/`.
+- Every task ends with **two commits**: the task's own commit(s), then `docs: update progress (task N)` (rule 10).
 
 ## 4. Tasks, in order
 
@@ -179,10 +198,16 @@ If you think something out of scope is needed, stop and ask me.
 
 ### Task 7 — LLM client, cache, pricing, ledger, budget guard
 **Do:**
-- `configs/pricing.yaml` with list prices, each with a source URL and check date: gpt-oss-20b $0.075/$0.30; gemini-2.5-pro $1.25/$10 (≤ 200k); gemini-2.5-flash $0.30/$2.50. **Re-check these prices on the official pages; if they changed, update them and tell me.**
+- `configs/models.yaml`: cheap = `openai/gpt-oss-20b`; strong and fallback = whatever DEC-046 says once approved (rule 11). Nothing else may hard-code a model ID.
+- `configs/pricing.yaml` with list prices, each with a source URL, a check date and an **effective-from date** (DEC-047), so each call is costed at the price on its run date. Values as of 11 Dec 2026 (USD per 1M tokens, input / output):
+  - `openai/gpt-oss-20b`: $0.17 / $0.36 from 2026-12-01 (was $0.075 / $0.30 before);
+  - `gemini-4-hydrogen`: $1.50 / $7.50 (if approved as strong);
+  - `gemini-3.5-flash-lite`: $0.30 / $2.50 (if approved as fallback).
+
+  **Re-check these prices on the official pages (Groq models page, Gemini pricing page); if they changed, update them and tell me.**
 - `llm/client.py` — one interface: `complete(model, messages, schema, seed, purpose, run_id) -> (parsed_json, CallRecord)`.
   - Groq: JSON-schema structured output in strict mode for `openai/gpt-oss-20b`.
-  - Gemini: `response_schema`, thinking level `low` (DEC-013).
+  - Gemini: `response_schema`, thinking level `low` (DEC-013). If the approved strong model rejects `low`, stop and ask me.
   - Retries: 1 JSON-repair retry, then abstain (DEC-034); backoff on 429/5xx honouring `retry-after`, max 5 tries.
 - **SQLite cache** keyed by `sha256(model|messages|schema|params|seed)`.
 - `budget.py`:
@@ -207,11 +232,11 @@ Add one `@pytest.mark.live` smoke test per provider, which I'll run manually.
 ### Task 8 — Token/cost pilot and Gemini quota check
 **Do:**
 1. **Cheap pilot:** run **A1** (cheap, full log, all-at-once prompt v0 from `prompts/diagnoser_v0.md`; the output schema is `docs/04_system_spec.md` §4.1) on the **30 prompt-dev traces**, seed 0. Dry-run first.
-2. **Strong pilot:** run **A2** (`gemini-2.5-pro`, thinking `low`) on **10** prompt-dev traces. Record input, output and thinking tokens, and latency.
-3. Check the Gemini **free-tier quota** for `gemini-2.5-pro` and `gemini-2.5-flash` (AI Studio rate-limit page or the API's rate-limit errors and headers). Report what you can verify; **ask me to read the AI Studio page if you can't access it**.
+2. **Strong pilot:** run **A2** (the approved strong model from DEC-046, thinking `low`) on **10** prompt-dev traces. Record input, output and thinking tokens, and latency.
+3. Check the Gemini **free-tier quota** for the approved strong model and its fallback (AI Studio rate-limit page or the API's rate-limit errors and headers). Report what you can verify; **ask me to read the AI Studio page if you can't access it**.
 4. Write `reports/cost_pilot.md`:
    - the measured tokens per call by dataset and arm;
-   - the **projected list-price and paid cost for the whole plan** (arms A1–A4 × sets in `docs/03_data_spec.md` §8.5, cheap 3 seeds, strong 1);
+   - the **projected list-price and paid cost for the whole plan** (arms A1–A4 × sets in `docs/03_data_spec.md` §8.5, cheap 3 seeds, strong 1), using the **new** Groq price (DEC-047). If it projects more than $20 paid, say so clearly and list the R14 options from `docs/07_plan_risks.md`;
    - a recommendation for **DEC-012**, i.e. keep Pro or switch to Flash, using the rule in `decisions.md`.
 
    **Do not change DEC-012 yourself; report the recommendation.**
@@ -246,6 +271,7 @@ Add one `@pytest.mark.live` smoke test per provider, which I'll run manually.
 - [ ] Splits + SHA256SUMS committed; no raw data or secrets committed.
 - [ ] Total paid spend ≤ $0.50 (from `agentdoctor budget`).
 - [ ] A clean commit history with real timestamps.
+- [ ] `docs/PROGRESS.md` updated after every task and committed; it shows M1 done and points to M2 (W3, from 28 Dec).
 
 ## 6. What to report back to me when M1 is done
 
@@ -261,6 +287,6 @@ Send one message with:
 2. **Splits:** final sizes of train / val / routerfit / promptdev / testA / Test B, plus the hash file.
 3. **Results:** the `m1_baselines.md` table (B0, B0r, B1 on all sets; A1 on prompt-dev) with CIs.
 4. **Costs:** paid $ and list-price $ so far by purpose; the projected cost of the full plan; your DEC-012 recommendation.
-5. **Decisions to revisit:** any new DEC entries you added, any spec mismatch you found, and anything that threatens the 5 Jan note or the 31 Jan freeze.
+5. **Decisions to revisit:** any new DEC entries you added, any spec mismatch you found, and anything that threatens the **8 Jan prompt freeze**, the **7 Feb freeze** or the **26 Mar paper gate**.
 6. **Open questions** for me, collected in one list.
-7. **The git log** for M1 (`git log --oneline --since="2026-11-09"`).
+7. **The git log** for M1 (`git log --oneline --since="2026-12-11"`).
