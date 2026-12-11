@@ -55,6 +55,46 @@ def _cmd_baselines(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_arms_run(args: argparse.Namespace) -> int:
+    from agentdoctor.diagnose.arms import main_arm
+
+    main_arm(
+        arm=args.arm,
+        dataset=args.set_name,
+        seeds=args.seeds,
+        dry_run=args.dry_run,
+        limit=args.limit,
+        purpose=args.purpose,
+        approve=args.approve,
+    )
+    return 0
+
+
+def _cmd_build_fewshot(_args: argparse.Namespace) -> int:
+    import json
+
+    from agentdoctor.data import db
+    from agentdoctor.diagnose.diagnoser import FEWSHOT_PATH, build_fewshot_from_train
+
+    with db.open_db() as conn:
+        payload = build_fewshot_from_train(conn)
+    FEWSHOT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    FEWSHOT_PATH.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+    )
+    print(f"wrote {len(payload['examples'])} train-split examples to {FEWSHOT_PATH}")
+    for example in payload["examples"]:
+        print(f"  {example['run_id']}  ({len(example['input'])} chars)")
+    return 0
+
+
+def _cmd_pilot(args: argparse.Namespace) -> int:
+    from agentdoctor.eval.cost_pilot import main_pilot
+
+    main_pilot(dry_run=args.dry_run, approve=args.approve, strong_limit=args.strong_limit)
+    return 0
+
+
 def _cmd_budget(args: argparse.Namespace) -> int:
     from agentdoctor.llm.budget import print_budget_report
 
@@ -108,8 +148,28 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--arm", required=True, choices=["A1", "A2", "A3", "A4"])
     p.add_argument("--set", required=True, dest="set_name")
     p.add_argument("--seeds", default="0")
+    p.add_argument("--limit", type=int, default=None, help="use only the first N runs")
+    p.add_argument("--purpose", default="pilot", help="ledger purpose for these calls")
     p.add_argument("--dry-run", action="store_true", help="print projected cost, call nothing")
-    p.set_defaults(func=_todo("Milestone 1 task 8 / Milestone 2", "arms run"))
+    p.add_argument(
+        "--approve",
+        action="store_true",
+        help="proceed even though the batch projects over $0.10 paid (ask Rehman first)",
+    )
+    p.set_defaults(func=_cmd_arms_run)
+
+    p = arms_sub.add_parser(
+        "fewshot", help="build prompts/fewshot_wwp_train.json from the train split"
+    )
+    p.set_defaults(func=_cmd_build_fewshot)
+
+    p = sub.add_parser("pilot", help="token/cost pilot on prompt-dev + reports/cost_pilot.md")
+    p.add_argument("--dry-run", action="store_true", help="print projected cost, call nothing")
+    p.add_argument(
+        "--approve", action="store_true", help="proceed over the $0.10 ask-first limit"
+    )
+    p.add_argument("--strong-limit", type=int, default=10, help="strong-arm traces (default 10)")
+    p.set_defaults(func=_cmd_pilot)
 
     router = sub.add_parser("router", help="router fitting and tau sweep (M3)")
     router_sub = router.add_subparsers(dest="router_command", metavar="<subcommand>")
