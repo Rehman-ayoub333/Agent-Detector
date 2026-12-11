@@ -20,8 +20,9 @@ dist/
 htmlcov/
 coverage.xml
 
-# data: raw downloads and the SQLite db are never committed (splits/ is)
-data/raw/
+# data: raw downloads and the SQLite db are never committed (splits/ and the manifest are).
+# `data/raw/*` not `data/raw/`: git cannot re-include a file whose parent dir is excluded.
+data/raw/*
 !data/raw/MANIFEST.json
 data/*.db
 data/*.db-journal
