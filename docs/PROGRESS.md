@@ -10,7 +10,7 @@
 > 4. Commit the update: `docs: update progress`. Use real timestamps; never squash or rebase.
 > 5. **Advisor loop (DEC-050):** Claude Code is the only one that commits here. It ends each session with a HANDOFF block; Rehman pastes it to the planning chat (advisor), which sends back doc changes + the next prompt.
 
-**Last updated:** 11 Dec 2026 · by: Claude Code (M1 task 7)
+**Last updated:** 11 Dec 2026 · by: Claude Code (M1 tasks 8–9)
 
 ---
 
@@ -51,6 +51,8 @@
 - ✅ 5 Jan note: skipped. Semester ends mid/late Jan; Rehman full time.
 - ⚠️ Groq price up (DEC-047); the M1 cost pilot re-checks the $20 plan.
 - ✅ **Git repaired:** branch renamed `master` → `main`, history fast-forwarded to `a5cae4d`, identity set. Bundle retired (DEC-050).
+- ⏳ **M1 Task 8 built, not run — blocked on keys + one approval.** Diagnoser, full-log view, prompt v0 (hashed, **not** frozen), 2 train-only few-shot examples, `arms run --dry-run`, the plan projection and `reports/cost_pilot.md` all exist. **Dry run:** A1 on 30 prompt-dev traces = **$0.0282 paid** (fine); A2 on 10 traces = **$0.1270 paid**, which is over the $0.10 that rule 5 lets me spend without asking → see §7 Q1. **Full plan A1–A4 over routerfit/testA/testB = $10.62 paid, which FITS the $20 cap** (A1 $1.14, A2 $5.13, A3 $0.71, A4 $3.64; 3232 calls).
+- ✅ **M1 Task 9 done (no-LLM part) — B0, B0r, B1 + metrics with bootstrap CIs.** Step-exact: testA **B0 2.7 / B0r 9.7 / B1 10.3**; testB 23.3 / 16.2 / 22.5; val 36.9 / 19.0 / 37.9; promptdev 23.3 / 17.9 / 26.7. **Finding: B0 is worse than random on Who&When** (the WWP prior sits at relative position 0.975, i.e. the last step) — that is 03 §8.3's train/test shift, measured. 3747 predictions stored, $0.00 spent. A1's prompt-dev row is still to come from Task 8.
 - ✅ **M1 Task 7 done (code + mocked tests) — LLM client, cache, pricing, ledger, $20 guard.** `configs/models.yaml` (DEC-046 models, thinking `low`) and `configs/pricing.yaml` (dated prices with source + check date, DEC-047). One `complete()` entry point with SQLite cache, 1 JSON-repair retry then abstain (DEC-034), 429/5xx backoff honouring `retry-after` (max 5), every call logged. `agentdoctor budget` works ($0.00 so far). **Prices re-checked on the official pages: unchanged — Groq $0.17/$0.36, Hydrogen $1.50/$7.50, Flash-Lite $0.30/$2.50.** ⏳ Only the 2 `@pytest.mark.live` smoke tests remain, and they need your keys.
 - ✅ **M1 Task 6 done — grouped splits (seed 42), hashes committed.** `train 4376 · val 915 · test 943 · routerfit 100 · promptdev 30 · testB 120 · testA 184`. Split **by `group_id`** (1816/391/388 groups), stratified by benchmark — all 16 benchmarks reach all 3 splits. Test B = 120 multi-agent (DEC-021 "enough" case). Files written with LF and `data/splits/SHA256SUMS` committed; **a full re-run reproduced the hashes byte-identically**.
 - ✅ **M1 Task 5 done — GAIA-overlap removal (DEC-023).** 6257 WWP questions × 184 Who&When questions. **23 runs excluded** (0 exact, 12 at cosine ≥ 0.95, 11 in the 0.90–0.95 review band), all of them `gaia` + `magentic-one`. **M: 2073 → 2050**, still the "enough" case, so the title and Test B are unchanged. `reports/overlap_review.csv` has the **11 pairs for Rehman** — they look like genuine GAIA duplicates to me; they stay excluded until reviewed.
@@ -61,15 +63,17 @@
 - ❌ Groq and Gemini API keys: not yet created (needed for Task 7–8, target 15 Dec).
 
 ## 4. Next step (do these in order)
-1. **Claude Code: Task 9's no-LLM parts — baselines B0, B0r, B1 + metrics with bootstrap CIs**, since Task 8 needs keys. (DEC-049: never idle on a blocker.)
-2. **Rehman: create the Groq + Gemini keys** and put them in `.env` (never committed), then run `uv run pytest -m live -v` — 2 smoke tests, together well under $0.01. That closes Task 7.
-3. **Claude Code: Task 8** — A1 on the 30 prompt-dev traces + A2 on 10 of them, dry-run first, then `reports/cost_pilot.md` with the full-plan projection and the DEC-012 recommendation.
-4. Then the M1 close-out report + HANDOFF → advisor (target Wed 16 Dec).
+
+**Everything that can be done without an API key is done.** M1 is blocked only on the two items below.
+
+1. **Rehman: create the Groq + Gemini keys** and put them in `.env` (never committed). Then run `uv run pytest -m live -v` — 2 smoke tests, together well under $0.01. That closes Task 7.
+2. **Rehman: answer §7 Q1** (approve the $0.127 A2 pilot batch, or cap its output tokens) and **§7 Q2** (which Gemini tier your key is on).
+3. **Claude Code: run Task 8** — `agentdoctor pilot` (A1 on 30 prompt-dev traces, A2 on 10), then regenerate `reports/cost_pilot.md` and add A1's prompt-dev row to `reports/m1_baselines.md`. That closes Tasks 8 and 9 and all of M1.
 
 ## 5. Milestones (re-dated 11 Dec, DEC-045)
 | Milestone | Dates | Status |
 |---|---|---|
-| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ in progress — tasks 1–7/9 done (7 pending your live smoke run) |
+| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ tasks 1–6 + 9 done, 7–8 built but **blocked on API keys + §7 Q1** |
 | Slack | 25–27 Dec | — |
 | M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze 8 Jan; ⚡ target 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | — |
 | M3 Router (🔒 freeze 7 Feb; ⚡ target 17 Jan) | 18 Jan–7 Feb (⚡ target 4–17 Jan) | — |
@@ -84,6 +88,14 @@
 - M1 cap: $0.50. First calls happen in Task 8 (cost pilot), and only on the 30 prompt-dev traces.
 
 ## 7. Open questions for Rehman
+
+**Q1 — ⛔ BLOCKING: approve the A2 pilot batch, or cap its output?** The A2 dry run (strong model, 10 prompt-dev traces) projects **$0.127 paid**, over the $0.10 that docs/09 rule 5 lets me spend without asking. The projection is pessimistic on purpose: it assumes every call emits the full 800-token output cap, whereas a valid Diagnosis JSON is about 150 tokens, so the real cost is likely ~$0.08. Options:
+- **(a) Approve the $0.127 as projected** — simplest; M1 total would be ~$0.16 of the $0.50 cap. **My recommendation.**
+- **(b) Cut A2's `max_output_tokens` from 800 to 400** in `configs/models.yaml` → projection drops to ~$0.097, under the limit, and the whole plan gets cheaper too. **Risk:** Gemini counts thinking tokens against the output budget in some SDK versions, so with thinking `low` a 400-token cap could truncate before any answer appears. I would want to test it on 2 traces first.
+- **(c) Run A2 on 8 traces instead of 10** → ~$0.102, still marginal, and it weakens the pilot.
+
+**Q2 — ⛔ BLOCKING for the strong arms: which Gemini tier is your key on?** Google's two official pages contradict each other — the **pricing page** lists `gemini-4-hydrogen` and `gemini-3.5-flash-lite` as "Free of charge" on the free tier; the **rate-limits page** lists both as **"Not supported"** on the free tier, needing paid **Tier 1**. DEC-036 assumed the strong arms run free. `configs/models.yaml` assumes **paid** (safe for the guard). When you make the key, please say what the AI Studio rate-limit dashboard shows for your account and whether billing is enabled. Good news either way: the full plan projects **$10.62 paid**, which fits $20 even with no free tier at all.
+
 1. Exact semester exam dates (mid/late Jan) — to move that week's targets.
 2. Supervisor's preferred format for the methodology document (Word or PDF) and any GCUF template.
 3. Free disk space on your PC (optional; the bundle route is retired anyway).
@@ -96,6 +108,7 @@
 **Answered 11 Dec:** DEC-046 approved · supervisor said start building + wants a methodology document · 5 Jan note skipped · semester ends mid/late Jan · full time (planned at ~10–12 focused h/day).
 
 ## 8. Session log (newest first, one line each)
+- **2026-12-11** — Claude Code: Task 9 no-LLM part done (B0/B0r/B1 + bootstrap CIs; **B0 2.7 / B0r 9.7 / B1 10.3 step-exact on testA**; B0 below random there = the 03 §8.3 shift measured) and Task 8 fully built but not run (**full plan projects $10.62 paid, fits $20**; A2's 10-trace batch projects $0.127 so it needs approval). 379 tests green, $0.00 spent. **Blocked on: API keys + §7 Q1/Q2.**
 - **2026-12-11** — Claude Code: Task 7 code done (LLM client + cache + dated pricing + $20 guard, 69 mocked tests; prices re-checked and unchanged; found the Gemini free-tier contradiction between Google's two pages). Next: Task 9's no-LLM baselines while waiting for keys.
 - **2026-12-11** — Claude Code: Task 6 done (grouped splits seed 42: **train 4376 / val 915 / test 943 / routerfit 100 / promptdev 30 / testB 120 / testA 184**; SHA256SUMS committed and reproduced byte-identically). **Tasks 1–6 done, so the data foundation is complete, 3 days ahead of the 14 Dec target.** Next: Task 7 LLM client (needs no key until the live smoke tests).
 - **2026-12-11** — Claude Code: Task 5 done (GAIA-overlap removal; 23 runs excluded, all gaia/magentic-one; **M 2073 → 2050**, case unchanged; 11 pairs in `reports/overlap_review.csv` for Rehman). Next: Task 6 grouped splits.
