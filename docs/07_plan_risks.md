@@ -1,63 +1,64 @@
 # 07 — Plan, Risks and Definition of Done (Phase 7)
 
-**Date:** 6 Nov 2026 · **Status:** Decided
-**Hard gates (🔒):**
-- 5 Jan early-results note
-- 1 Feb novelty re-check
-- 31 Jan freeze
-- **26 Mar paper draft**
-- June final submission
+**Date:** 6 Nov 2026 · **Re-dated:** 11 Dec 2026 (DEC-045) · **Status:** Decided
+**Why re-dated:** coding had not started by 11 Dec, about 3 weeks behind the original plan (M1 was 9–22 Nov). The paper-draft gate stays fixed; everything before it is compressed. Scope, stack and RQs are unchanged. The plan works for either strong model, so the open strong-model question (DEC-046) does not change the dates.
 
-**Capacity assumption:** about 15–20 focused hours per week alongside semester 7–8 classes. Lighter weeks are planned for late December. **Ramadan is expected around early February to early March 2027, with Eid ul-Fitr around 9–10 March (approximate dates, depend on moon sighting).** That period overlaps the final runs and paper writing. The final runs are mostly waiting on rate limits, so they suit a lighter schedule, and W21 is a spare buffer week.
+**Hard gates (🔒):**
+- 8 Jan all-at-once prompt freeze (was 11 Dec)
+- 1 Feb novelty re-check (unchanged)
+- 7 Feb freeze: router, τ, filtered prompt, prices (was 31 Jan)
+- 21 Feb last final run (window 8–21 Feb, was 1–14 Feb)
+- 28 Feb results frozen (was 26 Feb)
+- **26 Mar paper draft (unchanged, fixed)**
+- June final submission (unchanged)
+- *Optional, not a gate:* 5 Jan thin early-results note (DEC-041 as changed by DEC-045)
+
+**Capacity assumption:** about 15–20 focused hours per week alongside semester 7–8 classes. **Honest warning:** the re-dated plan has **no spare week before 26 Mar**. The old April buffer week was used to absorb the 3-week slip. The only slack is 25–27 Dec. Any slip after that eats paper-writing time. Use the cut order in R8 early, not late.
+
+**Ramadan** is expected around early February to early March 2027, with **Eid ul-Fitr around 9–10 March** (approximate, depends on moon sighting). It now overlaps the final runs, stats and the first paper draft. The final runs are mostly waiting on rate limits, so they suit a lighter schedule. Eid falls in the week v1 goes to the supervisor, so send v1 **before** Eid if possible.
 
 ---
 
-## 1. Week-by-week plan (weeks start Monday)
+## 1. Week-by-week plan
 
-### Milestone 1 — Data foundation and first baseline (9–22 Nov)
+### Milestone 1 — Data foundation and first baseline (11–24 Dec)
 | Week | Dates | Work | Done when |
 |---|---|---|---|
-| W1 | 9–15 Nov | Repo + uv env + pinned deps; `.env`/secrets setup; download Who&When + WWP; **week-1 checks (multi-agent count first)**; parsers → step schema; SQLite tables | `reports/week1_checks.md` exists; DEC-021 case decided; parsers pass tests |
-| W2 | 16–22 Nov | GAIA-overlap removal; grouped splits + SHA-256; LLM client (Groq + Gemini) with cache, pricing, ledger, $20 guard, `--dry-run`; token pilot (20 traces per dataset); B0/B1; **A1 (cheap all-at-once) on the 30 prompt-dev traces**; confirm the Gemini free quota in AI Studio | Splits committed with hash; `budget` command works; pilot cost table; baseline accuracy on prompt-dev. **You submit proposal v2 to your supervisor this week** |
+| W1 | Fri 11–Thu 17 Dec | Create Groq + Gemini keys; Rehman decides DEC-046 (strong model). Repo + uv env + pinned deps; `.env` setup; download Who&When + WWP; **week-1 checks (multi-agent count first)**; parsers → step schema; SQLite tables (Tasks 1–4) | `reports/week1_checks.md` exists; DEC-021 case decided; parsers pass tests |
+| W2 | Fri 18–Thu 24 Dec | GAIA-overlap removal; grouped splits + SHA-256; LLM client with cache, pricing, ledger, $20 guard, `--dry-run`; token pilot; B0/B0r/B1; **A1 on the 30 prompt-dev traces**; Gemini free-quota check (Tasks 5–9) | Splits committed with hash; `budget` command works; pilot cost table; baseline table. **Submit proposal v2 to your supervisor this week if not done** |
+| — | 25–27 Dec | **Slack** (Quaid-e-Azam Day / catch-up). The only spare days before 26 Mar | — |
 
-### Milestone 2 — Scorer v1 and frozen all-at-once baselines (23 Nov – 20 Dec)
+### Milestone 2 — Scorer v1 and frozen all-at-once baselines (28 Dec – 17 Jan)
 | Week | Dates | Work | Done when |
 |---|---|---|---|
-| W3 | 23–29 Nov | Close DEC-012 (strong model) using pilot + quota; diagnoser/all-at-once prompt iteration on prompt-dev; feature code | Prompt v1 candidate; features unit-tested |
-| W4 | 30 Nov–6 Dec | Scorer v1: LogReg + LGBMRanker, val recall@k; "good-enough" check (04 §2.6) | Val T2 rows. 🔒 *Target:* supervisor approval of v2 by 4 Dec |
-| W5 | 7–13 Dec | **Freeze all-at-once prompt (11 Dec)**; run **A1 (3 seeds)** on Test A (184) + Test B (120) | A1 predictions stored; cost logged |
-| W6 | 14–20 Dec | Run **A2 (strong, full log)** on Tests A+B over ~4 days of free quota; B0/B1 on tests | A1, A2, B0, B1 test results complete. **These are final baseline results; they are never re-run with a changed prompt** |
+| W3 | 28 Dec–3 Jan | Close DEC-012 using the pilot + quota (strong model as set by DEC-046); diagnoser/all-at-once prompt iteration on prompt-dev; feature code | Prompt v1 candidate; features unit-tested |
+| W4 | 4–10 Jan | *Optional* thin note (5 Jan); Scorer v1: LogReg + LGBMRanker, val recall@k; "good-enough" check (04 §2.6). 🔒 **Freeze all-at-once prompt Fri 8 Jan**; start **A1 (3 seeds)** on Test A (184) + Test B (120) | Val T2 rows; prompt hash committed; A1 running |
+| W5 | 11–17 Jan | Finish A1; run **A2 (strong, full log)** on Tests A+B over ~4 days of free quota; CIs for A1/A2/B0/B1 | A1, A2, B0, B1 test results complete. **These are final baseline results; they are never re-run with a changed prompt** |
 
-### Early-results note (21 Dec – 5 Jan)
+**Optional early-results note (by 5 Jan):** thin version only (DEC-045). It can contain B0/B0r/B1 on Who&When and Test B with CIs, A1 on prompt-dev (clearly labelled as a 30-trace dev number, not a test result), cost per run from the pilot, and scorer val recall if ready. **No A1/A2 test numbers** (the prompt freezes on 8 Jan, DEC-024) and no router results. Only write it if a scholarship deadline still needs it.
+
+### Milestone 3 — Router (18 Jan – 7 Feb)
 | Week | Dates | Work | Done when |
 |---|---|---|---|
-| W7 | 21–27 Dec | Light week. Compute CIs for A1/A2/B0/B1; scorer val numbers | Numbers table |
-| W8 | 28 Dec–3 Jan | Write the **1-page early-results note**: problem, method plan, first numbers (cheap vs strong all-at-once on Who&When with CIs and $/run, scorer val recall). **No router results** | 🔒 **Note done by 5 Jan** (for Stipendium Hungaricum, deadline expected around mid-Jan; check the official call) |
+| W6 | 18–24 Jan | Scorer v2 (feature ablations on val only); choose k by the rule; filtered-view builder | Scorer + k frozen candidate |
+| W7 | 25–31 Jan | Run **A3 (3 seeds) + A4** on the 100-trace router-fit set; k ablation (cheap only) | Router-fit predictions stored |
+| W8 | 1–7 Feb | 🔒 **1 Feb novelty re-check** (repeat the 02/02a searches, update 02a). Fit pre-router + cascade (5-fold cross-fit); val curves; oracle/random references; re-check prices; write `configs/frozen.yaml` (model IDs, prompt hashes, scorer version, k, τ) | 🔒 **Freeze gate Sun 7 Feb** |
 
-### Milestone 3 — Router (4–31 Jan)
+### Milestone 4 — Final runs and results (8–28 Feb)
 | Week | Dates | Work | Done when |
 |---|---|---|---|
-| W9 | 4–10 Jan | Send the note (5 Jan). Scorer v2 (feature ablations on val only); choose k by the rule | Scorer + k frozen candidate |
-| W10 | 11–17 Jan | Filtered-view builder; run **A3 (3 seeds) + A4** on the 100-trace router-fit set; k ablation (cheap only) | Router-fit predictions stored |
-| W11 | 18–24 Jan | Fit pre-router + cascade (5-fold cross-fit); val curves; oracle/random references | Val curves + operating points |
-| W12 | 25–31 Jan | Clean up; write `configs/frozen.yaml` (model IDs, prompt hashes, scorer version, k, τ) | 🔒 **Freeze gate 31 Jan** |
+| W9 | 8–14 Feb | Final runs: **A3 (3 seeds) + A4** on Tests A+B | Runs ≥ 50% done |
+| W10 | 15–21 Feb | Finish final runs (**must end by 21 Feb**, DEC-037 as changed by DEC-045); apply frozen routers offline; start stats | All predictions stored |
+| W11 | 22–28 Feb | Stats (bootstrap, McNemar + Holm); T1–T6, F1–F2; offline ablations; shift analysis (5-fold Who&When reference scorer) | 🔒 **Results frozen 28 Feb**; all tables generated by `eval` |
 
-### Milestone 4 — Final runs and results (1–28 Feb)
+### Milestone 5 — Paper draft (1–26 Mar)
 | Week | Dates | Work | Done when |
 |---|---|---|---|
-| W13 | 1–7 Feb | 🔒 **1 Feb novelty re-check** (repeat the 02/02a searches, update 02a). Final runs: **A3 (3 seeds) + A4** on Tests A+B | Re-check documented; runs ≥ 50% done |
-| W14 | 8–14 Feb | Finish final runs (**must end by 14 Feb**); apply frozen routers offline | All predictions stored |
-| W15 | 15–21 Feb | Stats (bootstrap, McNemar + Holm); T1–T6, F1–F2; offline ablations; shift analysis (5-fold Who&When reference scorer) | All tables generated by `eval` |
-| W16 | 22–28 Feb | Paper outline; method + setup sections | 🔒 **Results frozen 26 Feb** |
-
-### Milestone 5 — Paper draft (1–28 Mar)
-| Week | Dates | Work | Done when |
-|---|---|---|---|
-| W17 | 1–7 Mar | Draft v0: intro, related work, results, discussion, limitations | Full v0 |
-| W18 | 8–14 Mar | v1 to supervisor; repo README + reproducibility instructions | v1 sent |
-| W19 | 15–21 Mar | Revise from feedback; polish figures | v2 |
-| W20 | 22–28 Mar | Final checks (numbers match `results/`; references) | 🔒 **Paper draft gate 26 Mar** (for the MAECI call; check the official deadline) |
-| W21 | 29 Mar–4 Apr | **Buffer** (catch-up / Eid / MAECI application); decide on arXiv posting with your supervisor | — |
+| W12 | 1–7 Mar | Paper outline; method + setup; intro, related work, results | Half of v0 |
+| W13 | 8–14 Mar | Finish v0 (discussion, limitations); **v1 to supervisor by Mon 8 Mar if possible (before Eid)**, at the latest 14 Mar | v1 sent |
+| W14 | 15–21 Mar | Revise from feedback; polish figures; repo README + reproducibility instructions | v2 |
+| W15 | 22–26 Mar | Final checks (numbers match `results/`; references) | 🔒 **Paper draft gate Fri 26 Mar** (for the MAECI call; check the official deadline) |
+| — | 27 Mar–4 Apr | **Not a buffer any more.** Spill-over only; MAECI application; decide on arXiv posting with your supervisor | — |
 
 ### Milestone 6 — RQ3 on ResearchDesk (5 Apr – 2 May) · *nothing here blocks the paper*
 | Week | Dates | Work | Done when |
@@ -90,24 +91,25 @@
 | # | Risk | Likelihood | Impact | Early warning | Fallback |
 |---|---|---|---|---|---|
 | R1 | **Too few multi-agent traces in WWP** | Medium | Medium | W1 count | Decision table in 03 §8.2 (incl. the "LLM Agent Systems" title change) |
-| R2 | **Gemini 2.5 Pro free tier unavailable or too small** | Medium | High (budget) | W2 AI Studio quota check | DEC-012 rule: strong = `gemini-2.5-flash` paid (≈ $4 for all strong arms), or Pro paid with smaller Test B (120 → 80). Stay ≤ $20 |
-| R3 | **Model deprecated mid-project** (Gemini 2.0 was shut down Jun 2026) | Medium | High | Google deprecation notices | All frozen runs in 1–14 Feb. If deprecated before then, re-freeze to the successor and re-run A2 (budget reserve $4.5) |
+| R2 | **Strong-model free tier too small** (✅ *partly happened:* `gemini-2.5-pro` and `-flash` were deprecated on 2 Nov 2026 and are blocked for new users; see DEC-046) | High | High (budget) | M1 Task 8 AI Studio quota check | DEC-046 (once approved): strong = `gemini-4-hydrogen` on the free tier; if its free quota is too small, fallback = `gemini-3.5-flash-lite` paid, or Hydrogen paid with a smaller Test B (120 → 80). Stay ≤ $20 |
+| R3 | **Model deprecated mid-project** (✅ *happened once:* Gemini 2.5 Pro, Nov 2026) | Medium | High | Google deprecation notices; check the deprecations page at each gate | All frozen runs in 8–21 Feb. If the chosen model is deprecated before then, re-freeze to the successor and re-run A2 (budget reserve $4.5) |
 | R4 | **Router gives little saving** (cheap and strong agree, or the cheap model is very weak) | Medium | Medium | W11 val curves | Report it honestly as a negative result. The stacking + baseline cost–accuracy map is still a contribution |
 | R5 | **Scorer doesn't reach "good enough"** | Medium | Medium | W4 val | DEC-031: BiLSTM on Colab (1 week max); else "first 40% + last step" filter; RQ1 negative result |
 | R6 | **Someone publishes routing for attribution before March** | Medium | Medium | 1 Feb re-check | Re-position as replication + stacking study; cite them; post the arXiv preprint quickly |
 | R7 | **Big train/test shift** (injected vs natural) | High | Medium | W4 / W15 shift analysis | It's a measured limitation (03 §8.3). The router is still evaluated on Who&When directly |
-| R8 | **Time slips** (exams, Ramadan, freelance work) | High | High | Any gate missed by > 3 days | Cut order: (1) RQ3 fault types → F1, F2, F5; (2) Test C; (3) dashboard pages 4–5; (4) k ablation. **Never cut** A1–A4 on Tests A+B, or the stats |
+| R8 | **Time slips** (exams, Ramadan, freelance work) — ✅ *already happened once* (3 weeks, Nov–Dec); no buffer left | High | High | Any gate missed by > 3 days | Cut order: (1) RQ3 fault types → F1, F2, F5; (2) Test C; (3) dashboard pages 4–5; (4) k ablation. **Never cut** A1–A4 on Tests A+B, or the stats |
 | R9 | **Budget overrun** | Low (guard) | High | `budget` command weekly | The hard guard stops calls; shrink Test B; switch strong to Flash |
 | R10 | **Who&When labels are noisy** (TraceElephant: ≥ 21% hard to attribute) | High | Low–Medium | — | Report ±1 / ±3 accuracy too; state the limitation |
 | R11 | **Supervisor asks for different scope** | Low–Medium | High | W2–W4 | Proposal v2 already justifies the scope; offer FastAPI (C3) if a "web app" is required |
 | R12 | **Laptop limits (8 GB RAM, no GPU)** | Low | Low | — | The design needs no GPU; Colab only for the DEC-031 fallback |
 | R13 | **Free-tier data policy** | Low | Low | — | Only public benchmark data is sent on the free tier (06 §7.5) |
+| R14 | **Price rises** (✅ *happened:* Groq `gpt-oss-20b` went from $0.075/$0.30 to $0.17/$0.36 per 1M tokens on 1 Dec 2026, DEC-047; `gemini-3.8-flash` doubles on 1 Jan 2027) | Medium | Medium | Price check at M1 Task 7 and at the 7 Feb freeze | The cost pilot (M1 Task 8) re-projects the full plan. If it projects > $20: use the Groq Batch API (50% off) for non-urgent cheap runs, cut Test B to 80, or drop the 3rd cheap seed on router-fit. Reported cost always uses the list price on the run date |
 
 ---
 
 ## 3. Definition of done
 
-### 3.1 MVP (research system), due 26 Feb
+### 3.1 MVP (research system), due 28 Feb
 - [ ] Who&When + WWP parsed into the step schema; parser tests pass
 - [ ] Week-1 checks documented; DEC-021 closed
 - [ ] GAIA overlap removed; splits committed with SHA-256
