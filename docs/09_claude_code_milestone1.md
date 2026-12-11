@@ -1,6 +1,6 @@
 # 09 — Claude Code Prompt: Milestone 1
 
-**Version:** 2 · re-dated 11 Dec 2026 (DEC-045). Replaces the 6 Nov version.
+**Version:** 3 · 11 Dec 2026 — re-dated (DEC-045), fast-track (DEC-049), one-writer + HANDOFF loop (DEC-050). Replaces earlier versions.
 
 Paste everything below the line into Claude Code, opened in `F:\PIAIC_6_PROJECTS\Agent_Detector`.
 
@@ -15,7 +15,7 @@ You are my implementation engineer for **AgentDoctor**, my BS CS final year proj
 **What the project is, in five lines:**
 1. AgentDoctor finds which agent, and at which step, caused a failed LLM multi-agent run ("failure attribution").
 2. A cheap ML step scorer ranks the steps without calling any LLM.
-3. A cheap LLM (Groq `openai/gpt-oss-20b`) and a strong LLM diagnose the run. **The strong model is set by DEC-012 as changed by DEC-046** (proposed: `gemini-4-hydrogen`, because `gemini-2.5-pro` is retired for new users).
+3. A cheap LLM (Groq `openai/gpt-oss-20b`) and a strong LLM diagnose the run. **The strong model is `gemini-4-hydrogen`** (DEC-046, approved; fallback `gemini-3.5-flash-lite`), because `gemini-2.5-pro` is retired for new users.
 4. A router decides when to escalate to the strong model, and we report cost-vs-accuracy curves.
 5. Data: Who&When (184 runs, test only) and Who&When Pro (text traces: train, validation and test sample). Paid API spend has a $20 hard cap.
 
@@ -28,9 +28,14 @@ You are my implementation engineer for **AgentDoctor**, my BS CS final year proj
 
 Then reply with a short summary of what you understood and your plan for Task 1. Wait for my "go" only for that first summary. After that, work through the tasks without stopping, except where the rules below say to stop.
 
-## 1. Goal of Milestone 1 (11–24 Dec 2026)
+## 1. Goal of Milestone 1 (11–24 Dec 2026) — ⚡ FAST TRACK (DEC-049)
 
-Target pace: Tasks 1–4 by Thu 17 Dec, Tasks 5–9 by Thu 24 Dec. 25–27 Dec is the only slack before the 26 Mar paper gate, so tell me early if you are falling behind.
+We are about a month late and I now work on this full time. **Targets:** Tasks 1–6 by **Mon 14 Dec**, Tasks 7–9 by **Wed 16 Dec**. 24 Dec is only the deadline. Fast-track rules:
+- **Keep moving.** After the first "go", do not wait for me between tasks. When you show me something (e.g. the multi-agent count), show it and **carry on**. Only the stop rules in §2 rule 9 stop you.
+- **Do the smallest thing that meets each task's "Accept when".** No extra features, no polishing, no refactors outside the task.
+- **Never trade correctness for speed.** Tests, leakage rules, split hashes, the budget guard and the commit rules are not optional.
+- **Never sit idle on a blocker.** If something blocks one task (e.g. API keys for Task 7–8), note it, and do the next task that isn't blocked. Prepare the blocked task as far as possible (code + mocked tests) so it only needs the key.
+- **Short chat.** One short status line per task in chat; details go in the reports and PROGRESS.
 
 Build a clean, tested data foundation and the first cheap baseline:
 - environment;
@@ -86,7 +91,20 @@ If you think something out of scope is needed, stop and ask me.
     - any new `DEC-0xx` you added (also in `docs/decisions.md`).
 
     Then **commit it right away** as its own commit: `docs: update progress (task N)`. Never batch several tasks into one PROGRESS update.
-11. **Strong-model gate (DEC-046).** Before Task 7, open `docs/decisions.md` and check DEC-046. If it is marked **approved**, use the model it names. If it is still **PROPOSED**, stop and ask me which strong model to use. Do **not** call `gemini-2.5-pro` or `gemini-2.5-flash`: they are retired for new users. Keep model IDs in `configs/` only, never hard-coded in Python.
+11. **Models (DEC-046, approved).** Strong = `gemini-4-hydrogen`, fallback = `gemini-3.5-flash-lite`, cheap = `openai/gpt-oss-20b`. Do **not** call `gemini-2.5-pro` or `gemini-2.5-flash`: they are retired for new users. Keep model IDs in `configs/` only, never hard-coded in Python.
+12. **You are the only writer of this repo (DEC-050).** My planning advisor no longer edits files here. When I paste "advisor instructions" that change docs, apply them exactly and commit them (`docs: …`).
+13. **HANDOFF block.** End **every** working session (and every stop to ask me something) with this block, so I can paste it to my advisor:
+    ```
+    ## HANDOFF — <date time>
+    Done: <tasks finished, one line each, with "Accept when" met: yes/no>
+    Commits: <git log --oneline since last HANDOFF>
+    Key numbers: <M, DEC-021 case, split sizes, costs, baseline results — whatever exists so far>
+    Budget: paid $X / list $Y of $20
+    New DECs / spec mismatches: <ids + one line each>
+    Blockers: <what, and what you need from me>
+    Questions for advisor: <numbered>
+    Next: <exact next task>
+    ```
 
 ## 3. Git rules (strict)
 
@@ -198,11 +216,11 @@ If you think something out of scope is needed, stop and ask me.
 
 ### Task 7 — LLM client, cache, pricing, ledger, budget guard
 **Do:**
-- `configs/models.yaml`: cheap = `openai/gpt-oss-20b`; strong and fallback = whatever DEC-046 says once approved (rule 11). Nothing else may hard-code a model ID.
+- `configs/models.yaml`: cheap = `openai/gpt-oss-20b`; strong = `gemini-4-hydrogen`; fallback = `gemini-3.5-flash-lite` (DEC-046). Nothing else may hard-code a model ID.
 - `configs/pricing.yaml` with list prices, each with a source URL, a check date and an **effective-from date** (DEC-047), so each call is costed at the price on its run date. Values as of 11 Dec 2026 (USD per 1M tokens, input / output):
   - `openai/gpt-oss-20b`: $0.17 / $0.36 from 2026-12-01 (was $0.075 / $0.30 before);
-  - `gemini-4-hydrogen`: $1.50 / $7.50 (if approved as strong);
-  - `gemini-3.5-flash-lite`: $0.30 / $2.50 (if approved as fallback).
+  - `gemini-4-hydrogen`: $1.50 / $7.50 (strong);
+  - `gemini-3.5-flash-lite`: $0.30 / $2.50 (fallback).
 
   **Re-check these prices on the official pages (Groq models page, Gemini pricing page); if they changed, update them and tell me.**
 - `llm/client.py` — one interface: `complete(model, messages, schema, seed, purpose, run_id) -> (parsed_json, CallRecord)`.
@@ -232,7 +250,7 @@ Add one `@pytest.mark.live` smoke test per provider, which I'll run manually.
 ### Task 8 — Token/cost pilot and Gemini quota check
 **Do:**
 1. **Cheap pilot:** run **A1** (cheap, full log, all-at-once prompt v0 from `prompts/diagnoser_v0.md`; the output schema is `docs/04_system_spec.md` §4.1) on the **30 prompt-dev traces**, seed 0. Dry-run first.
-2. **Strong pilot:** run **A2** (the approved strong model from DEC-046, thinking `low`) on **10** prompt-dev traces. Record input, output and thinking tokens, and latency.
+2. **Strong pilot:** run **A2** (`gemini-4-hydrogen`, thinking `low`) on **10** prompt-dev traces. Record input, output and thinking tokens, and latency.
 3. Check the Gemini **free-tier quota** for the approved strong model and its fallback (AI Studio rate-limit page or the API's rate-limit errors and headers). Report what you can verify; **ask me to read the AI Studio page if you can't access it**.
 4. Write `reports/cost_pilot.md`:
    - the measured tokens per call by dataset and arm;
@@ -271,11 +289,11 @@ Add one `@pytest.mark.live` smoke test per provider, which I'll run manually.
 - [ ] Splits + SHA256SUMS committed; no raw data or secrets committed.
 - [ ] Total paid spend ≤ $0.50 (from `agentdoctor budget`).
 - [ ] A clean commit history with real timestamps.
-- [ ] `docs/PROGRESS.md` updated after every task and committed; it shows M1 done and points to M2 (W3, from 28 Dec).
+- [ ] `docs/PROGRESS.md` updated after every task and committed; it shows M1 done and points to M2 (fast-track: prompt iteration + scorer v1 from 17 Dec).
 
 ## 6. What to report back to me when M1 is done
 
-Send one message with:
+Send one message (ending with the HANDOFF block) with:
 1. **Week-1 check outcomes:**
    - M (multi-agent WWP text traces) before and after overlap removal;
    - the DEC-021 case and what it means for the title;

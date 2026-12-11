@@ -13,9 +13,27 @@
 - June final submission (unchanged)
 - *Optional, not a gate:* 5 Jan thin early-results note (DEC-041 as changed by DEC-045)
 
-**Capacity assumption:** about 15–20 focused hours per week alongside semester 7–8 classes. **Honest warning:** the re-dated plan has **no spare week before 26 Mar**. The old April buffer week was used to absorb the 3-week slip. The only slack is 25–27 Dec. Any slip after that eats paper-writing time. Use the cut order in R8 early, not late.
+**Capacity assumption:** ~~15–20 h/week~~ → **full time from 11 Dec (DEC-049); planned at about 10–12 focused hours a day**, lighter in exam weeks (mid/late Jan). **Honest warning:** the re-dated plan has **no spare week before 26 Mar**. The old April buffer week was used to absorb the 3-week slip. The only slack is 25–27 Dec. Any slip after that eats paper-writing time. Use the cut order in R8 early, not late.
 
 **Ramadan** is expected around early February to early March 2027, with **Eid ul-Fitr around 9–10 March** (approximate, depends on moon sighting). It now overlaps the final runs, stats and the first paper draft. The final runs are mostly waiting on rate limits, so they suit a lighter schedule. Eid falls in the week v1 goes to the supervisor, so send v1 **before** Eid if possible.
+
+> **⚡ Fast-track mode (DEC-049, 11 Dec 2026).** The dates below are **deadlines** (latest allowed). Work aims at these earlier **targets**:
+>
+> | Step | Target | Deadline |
+> |---|---|---|
+> | M1 done (Tasks 1–9) | Wed 16 Dec | 24 Dec |
+> | Prompt iteration on prompt-dev + scorer v1 | 17–27 Dec | — |
+> | 🔒 All-at-once prompt freeze | Mon 28 Dec | 8 Jan |
+> | A1 (3 seeds) + A2 on Tests A+B | 28 Dec–3 Jan (A2 limited by free quota) | 17 Jan |
+> | Scorer v2, k, filtered view, A3/A4 on router-fit, routers | 4–17 Jan | 7 Feb |
+> | 🔒 Router / τ / filtered-prompt / price freeze | Sun 17 Jan | 7 Feb |
+> | Final runs A3 + A4 on Tests A+B (mostly unattended — fits exam weeks) | 18–31 Jan | 21 Feb |
+> | 🔒 Novelty re-check | 1 Feb | 1 Feb |
+> | 🔒 Results frozen (stats, T1–T6, F1–F2) | Sun 7 Feb | 28 Feb |
+> | Paper v1 to supervisor | Sun 28 Feb (before Ramadan peak / Eid) | 14 Mar |
+> | 🔒 Paper draft gate | — | **26 Mar (fixed)** |
+>
+> The 5 Jan early-results note is **skipped**. Semester exams (mid/late Jan) fall on the final runs, which are mostly waiting on rate limits. Hitting these targets rebuilds about 4 weeks of buffer before 26 Mar.
 
 ---
 
