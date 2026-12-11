@@ -51,6 +51,7 @@
 - ✅ 5 Jan note: skipped. Semester ends mid/late Jan; Rehman full time.
 - ⚠️ Groq price up (DEC-047); the M1 cost pilot re-checks the $20 plan.
 - ✅ **Git repaired:** branch renamed `master` → `main`, history fast-forwarded to `a5cae4d`, identity set. Bundle retired (DEC-050).
+- ✅ **M1 Task 6 done — grouped splits (seed 42), hashes committed.** `train 4376 · val 915 · test 943 · routerfit 100 · promptdev 30 · testB 120 · testA 184`. Split **by `group_id`** (1816/391/388 groups), stratified by benchmark — all 16 benchmarks reach all 3 splits. Test B = 120 multi-agent (DEC-021 "enough" case). Files written with LF and `data/splits/SHA256SUMS` committed; **a full re-run reproduced the hashes byte-identically**.
 - ✅ **M1 Task 5 done — GAIA-overlap removal (DEC-023).** 6257 WWP questions × 184 Who&When questions. **23 runs excluded** (0 exact, 12 at cosine ≥ 0.95, 11 in the 0.90–0.95 review band), all of them `gaia` + `magentic-one`. **M: 2073 → 2050**, still the "enough" case, so the title and Test B are unchanged. `reports/overlap_review.csv` has the **11 pairs for Rehman** — they look like genuine GAIA duplicates to me; they stay excluded until reviewed.
 - ✅ **M1 Task 4 done — step schema, parsers, SQLite.** `agentdoctor data build` loads **all 184 Who&When runs (4092 steps) and all 6257 WWP text runs (44212 steps) with 0 parse failures**. Pydantic `Run`/`Step`/`Label` per 03 §3.7 with the invariants enforced; `db.py` has the six M1 tables from 06 §4; report gained §5. Fixed a parser bug that had counted 2464 multi-agent WWP runs instead of 2073 (it fell back to `ground_truth.agents`; DEC-021 keys M on `agent`) — the two numbers now agree. 7 golden-file tests.
 - ✅ **M1 Task 3 done — week-1 data checks** → `reports/week1_checks.md`. **Headline: M = 2073 of 6257 WWP text traces are multi-agent (33.1%), so DEC-021 is the "M ≥ 1000 (enough)" case → the title keeps "Multi-Agent Systems"** and Test B = 120 multi-agent traces from the test split. DEC-021 marked closed (to be re-confirmed after task 5). Other answers: 8 frameworks / 16 benchmarks; only `mathchat`, `magentic-one`, `macnet`, `metagpt` ever set an agent; **seed task = `task.query`** → 2599 groups from 6257 traces, so a row split would leak; **Who&When `mistake_step` is 0-based in both subsets**; Hand-Crafted has no `name` field and 3 out-of-range labels; label-step resolution 6253/6257 = 99.94%; WWP licence **cc-by-4.0** confirmed on the card. New entries **DEC-051/052/053** record the spec mismatches found.
@@ -59,15 +60,16 @@
 - ❌ Groq and Gemini API keys: not yet created (needed for Task 7–8, target 15 Dec).
 
 ## 4. Next step (do these in order)
-1. **Claude Code: Task 6 — grouped splits (DEC-022/006/021)**: 70/15/15 by `group_id`, seed 42, stratified by benchmark; `routerfit` (100) + `promptdev` (30) disjoint from val; Test B (120 multi-agent) from test; `data/splits/*.txt` + `SHA256SUMS` committed. Nothing blocking it.
-2. Then Task 7 (LLM client) — the code and mocked tests need no key.
+1. **Claude Code: Task 7 — LLM client, cache, pricing, ledger, budget guard.** `configs/models.yaml` + `configs/pricing.yaml` (DEC-046 models, DEC-047 prices with effective-from dates), `llm/client.py`, SQLite cache, `budget.py` with the $20 hard stop, `agentdoctor budget`. **Not blocked:** everything is built with mocked tests; only the two `@pytest.mark.live` smoke tests need keys.
+2. **Rehman: create the Groq + Gemini keys** and put them in `.env` (never committed). Needed for the Task 7 live smoke tests and for Task 8's pilot.
+3. If the keys are not there yet, Claude Code jumps to the no-LLM parts of **Task 9** (B0/B0r/B1) and returns to Tasks 7–8's live parts afterwards (DEC-049: never idle on a blocker).
 3. **Rehman: create the Groq + Gemini keys today**, put them in `.env` only. They block the *live* parts of Tasks 7–8; the code and mocked tests get built regardless (DEC-049: never idle on a blocker).
 4. Claude Code: Tasks 7–9 (target Wed 16 Dec), then HANDOFF → advisor.
 
 ## 5. Milestones (re-dated 11 Dec, DEC-045)
 | Milestone | Dates | Status |
 |---|---|---|
-| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ in progress — tasks 1–5/9 done |
+| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ in progress — tasks 1–6/9 done (data foundation complete) |
 | Slack | 25–27 Dec | — |
 | M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze 8 Jan; ⚡ target 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | — |
 | M3 Router (🔒 freeze 7 Feb; ⚡ target 17 Jan) | 18 Jan–7 Feb (⚡ target 4–17 Jan) | — |
@@ -93,6 +95,7 @@
 **Answered 11 Dec:** DEC-046 approved · supervisor said start building + wants a methodology document · 5 Jan note skipped · semester ends mid/late Jan · full time (planned at ~10–12 focused h/day).
 
 ## 8. Session log (newest first, one line each)
+- **2026-12-11** — Claude Code: Task 6 done (grouped splits seed 42: **train 4376 / val 915 / test 943 / routerfit 100 / promptdev 30 / testB 120 / testA 184**; SHA256SUMS committed and reproduced byte-identically). **Tasks 1–6 done, so the data foundation is complete, 3 days ahead of the 14 Dec target.** Next: Task 7 LLM client (needs no key until the live smoke tests).
 - **2026-12-11** — Claude Code: Task 5 done (GAIA-overlap removal; 23 runs excluded, all gaia/magentic-one; **M 2073 → 2050**, case unchanged; 11 pairs in `reports/overlap_review.csv` for Rehman). Next: Task 6 grouped splits.
 - **2026-12-11** — Claude Code: Task 4 done (schema + both parsers + SQLite; **184 + 6257 runs, 48304 steps, 0 parse failures**; fixed the multi-agent count to agree with M = 2073). Next: Task 5 GAIA-overlap removal.
 - **2026-12-11** — Claude Code: Task 3 done (week-1 checks; **M = 2073 → DEC-021 "enough" case, title keeps "Multi-Agent Systems"**; seed task = `task.query`, 2599 groups; Who&When steps **0-based**; label resolution 99.94%; DEC-051/052/053 added). Next: Task 4 schema + parsers + SQLite.
