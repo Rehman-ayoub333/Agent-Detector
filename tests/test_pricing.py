@@ -1,0 +1,223 @@
+"""Task 7 tests: dated list prices and cost arithmetic (DEC-014, DEC-047)."""
+
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from agentdoctor.llm import pricing
+
+
+@pytest.fixture
+def pricing_file(tmp_path: Path) -> Path:
+    path = tmp_path / "pricing.yaml"
+    path.write_text(
+        """
+version: 1
+models:
+  demo-model:
+    provider: demo
+    prices:
+      - effective_from: 2026-01-01
+        input: 1.00
+        output: 10.00
+        source: https://example.test/old
+        checked: 2026-01-02
+      - effective_from: 2026-12-01
+        input: 2.00
+        output: 20.00
+        source: https://example.test/new
+        checked: 2026-12-11
+  single-price:
+    provider: demo
+    prices:
+      - effective_from: 2026-06-01
+        input: 0.50
+        output: 1.50
+        source: https://example.test
+        checked: 2026-06-01
+""",
+        encoding="utf-8",
+    )
+    pricing.load_pricing.cache_clear()
+    return path
+
+
+# --------------------------------------------------------------------------- dated lookup
+
+
+def test_price_for_picks_the_entry_in_force(pricing_file: Path) -> None:
+    before = pricing.price_for("demo-model", "2026-11-30", path=pricing_file)
+    after = pricing.price_for("demo-model", "2026-12-01", path=pricing_file)
+    later = pricing.price_for("demo-model", "2027-05-05", path=pricing_file)
+
+    assert (before.input_per_1m, before.output_per_1m) == (1.00, 10.00)
+    assert (after.input_per_1m, after.output_per_1m) == (2.00, 20.00)
+    assert (later.input_per_1m, later.output_per_1m) == (2.00, 20.00)
+    assert after.effective_from == date(2026, 12, 1)
+    assert after.source == "https://example.test/new"
+
+
+def test_price_for_accepts_a_date_object(pricing_file: Path) -> None:
+    got = pricing.price_for("demo-model", date(2026, 12, 2), path=pricing_file)
+    assert got.input_per_1m == 2.00
+
+
+def test_unknown_model_raises_rather_than_costing_zero(pricing_file: Path) -> None:
+    with pytest.raises(pricing.UnknownModel, match="no price for"):
+        pricing.price_for("not-a-model", "2026-12-11", path=pricing_file)
+
+
+def test_date_before_every_entry_raises(pricing_file: Path) -> None:
+    with pytest.raises(pricing.NoPriceForDate, match="no price effective"):
+        pricing.price_for("single-price", "2026-01-01", path=pricing_file)
+
+
+# --------------------------------------------------------------------------- arithmetic
+
+
+def test_cost_of_is_tokens_times_price_per_million(pricing_file: Path) -> None:
+    cost = pricing.cost_of(
+        "demo-model",
+        input_tokens=1_000_000,
+        output_tokens=1_000_000,
+        on="2026-12-11",
+        path=pricing_file,
+    )
+    assert cost.input_usd == pytest.approx(2.00)
+    assert cost.output_usd == pytest.approx(20.00)
+    assert cost.list_usd == pytest.approx(22.00)
+    assert cost.billed_usd == pytest.approx(22.00)
+
+
+def test_cost_of_scales_linearly(pricing_file: Path) -> None:
+    cost = pricing.cost_of(
+        "demo-model", input_tokens=2500, output_tokens=500, on="2026-12-11", path=pricing_file
+    )
+    # 2500/1e6 * 2.00 = 0.005 ; 500/1e6 * 20.00 = 0.010
+    assert cost.input_usd == pytest.approx(0.005)
+    assert cost.output_usd == pytest.approx(0.010)
+    assert cost.list_usd == pytest.approx(0.015)
+
+
+def test_thinking_tokens_are_billed_as_output(pricing_file: Path) -> None:
+    """06 §1: Gemini thinking tokens are billed at the output rate."""
+    without = pricing.cost_of(
+        "demo-model", input_tokens=0, output_tokens=1000, on="2026-12-11", path=pricing_file
+    )
+    with_thinking = pricing.cost_of(
+        "demo-model",
+        input_tokens=0,
+        output_tokens=1000,
+        thinking_tokens=1000,
+        on="2026-12-11",
+        path=pricing_file,
+    )
+    assert with_thinking.list_usd == pytest.approx(2 * without.list_usd)
+
+
+def test_free_tier_zeroes_billed_but_keeps_list_price(pricing_file: Path) -> None:
+    """DEC-014: reported cost is list price whether or not the call was billed."""
+    cost = pricing.cost_of(
+        "demo-model",
+        input_tokens=1_000_000,
+        output_tokens=0,
+        on="2026-12-11",
+        free_tier=True,
+        path=pricing_file,
+    )
+    assert cost.list_usd == pytest.approx(2.00)
+    assert cost.billed_usd == 0.0
+    assert cost.free_tier is True
+
+
+def test_negative_token_counts_are_clamped(pricing_file: Path) -> None:
+    cost = pricing.cost_of(
+        "demo-model", input_tokens=-5, output_tokens=-5, on="2026-12-11", path=pricing_file
+    )
+    assert cost.list_usd == 0.0
+
+
+def test_project_cost_multiplies_by_the_call_count(pricing_file: Path) -> None:
+    one = pricing.cost_of(
+        "demo-model", input_tokens=1000, output_tokens=100, on="2026-12-11", path=pricing_file
+    )
+    thirty = pricing.project_cost(
+        "demo-model",
+        n_calls=30,
+        input_tokens_per_call=1000,
+        output_tokens_per_call=100,
+        on="2026-12-11",
+        path=pricing_file,
+    )
+    assert thirty.list_usd == pytest.approx(30 * one.list_usd)
+
+
+# --------------------------------------------------------------------------- the real configs
+
+
+def test_real_pricing_matches_dec047_and_dec046() -> None:
+    pricing.load_pricing.cache_clear()
+
+    cheap = pricing.price_for("openai/gpt-oss-20b", "2026-12-11")
+    assert (cheap.input_per_1m, cheap.output_per_1m) == (0.17, 0.36), "DEC-047"
+    assert cheap.effective_from == date(2026, 12, 1)
+
+    old = pricing.price_for("openai/gpt-oss-20b", "2026-11-30")
+    assert (old.input_per_1m, old.output_per_1m) == (0.075, 0.30), "the pre-1-Dec price"
+
+    strong = pricing.price_for("gemini-4-hydrogen", "2026-12-11")
+    assert (strong.input_per_1m, strong.output_per_1m) == (1.50, 7.50), "DEC-046"
+
+    fallback = pricing.price_for("gemini-3.5-flash-lite", "2026-12-11")
+    assert (fallback.input_per_1m, fallback.output_per_1m) == (0.30, 2.50), "DEC-046"
+
+
+def test_every_real_price_has_a_source_and_a_check_date() -> None:
+    pricing.load_pricing.cache_clear()
+    table = pricing.load_pricing()
+
+    assert table, "configs/pricing.yaml must not be empty"
+    for model, prices in table.items():
+        for price in prices:
+            assert price.source.startswith("http"), f"{model} price needs a source URL (DEC-047)"
+            assert price.checked, f"{model} price needs a check date (DEC-047)"
+
+
+def test_real_models_config_sets_the_dec046_models() -> None:
+    pricing.load_models.cache_clear()
+
+    assert pricing.model_for_role("cheap")[:2] == ("openai/gpt-oss-20b", "groq")
+    assert pricing.model_for_role("strong")[:2] == ("gemini-4-hydrogen", "gemini")
+    assert pricing.model_for_role("strong_fallback")[:2] == ("gemini-3.5-flash-lite", "gemini")
+
+
+def test_strong_model_requests_thinking_level_low() -> None:
+    """DEC-013."""
+    pricing.load_models.cache_clear()
+    _, _, params = pricing.model_for_role("strong")
+    assert params["thinking_level"] == "low"
+    assert params["temperature"] == 0
+
+
+def test_retired_models_are_listed_as_forbidden() -> None:
+    pricing.load_models.cache_clear()
+    forbidden = set(pricing.load_models().get("forbidden") or ())
+    assert {"gemini-2.5-pro", "gemini-2.5-flash"} <= forbidden, "DEC-046"
+
+
+def test_unknown_role_raises() -> None:
+    pricing.load_models.cache_clear()
+    with pytest.raises(KeyError, match="unknown role"):
+        pricing.model_for_role("nope")
+
+
+def test_experiment_caps_sum_to_the_twenty_dollar_total() -> None:
+    """06 §7.1: the per-experiment caps add up to exactly $20 (DEC-004)."""
+    pricing.load_models.cache_clear()
+    caps = pricing.experiment_caps()
+
+    assert caps["pilot"] == 0.50, "docs/09 rule 5 caps all of M1 at $0.50"
+    assert sum(caps.values()) == pytest.approx(20.00)

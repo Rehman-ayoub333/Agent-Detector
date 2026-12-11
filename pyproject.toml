@@ -68,9 +68,12 @@ ignore = ["B008"]
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
-addopts = "-q --strict-markers"
+# `-m "not live"` is what makes live tests skipped by default (docs/09 rule 6): a bare
+# `uv run pytest` can never spend money. Run them deliberately with `uv run pytest -m live`,
+# which overrides this because command-line args come after addopts.
+addopts = "-q --strict-markers -m \"not live\""
 markers = [
-    "live: hits a real LLM provider; skipped by default, run manually, must cost < $0.01",
+    "live: hits a real LLM provider; deselected by default, run manually, must cost < $0.01",
 ]
 
 [tool.coverage.run]

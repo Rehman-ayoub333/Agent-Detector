@@ -69,6 +69,66 @@ class Label(BaseModel):
     reason: str | None = None
 
 
+class Diagnosis(BaseModel):
+    """The Diagnoser's output (04 §4.1). Validated after every LLM call."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent: str | None = None
+    step: int | None = None
+    failure_type: Family = "unknown"
+    confidence: Annotated[float, Field(ge=0.0, le=1.0)] = 0.0
+    evidence_steps: Annotated[list[int], Field(max_length=3)] = Field(default_factory=list)
+    explanation: Annotated[str, Field(max_length=400)] = ""
+    abstain: bool = False
+
+    def is_valid_for(self, n_steps: int) -> bool:
+        """A step outside 1..n counts as invalid (04 §4.1 failure handling, point 3)."""
+        if self.abstain:
+            return True
+        if self.step is None:
+            return False
+        return 1 <= self.step <= n_steps
+
+
+# The same contract as a JSON schema, for Groq strict mode and Gemini `response_schema`.
+# Kept beside the pydantic model on purpose, so the two cannot drift apart unnoticed; the test
+# suite asserts they agree.
+DIAGNOSER_JSON_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": [
+        "agent",
+        "step",
+        "failure_type",
+        "confidence",
+        "evidence_steps",
+        "explanation",
+        "abstain",
+    ],
+    "properties": {
+        "agent": {"type": ["string", "null"]},
+        "step": {"type": ["integer", "null"]},
+        "failure_type": {
+            "type": "string",
+            "enum": [
+                "perception",
+                "reasoning",
+                "planning",
+                "action",
+                "verification",
+                "coordination",
+                "unknown",
+            ],
+        },
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+        "evidence_steps": {"type": "array", "items": {"type": "integer"}, "maxItems": 3},
+        "explanation": {"type": "string", "maxLength": 400},
+        "abstain": {"type": "boolean"},
+    },
+}
+
+
 class Meta(BaseModel):
     """Where the run came from and which split it belongs to."""
 

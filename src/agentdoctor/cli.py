@@ -125,10 +125,20 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def load_env() -> None:
+    """Load `.env` so API keys and BUDGET_USD are available. Keys live nowhere else (06 §7.5)."""
+    from dotenv import load_dotenv
+
+    from agentdoctor.paths import REPO_ROOT
+
+    load_dotenv(REPO_ROOT / ".env", override=False)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     setup_logging(args.log_level)
+    load_env()
 
     func = getattr(args, "func", None)
     if func is None:

@@ -1,0 +1,78 @@
+# List prices in USD per 1M tokens, each entry with a source, a check date and an
+# **effective-from** date (DEC-047), so every call is costed at the price in force on its own run
+# date. Reported cost is always list price, free tier or not (DEC-014).
+#
+# Gemini thinking tokens are billed as output tokens (06 §1), so they are added to the output side.
+#
+# Re-checked on the official pages 11 Dec 2026 as part of M1 task 7:
+#   - Groq models page: openai/gpt-oss-20b is $0.17 / $0.36. DEC-047's numbers are correct.
+#   - Gemini pricing page: gemini-4-hydrogen $1.50 / $7.50, gemini-3.5-flash-lite $0.30 / $2.50,
+#     both as listed in DEC-046. Also seen: gemini-3.8-flash is $0.75 / $3.75 until 31 Dec 2026
+#     and $1.50 / $7.50 after, which matches 08 §3.
+version: 1
+currency: USD
+unit: per_1m_tokens
+thinking_tokens_billed_as: output
+
+models:
+  openai/gpt-oss-20b:
+    provider: groq
+    prices:
+      - effective_from: 2025-01-01
+        input: 0.075
+        output: 0.30
+        source: https://console.groq.com/docs/models
+        checked: 2026-11-06
+        note: price before the 1 Dec 2026 repricing
+      - effective_from: 2026-12-01
+        input: 0.17
+        output: 0.36
+        source: https://console.groq.com/docs/models
+        checked: 2026-12-11
+        note: DEC-047; re-confirmed on the Groq models page on 11 Dec 2026
+
+  openai/gpt-oss-120b:
+    provider: groq
+    prices:
+      - effective_from: 2026-12-01
+        input: 0.33
+        output: 0.71
+        source: https://console.groq.com/docs/models
+        checked: 2026-12-11
+        note: not used by any M1 arm; recorded because 03 §3.1 names it as the June injector
+
+  gemini-4-hydrogen:
+    provider: gemini
+    prices:
+      - effective_from: 2026-11-01
+        input: 1.50
+        output: 7.50
+        source: https://aistudio.google.com/docs/pricing
+        checked: 2026-12-11
+        note: DEC-046 strong model, paid Standard tier
+
+  gemini-3.5-flash-lite:
+    provider: gemini
+    prices:
+      - effective_from: 2026-11-01
+        input: 0.30
+        output: 2.50
+        source: https://aistudio.google.com/docs/pricing
+        checked: 2026-12-11
+        note: DEC-046 fallback, paid Standard tier
+
+  gemini-3.8-flash:
+    provider: gemini
+    prices:
+      - effective_from: 2026-11-01
+        input: 0.75
+        output: 3.75
+        source: https://aistudio.google.com/docs/pricing
+        checked: 2026-12-11
+        note: reference only; promotional price
+      - effective_from: 2027-01-01
+        input: 1.50
+        output: 7.50
+        source: https://aistudio.google.com/docs/pricing
+        checked: 2026-12-11
+        note: reference only; price after the promotion ends

@@ -99,6 +99,45 @@ def test_family_is_restricted_to_the_six_plus_unknown() -> None:
         Label(family="misc")
 
 
+def test_diagnoser_json_schema_matches_the_pydantic_model() -> None:
+    """The two must not drift: Groq/Gemini validate against one, we validate against the other."""
+    from agentdoctor.schema import DIAGNOSER_JSON_SCHEMA, Diagnosis
+
+    assert set(DIAGNOSER_JSON_SCHEMA["required"]) == set(Diagnosis.model_fields)
+    assert set(DIAGNOSER_JSON_SCHEMA["properties"]) == set(Diagnosis.model_fields)
+    assert DIAGNOSER_JSON_SCHEMA["additionalProperties"] is False
+
+    families = DIAGNOSER_JSON_SCHEMA["properties"]["failure_type"]["enum"]
+    for family in families:
+        assert Diagnosis(failure_type=family).failure_type == family
+    assert len(families) == 7, "6 WWP families plus unknown (DEC-028)"
+
+    # a payload that satisfies the JSON schema must satisfy the pydantic model
+    payload = {
+        "agent": "Solver",
+        "step": 2,
+        "failure_type": "reasoning",
+        "confidence": 0.5,
+        "evidence_steps": [1, 2, 3],
+        "explanation": "x",
+        "abstain": False,
+    }
+    assert Diagnosis.model_validate(payload).step == 2
+
+
+def test_diagnosis_rejects_out_of_range_confidence_and_too_many_evidence_steps() -> None:
+    from agentdoctor.schema import Diagnosis
+
+    with pytest.raises(ValidationError):
+        Diagnosis(confidence=1.5)
+    with pytest.raises(ValidationError):
+        Diagnosis(confidence=-0.1)
+    with pytest.raises(ValidationError):
+        Diagnosis(evidence_steps=[1, 2, 3, 4])
+    with pytest.raises(ValidationError):
+        Diagnosis(explanation="x" * 401)
+
+
 def test_tool_args_and_reasoning_survive_a_json_round_trip() -> None:
     step = Step(
         idx=1,
