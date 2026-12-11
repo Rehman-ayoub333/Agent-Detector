@@ -10,7 +10,7 @@
 > 4. Commit the update: `docs: update progress`. Use real timestamps; never squash or rebase.
 > 5. **Advisor loop (DEC-050):** Claude Code is the only one that commits here. It ends each session with a HANDOFF block; Rehman pastes it to the planning chat (advisor), which sends back doc changes + the next prompt.
 
-**Last updated:** 11 Dec 2026 (fast-track decision) · by: planning chat (advisor)
+**Last updated:** 11 Dec 2026 · by: Claude Code (M1 task 1)
 
 ---
 
@@ -26,9 +26,8 @@
 - **Hard limits:** $20 total paid API (enforced in code) · no Docker · no GPU · 8 GB RAM · Windows · Python only + Streamlit.
 
 ## 2. Where everything is
-- Repo: `F:\PIAIC_6_PROJECTS\Agent_Detector` (git initialised; planning history restored from `_git_sync/agentdoctor.bundle`).
+- Repo: `F:\PIAIC_6_PROJECTS\Agent_Detector`, branch **`main`** (DEC-048). History repaired from the bundle on 11 Dec at `a5cae4d`; **the bundle is now retired** (DEC-050) and Claude Code is the only writer.
 - Also saved in the claude.ai project "Agent Detector": `agentdoctor/PROGRESS.md`, `agentdoctor/08_spec_freeze.md`, `agentdoctor/decisions.md`, `agentdoctor/09_claude_code_milestone1.md`.
-- Your PC's repo is restored from the bundle once more by Claude Code at M1 start; after that the bundle is retired (DEC-050).
 
 | Doc | What it is |
 |---|---|
@@ -45,25 +44,26 @@
 
 > Dates, model names and prices inside `03`, `04`, `06` are from 6 Nov. Where they differ, `decisions.md` (DEC-045…050) wins.
 
-## 3. Current status (11 Dec 2026, 11:30)
+## 3. Current status (11 Dec 2026)
 - ✅ Planning done and frozen (6 Nov); re-dated (DEC-045); **⚡ fast-track mode on (DEC-049)** — DEC-045 dates are deadlines, earlier targets in `07`.
 - ✅ **DEC-046 approved:** strong = `gemini-4-hydrogen`, fallback = `gemini-3.5-flash-lite`.
 - ✅ **Supervisor said start building.** He also wants a **methodology + technical document** → being written by the advisor chat (Docs artifact, exportable to Word/PDF).
 - ✅ 5 Jan note: skipped. Semester ends mid/late Jan; Rehman full time.
 - ⚠️ Groq price up (DEC-047); the M1 cost pilot re-checks the $20 plan.
-- ⏳ **Coding: Claude Code has read the docs; waiting for "go"** (git repair + Task 1).
-- ❌ Groq and Gemini API keys: not yet created (needed for Task 7, target 15 Dec).
+- ✅ **Git repaired:** branch renamed `master` → `main`, history fast-forwarded to `a5cae4d`, identity set. Bundle retired (DEC-050).
+- ✅ **M1 Task 1 done — repo and environment.** `pyproject.toml` (Python 3.12, src layout, console entry `agentdoctor`), `uv.lock`, `.gitignore`, `.gitattributes`, `.env.example`, README, the `06 §6` folder layout, ruff + pytest config (`live` marker), JSONL logger, CLI skeleton. **Every target pin in `08 §3` resolved exactly — no relaxations.** `uv run pytest`: 25 passed, 3 skipped. `uv run ruff check .`: clean.
+- ❌ Groq and Gemini API keys: not yet created (needed for Task 7–8, target 15 Dec).
 
 ## 4. Next step (do these in order)
-1. Rehman: send Claude Code the "go" message from the advisor chat.
-2. Claude Code: git repair (re-fetch the updated bundle, reset, rename to `main`), then Tasks 1–6 without stopping (target Mon 14 Dec).
-3. Rehman: create the Groq + Gemini keys **today**, put them in `.env` only.
+1. **Claude Code: Task 2 — data download** (`agentdoctor data download`: Who&When all files, Who&When Pro text-split files only, `data/raw/MANIFEST.json` with HF commit hashes). Nothing blocking it.
+2. Then Tasks 3–6 without stopping (target Mon 14 Dec).
+3. **Rehman: create the Groq + Gemini keys today**, put them in `.env` only. They block the *live* parts of Tasks 7–8; the code and mocked tests get built regardless (DEC-049: never idle on a blocker).
 4. Claude Code: Tasks 7–9 (target Wed 16 Dec), then HANDOFF → advisor.
 
 ## 5. Milestones (re-dated 11 Dec, DEC-045)
 | Milestone | Dates | Status |
 |---|---|---|
-| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ starting |
+| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ in progress — task 1/9 done |
 | Slack | 25–27 Dec | — |
 | M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze 8 Jan; ⚡ target 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | — |
 | M3 Router (🔒 freeze 7 Feb; ⚡ target 17 Jan) | 18 Jan–7 Feb (⚡ target 4–17 Jan) | — |
@@ -74,17 +74,19 @@
 | M8 Final submission | 31 May–27 Jun | — |
 
 ## 6. Budget ledger summary
-- Paid API spend so far: **$0.00** of $20 (no API calls yet).
-- (After coding starts, copy the totals from `agentdoctor budget` here.)
+- Paid API spend so far: **$0.00 — no API calls yet** (of $20). List-price $0.00.
+- M1 cap: $0.50. First calls happen in Task 8 (cost pilot), and only on the 30 prompt-dev traces.
 
 ## 7. Open questions for Rehman
 1. Exact semester exam dates (mid/late Jan) — to move that week's targets.
 2. Supervisor's preferred format for the methodology document (Word or PDF) and any GCUF template.
 3. Free disk space on your PC (optional; the bundle route is retired anyway).
+4. **Not urgent (task 1):** `08 §3` names uv **0.13.7**; the installed uv is **0.7.13** (looks like transposed digits — 0.13.7 does not exist yet). 0.7.13 locked every pin exactly, so nothing is blocked. Should `08 §3` say "uv ≥ 0.7.13"?
 
 **Answered 11 Dec:** DEC-046 approved · supervisor said start building + wants a methodology document · 5 Jan note skipped · semester ends mid/late Jan · full time (planned at ~10–12 focused h/day).
 
 ## 8. Session log (newest first, one line each)
+- **2026-12-11** — Claude Code: git repaired (→ `main` @ `a5cae4d`, bundle retired); Task 1 done (uv env with all `08 §3` pins exact, repo layout, CLI skeleton, JSONL logger, smoke + secret-scan tests green, ruff clean). Next: Task 2 data download.
 - **2026-12-11** — Advisor: DEC-046 approved; fast-track mode (DEC-049); one writer + HANDOFF loop (DEC-050); M1 prompt v3. Next: Claude Code git repair + Tasks 1–6.
 - **2026-12-11** — Planning chat: re-dated the plan (DEC-045); found `gemini-2.5-pro` retired (DEC-046 proposed) and new Groq price (DEC-047); branch rule (DEC-048); wrote M1 prompt v2. Next: Rehman answers §7, then runs M1 in Claude Code.
 - **2026-12-11** — Planning chat: created this PROGRESS file and the new-chat handoff. Next: re-date the plan, then the M1 Claude Code prompt.
