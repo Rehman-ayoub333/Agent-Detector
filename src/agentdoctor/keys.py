@@ -20,11 +20,17 @@ PLACEHOLDER = re.compile(
     re.IGNORECASE,
 )
 
-# Shapes we expect, so a wrong credential type is caught before it is spent against.
+# Shapes we expect, so a wrong credential type is caught before money is spent against it.
 # Checked as a prefix only; the value is never shown or stored.
-EXPECTED = {
-    "GROQ_API_KEY": ("gsk" + "_", 50, 70),
-    "GEMINI_API_KEY": ("AIz" + "a", 35, 45),
+#
+# Gemini accepts two prefixes: the long-standing 4-character one documented in `.env.example`,
+# and the shorter `AQ.` form that AI Studio issues now. A 53-character `AQ.` key was verified
+# working against `gemini-4-hydrogen` on 11 Dec 2026. The checker warned about that prefix at
+# first, which was a false alarm, so both are listed: a check that cries wolf is worse than no
+# check, because it trains you to ignore it.
+EXPECTED: dict[str, tuple[tuple[str, ...], int, int]] = {
+    "GROQ_API_KEY": (("gsk" + "_",), 50, 70),
+    "GEMINI_API_KEY": (("AIz" + "a", "AQ."), 35, 60),
 }
 
 
@@ -67,12 +73,13 @@ def check_key(name: str, value: str | None) -> KeyStatus:
     shape_ok = True
     note = ""
     if expected is not None:
-        prefix, low, high = expected
-        if not value.startswith(prefix):
+        prefixes, low, high = expected
+        if not any(value.startswith(prefix) for prefix in prefixes):
             shape_ok = False
             note = (
-                f"unexpected prefix; a {name.split('_')[0].title()} key normally starts with the "
-                f"{len(prefix)}-character prefix documented in .env.example"
+                f"unexpected prefix; a {name.split('_')[0].title()} key starts with one of the "
+                f"{len(prefixes)} prefix(es) this project has seen — check you copied an API key "
+                "and not some other credential"
             )
         elif not low <= len(value) <= high:
             shape_ok = False

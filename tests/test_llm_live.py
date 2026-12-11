@@ -4,16 +4,19 @@ Run them by hand once the keys are in `.env`:
 
     uv run pytest -m live -v
 
-Each test makes **one** tiny call with a short prompt and a small output cap, so the pair costs
-well under $0.01 (docs/09 rule 6). Both go through the real client, so they also prove the ledger,
-the cache and the budget guard work end to end against the live APIs.
+Each test makes **one** tiny call with a short prompt, so the pair costs well under $0.01
+(docs/09 rule 6). Both go through the real client, so they also prove the ledger, the cache and
+the budget guard work end to end against the live APIs.
+
+They use the configured `max_output_tokens` rather than a smaller override: `gpt-oss-20b` spends
+completion tokens on reasoning before it emits the JSON, and a 300-token cap made Groq return an
+empty generation and reject it with `json_validate_failed`.
 """
 
 from __future__ import annotations
 
 import os
 import sqlite3
-from pathlib import Path
 
 import pytest
 
@@ -49,8 +52,15 @@ SMOKE_MESSAGES = [
 
 
 @pytest.fixture
-def conn(tmp_path: Path) -> sqlite3.Connection:
-    connection = db.connect(tmp_path / "live.db")
+def conn() -> sqlite3.Connection:
+    """The **real** ledger database, not a temporary one.
+
+    These tests spend real money, so the spend has to land in the ledger the $20 cap is checked
+    against (DEC-004). A throwaway database would make `agentdoctor budget` understate what was
+    actually spent. The calls are tagged `purpose='smoke'`, so experiment reporting can still
+    exclude them.
+    """
+    connection = db.connect()
     yield connection
     connection.close()
 
@@ -65,6 +75,16 @@ def _smoke(conn: sqlite3.Connection, role: str, key_name: str) -> None:
     model, provider, params = model_for_role(role)
     client = LlmClient(conn=conn)
 
+    def smoke_calls(status: str = "ok") -> int:
+        return conn.execute(
+            "SELECT COUNT(*) AS n FROM llm_calls WHERE purpose = 'smoke' "
+            "AND model = ? AND status = ?",
+            (model, status),
+        ).fetchone()["n"]
+
+    before = smoke_calls()
+    paid_before = read_spend(conn).paid_usd
+
     parsed, record = client.complete(
         role=role,
         messages=SMOKE_MESSAGES,
@@ -72,7 +92,6 @@ def _smoke(conn: sqlite3.Connection, role: str, key_name: str) -> None:
         seed=0,
         purpose="smoke",
         run_id="smoke-1",
-        params={"max_output_tokens": 300},
     )
 
     assert record.status == "ok", f"{provider} call failed: {record.error}"
@@ -85,9 +104,18 @@ def _smoke(conn: sqlite3.Connection, role: str, key_name: str) -> None:
     # cost sanity: a prompt this small must be far below a cent
     assert record.list_price_usd < 0.01, f"unexpectedly expensive: ${record.list_price_usd}"
 
-    # the ledger has it, and a repeat is served from the cache for free
-    spend = read_spend(conn)
-    assert spend.n_calls == 1
+    # Exactly one new *successful* smoke call for this model. Failed attempts may also be logged:
+    # 06 §7.3 requires every attempt to be recorded and a transient 503 or 429 is retried, so
+    # counting all rows would make this fail on a flaky network rather than on a real defect.
+    # Counts are relative, because this is the real ledger and may already hold earlier calls.
+    assert smoke_calls() == before + 1, "expected exactly one new successful smoke call"
+
+    paid_after = read_spend(conn).paid_usd
+    assert paid_after - paid_before == pytest.approx(record.billed_usd, abs=1e-9), (
+        "only the successful call may add cost; failed attempts are logged at zero"
+    )
+
+    # a repeat is served from the cache, free
     _, again = client.complete(
         role=role,
         messages=SMOKE_MESSAGES,
@@ -95,17 +123,24 @@ def _smoke(conn: sqlite3.Connection, role: str, key_name: str) -> None:
         seed=0,
         purpose="smoke",
         run_id="smoke-1",
-        params={"max_output_tokens": 300},
     )
     assert again.cached is True
     assert again.billed_usd == 0.0
 
+    retries = conn.execute(
+        "SELECT status, COUNT(*) AS n FROM llm_calls WHERE purpose = 'smoke' AND model = ? "
+        "AND status != 'ok' GROUP BY status",
+        (model,),
+    ).fetchall()
     print(
         f"\n{provider} / {model}: step={diagnosis.step} agent={diagnosis.agent!r} "
         f"type={diagnosis.failure_type} confidence={diagnosis.confidence} "
         f"| in={record.input_tokens} out={record.output_tokens} "
         f"thinking={record.thinking_tokens} | list ${record.list_price_usd:.6f} "
-        f"billed ${record.billed_usd:.6f} | {record.latency_ms} ms"
+        f"billed ${record.billed_usd:.6f} | {record.latency_ms} ms "
+        f"| attempts={record.attempts}"
+        + (f" | retried past: {{{', '.join(f'{r['status']}: {r['n']}' for r in retries)}}}"
+           if retries else "")
     )
 
 

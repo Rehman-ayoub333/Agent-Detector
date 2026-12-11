@@ -209,8 +209,11 @@ class GeminiProvider:
         if system:
             config["system_instruction"] = system
         if schema is not None:
+            from agentdoctor.llm.schema_convert import to_gemini_schema
+
             config["response_mime_type"] = "application/json"
-            config["response_schema"] = schema
+            # Gemini's dialect differs from JSON Schema; see schema_convert for what and why.
+            config["response_schema"] = to_gemini_schema(schema)
 
         level = params.get("thinking_level")
         if level:

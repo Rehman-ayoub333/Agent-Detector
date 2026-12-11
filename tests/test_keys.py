@@ -45,9 +45,23 @@ def test_describe_never_contains_more_than_four_characters_of_the_key() -> None:
     assert GEMINI_LIKE[:5] not in text, "at most 4 characters may be shown"
 
 
-def test_wrong_prefix_is_flagged() -> None:
-    """The real failure of 11 Dec: an AI Studio ephemeral token instead of an API key."""
-    status = check_key("GEMINI_API_KEY", "AQ.Ab8" + "c" * 47)
+def test_both_real_gemini_prefixes_are_accepted() -> None:
+    """`AQ.` keys are what AI Studio issues now; one was verified working on 11 Dec 2026.
+
+    The checker flagged that prefix at first, which was a false alarm. A check that cries wolf
+    trains you to ignore it, so both accepted prefixes are asserted here.
+    """
+    legacy = check_key("GEMINI_API_KEY", GEMINI_LIKE)
+    current = check_key("GEMINI_API_KEY", "AQ.Ab8" + "c" * 47)  # 53 chars, the verified shape
+
+    assert legacy.shape_ok is True
+    assert current.shape_ok is True
+    assert current.length == 53
+    assert current.note == ""
+
+
+def test_a_genuinely_wrong_prefix_is_flagged() -> None:
+    status = check_key("GEMINI_API_KEY", "sk-proj-" + "c" * 40)
 
     assert status.state == "set"
     assert status.shape_ok is False
