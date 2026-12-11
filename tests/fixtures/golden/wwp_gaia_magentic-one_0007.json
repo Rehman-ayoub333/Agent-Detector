@@ -1,0 +1,59 @@
+{
+  "agents": [
+    "orchestrator",
+    "websurfer"
+  ],
+  "label": {
+    "agent": "websurfer",
+    "family": "reasoning",
+    "mode": "R.1",
+    "raw_step": "0.1",
+    "reason": null,
+    "step": 3,
+    "step_valid": true
+  },
+  "meta": {
+    "benchmark": "gaia",
+    "excluded_reason": null,
+    "framework": "magentic-one",
+    "group_id": "gaia:1d4f48c6e522f7b5",
+    "label_route": "round_position",
+    "split": null,
+    "subset": "text"
+  },
+  "run_id": "gaia_magentic-one_0007",
+  "source": "who_when_pro",
+  "steps": [
+    {
+      "agent": null,
+      "content": "How many crocodiles were found in Florida?",
+      "idx": 1,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    },
+    {
+      "agent": "orchestrator",
+      "content": "Navigate to the USGS database.",
+      "idx": 2,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    },
+    {
+      "agent": "websurfer",
+      "content": "I typed the URL into the address bar.",
+      "idx": 3,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    }
+  ],
+  "task": {
+    "question": "How many crocodiles were found in Florida?",
+    "reference_answer": "3"
+  }
+}

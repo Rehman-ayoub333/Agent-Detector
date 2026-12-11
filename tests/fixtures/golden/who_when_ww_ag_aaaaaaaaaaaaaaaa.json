@@ -1,0 +1,60 @@
+{
+  "agents": [
+    "Manager",
+    "WebServing_Expert",
+    "Verification_Expert"
+  ],
+  "label": {
+    "agent": "Verification_Expert",
+    "family": "unknown",
+    "mode": null,
+    "raw_step": "2",
+    "reason": "The agent failed to collect price data.",
+    "step": 3,
+    "step_valid": true
+  },
+  "meta": {
+    "benchmark": "",
+    "excluded_reason": null,
+    "framework": "captainagent",
+    "group_id": "who_when:6b61b2661e75544e",
+    "label_route": "mistake_step+1",
+    "split": "testA",
+    "subset": "Algorithm-Generated"
+  },
+  "run_id": "ww_ag_aaaaaaaaaaaaaaaa",
+  "source": "who_when",
+  "steps": [
+    {
+      "agent": "Manager",
+      "content": "Plan the price comparison.",
+      "idx": 1,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    },
+    {
+      "agent": "WebServing_Expert",
+      "content": "Daily tickets cost $X.",
+      "idx": 2,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    },
+    {
+      "agent": "Verification_Expert",
+      "content": "I could not collect price data.",
+      "idx": 3,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    }
+  ],
+  "task": {
+    "question": "How much did I save with a season pass?",
+    "reference_answer": "$55"
+  }
+}

@@ -117,14 +117,23 @@ class WwpRow:
 
     @property
     def label_agent(self) -> str | None:
+        """The agent label, from `ground_truth.agent` **only**.
+
+        `debate` and `dylan` instead carry a `ground_truth.agents` *list* (see
+        `responsible_agents`). We deliberately do not fall back to it: DEC-021 and 03 §2 both
+        define the multi-agent count and agent-level accuracy by `agent` being non-null, so using
+        the list would inflate M above the 2,073 the week-1 checks report.
+        """
         agent = self.ground_truth.get("agent")
-        if agent is None:
-            # `debate` and `dylan` name the responsible agents as a list instead.
-            agents = self.ground_truth.get("agents")
-            if isinstance(agents, list) and len(agents) == 1:
-                return str(agents[0])
-            return None
-        return str(agent)
+        return None if agent is None else str(agent)
+
+    @property
+    def responsible_agents(self) -> list[str]:
+        """`ground_truth.agents`, the round-level agent list used by debate and dylan."""
+        agents = self.ground_truth.get("agents")
+        if isinstance(agents, list):
+            return [str(agent) for agent in agents]
+        return []
 
     @property
     def mode(self) -> str | None:

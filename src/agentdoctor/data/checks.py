@@ -397,6 +397,7 @@ def render_report(
     licence: str,
     *,
     overlap: dict[str, Any] | None = None,
+    build: Any | None = None,
 ) -> str:
     case, action, title = dec021_case(wwp.m_multi_agent)
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
@@ -719,6 +720,18 @@ def render_report(
         "messages), so they dominate the cost of any full-log arm."
     )
     add("")
+
+    # ---- 5. parsing and database build (written by `data build`, task 4)
+    if build is not None:
+        from agentdoctor.data.build import render_build_section
+
+        out.extend(render_build_section(build))
+    else:
+        add("## 5. Parsing and database build")
+        add("")
+        add("Not run yet — `agentdoctor data build` fills this section in.")
+        add("")
+
     return "\n".join(out) + "\n"
 
 
@@ -727,6 +740,7 @@ def run_checks(
     sample: int | None = None,
     report_path: Path | None = None,
     overlap: dict[str, Any] | None = None,
+    build: Any | None = None,
 ) -> Path:
     """Run every week-1 check and write the report. Called by `agentdoctor data check`."""
     report_path = REPORT_PATH if report_path is None else report_path
@@ -738,7 +752,7 @@ def run_checks(
     licence = wwp_licence_text()
 
     report_path.write_text(
-        render_report(wwp, who_when, tokens, licence, overlap=overlap),
+        render_report(wwp, who_when, tokens, licence, overlap=overlap, build=build),
         encoding="utf-8",
         newline="\n",
     )

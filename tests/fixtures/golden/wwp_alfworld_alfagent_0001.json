@@ -1,0 +1,60 @@
+{
+  "agents": [],
+  "label": {
+    "agent": null,
+    "family": "action",
+    "mode": "A.4",
+    "raw_step": "2",
+    "reason": null,
+    "step": 3,
+    "step_valid": true
+  },
+  "meta": {
+    "benchmark": "alfworld",
+    "excluded_reason": null,
+    "framework": "alfagent",
+    "group_id": "alfworld:5ca705eaf3d87905",
+    "label_route": "step_number",
+    "split": null,
+    "subset": "text"
+  },
+  "run_id": "alfworld_alfagent_0001",
+  "source": "who_when_pro",
+  "steps": [
+    {
+      "agent": null,
+      "content": "Find two pencils and put them in a drawer.",
+      "idx": 1,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    },
+    {
+      "agent": null,
+      "content": "Action: go to desk 1\nObservation: On the desk 1 you see a pencil 1.",
+      "idx": 2,
+      "kind": "tool_call",
+      "reasoning": "Desks hold stationery.",
+      "tool_args": {
+        "action": "go to desk 1"
+      },
+      "tool_name": "go"
+    },
+    {
+      "agent": null,
+      "content": "Action: take pencil 1\nObservation: You pick up the pencil 1.",
+      "idx": 3,
+      "kind": "tool_call",
+      "reasoning": "Take it.",
+      "tool_args": {
+        "action": "take pencil 1"
+      },
+      "tool_name": "take"
+    }
+  ],
+  "task": {
+    "question": "Find two pencils and put them in a drawer.",
+    "reference_answer": null
+  }
+}

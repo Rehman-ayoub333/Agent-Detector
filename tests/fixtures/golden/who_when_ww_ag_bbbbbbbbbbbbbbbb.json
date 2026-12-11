@@ -1,0 +1,50 @@
+{
+  "agents": [
+    "Manager",
+    "Computer_terminal"
+  ],
+  "label": {
+    "agent": "Manager",
+    "family": "unknown",
+    "mode": null,
+    "raw_step": "0",
+    "reason": "The plan omitted the second paper.",
+    "step": 1,
+    "step_valid": true
+  },
+  "meta": {
+    "benchmark": "",
+    "excluded_reason": null,
+    "framework": "captainagent",
+    "group_id": "who_when:6ca9dd13b0ef9d11",
+    "label_route": "mistake_step+1",
+    "split": "testA",
+    "subset": "Algorithm-Generated"
+  },
+  "run_id": "ww_ag_bbbbbbbbbbbbbbbb",
+  "source": "who_when",
+  "steps": [
+    {
+      "agent": "Manager",
+      "content": "Search for both papers.",
+      "idx": 1,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    },
+    {
+      "agent": "Computer_terminal",
+      "content": "exitcode: 1 (error)",
+      "idx": 2,
+      "kind": "tool_result",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    }
+  ],
+  "task": {
+    "question": "Which paper was published first?",
+    "reference_answer": "1998"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "agents": [
+    "node_0",
+    "node_1"
+  ],
+  "label": {
+    "agent": "node_0",
+    "family": "reasoning",
+    "mode": "R.4",
+    "raw_step": null,
+    "reason": null,
+    "step": 2,
+    "step_valid": true
+  },
+  "meta": {
+    "benchmark": "humaneval",
+    "excluded_reason": null,
+    "framework": "macnet",
+    "group_id": "humaneval:58abe03f98583dbb",
+    "label_route": "is_injected",
+    "split": null,
+    "subset": "text"
+  },
+  "run_id": "humaneval_macnet_0003",
+  "source": "who_when_pro",
+  "steps": [
+    {
+      "agent": null,
+      "content": "Complete the function according to its signature.",
+      "idx": 1,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    },
+    {
+      "agent": "node_0",
+      "content": "```python\nreturn df\n```",
+      "idx": 2,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    },
+    {
+      "agent": "node_1",
+      "content": "The conversion is wrong.",
+      "idx": 3,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    }
+  ],
+  "task": {
+    "question": "Complete the function according to its signature.",
+    "reference_answer": null
+  }
+}

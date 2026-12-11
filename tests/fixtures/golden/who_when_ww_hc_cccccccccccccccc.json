@@ -1,0 +1,51 @@
+{
+  "agents": [
+    "human",
+    "Orchestrator",
+    "Assistant"
+  ],
+  "label": {
+    "agent": "Assistant",
+    "family": "unknown",
+    "mode": null,
+    "raw_step": "8",
+    "reason": "The assistant never ran.",
+    "step": null,
+    "step_valid": false
+  },
+  "meta": {
+    "benchmark": "",
+    "excluded_reason": null,
+    "framework": "magentic-one",
+    "group_id": "who_when:277e5df7703f7ee0",
+    "label_route": "mistake_step+1",
+    "split": "testA",
+    "subset": "Hand-Crafted"
+  },
+  "run_id": "ww_hc_cccccccccccccccc",
+  "source": "who_when",
+  "steps": [
+    {
+      "agent": "human",
+      "content": "What is the highest rated restaurant?",
+      "idx": 1,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    },
+    {
+      "agent": "Orchestrator",
+      "content": "Updated Ledger: not satisfied.",
+      "idx": 2,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    }
+  ],
+  "task": {
+    "question": "What is the highest rated restaurant?",
+    "reference_answer": "Cafe"
+  }
+}

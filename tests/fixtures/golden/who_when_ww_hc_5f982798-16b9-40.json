@@ -1,0 +1,69 @@
+{
+  "agents": [
+    "human",
+    "Orchestrator",
+    "WebSurfer"
+  ],
+  "label": {
+    "agent": "WebSurfer",
+    "family": "unknown",
+    "mode": "Tool failure",
+    "raw_step": "3",
+    "reason": "WebSurfer could not access the requested documents.",
+    "step": 4,
+    "step_valid": true
+  },
+  "meta": {
+    "benchmark": "",
+    "excluded_reason": null,
+    "framework": "magentic-one",
+    "group_id": "who_when:64a71c7e9956c686",
+    "label_route": "mistake_step+1",
+    "split": "testA",
+    "subset": "Hand-Crafted"
+  },
+  "run_id": "ww_hc_5f982798-16b9-40",
+  "source": "who_when",
+  "steps": [
+    {
+      "agent": "human",
+      "content": "I read a paper about fast radio bursts.",
+      "idx": 1,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    },
+    {
+      "agent": "Orchestrator",
+      "content": "Initial plan: search Arxiv.",
+      "idx": 2,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    },
+    {
+      "agent": "Orchestrator",
+      "content": "Please open the paper.",
+      "idx": 3,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    },
+    {
+      "agent": "WebSurfer",
+      "content": "I could not access the document.",
+      "idx": 4,
+      "kind": "message",
+      "reasoning": null,
+      "tool_args": null,
+      "tool_name": null
+    }
+  ],
+  "task": {
+    "question": "I read a paper about fast radio bursts.",
+    "reference_answer": "0.2"
+  }
+}

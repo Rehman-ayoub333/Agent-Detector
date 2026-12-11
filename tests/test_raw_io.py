@@ -76,7 +76,8 @@ def test_multi_agent_flag_follows_ground_truth_agent(wwp_jsonl: Path) -> None:
     assert sum(r.is_multi_agent for r in rows) == 2
 
 
-def test_label_agent_handles_the_agents_list_form() -> None:
+def test_agents_list_form_is_not_used_as_the_agent_label() -> None:
+    """debate/dylan carry `agents`, not `agent`. Using it would inflate M past DEC-021's 2073."""
     row = raw_io.WwpRow(
         run_id="x",
         framework="debate",
@@ -86,8 +87,9 @@ def test_label_agent_handles_the_agents_list_form() -> None:
         trajectory=[],
         ground_truth={"agents": ["agent_1"], "round": 0, "mode": "R.4"},
     )
-    assert row.label_agent == "agent_1"
-    assert row.is_multi_agent is False  # `agent` itself is absent, per DEC-021's rule
+    assert row.label_agent is None
+    assert row.is_multi_agent is False
+    assert row.responsible_agents == ["agent_1"]  # kept, just not used as the label
 
 
 def test_resolve_label_step_per_framework_route(wwp_jsonl: Path) -> None:
