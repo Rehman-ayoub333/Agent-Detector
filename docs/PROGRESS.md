@@ -51,21 +51,22 @@
 - ✅ 5 Jan note: skipped. Semester ends mid/late Jan; Rehman full time.
 - ⚠️ Groq price up (DEC-047); the M1 cost pilot re-checks the $20 plan.
 - ✅ **Git repaired:** branch renamed `master` → `main`, history fast-forwarded to `a5cae4d`, identity set. Bundle retired (DEC-050).
+- ✅ **M1 Task 4 done — step schema, parsers, SQLite.** `agentdoctor data build` loads **all 184 Who&When runs (4092 steps) and all 6257 WWP text runs (44212 steps) with 0 parse failures**. Pydantic `Run`/`Step`/`Label` per 03 §3.7 with the invariants enforced; `db.py` has the six M1 tables from 06 §4; report gained §5. Fixed a parser bug that had counted 2464 multi-agent WWP runs instead of 2073 (it fell back to `ground_truth.agents`; DEC-021 keys M on `agent`) — the two numbers now agree. 7 golden-file tests.
 - ✅ **M1 Task 3 done — week-1 data checks** → `reports/week1_checks.md`. **Headline: M = 2073 of 6257 WWP text traces are multi-agent (33.1%), so DEC-021 is the "M ≥ 1000 (enough)" case → the title keeps "Multi-Agent Systems"** and Test B = 120 multi-agent traces from the test split. DEC-021 marked closed (to be re-confirmed after task 5). Other answers: 8 frameworks / 16 benchmarks; only `mathchat`, `magentic-one`, `macnet`, `metagpt` ever set an agent; **seed task = `task.query`** → 2599 groups from 6257 traces, so a row split would leak; **Who&When `mistake_step` is 0-based in both subsets**; Hand-Crafted has no `name` field and 3 out-of-range labels; label-step resolution 6253/6257 = 99.94%; WWP licence **cc-by-4.0** confirmed on the card. New entries **DEC-051/052/053** record the spec mismatches found.
 - ✅ **M1 Task 2 done — data download.** `agentdoctor data download` → `data/raw/`. Who&When: all 188 files (2 parquet configs + 184 raw JSONs), 8.68 MB, HF commit `59b9fcba1aae`. Who&When Pro: `data/text.jsonl` only (75.6 MB) + `README.md` (licence **cc-by-4.0**, confirmed on the card) + `taxonomy.yaml` (error-mode codes), HF commit `0bd196c8a040`. The other WWP splits are 6.8 GB / 11.2 GB / 21 MB, so `allow_patterns` was essential. `data/raw/MANIFEST.json` committed with per-file size + sha256; raw data not committed.
 - ✅ **M1 Task 1 done — repo and environment.** `pyproject.toml` (Python 3.12, src layout, console entry `agentdoctor`), `uv.lock`, `.gitignore`, `.gitattributes`, `.env.example`, README, the `06 §6` folder layout, ruff + pytest config (`live` marker), JSONL logger, CLI skeleton. **Every target pin in `08 §3` resolved exactly — no relaxations.** `uv run pytest`: 25 passed, 3 skipped. `uv run ruff check .`: clean.
 - ❌ Groq and Gemini API keys: not yet created (needed for Task 7–8, target 15 Dec).
 
 ## 4. Next step (do these in order)
-1. **Claude Code: Task 4 — common step schema, parsers and SQLite** (pydantic `Run`/`Step`/`Label` per 03 §3.7; `parse_who_when.py`, `parse_wwp.py`, `db.py`; `agentdoctor data build`). Nothing blocking it.
-2. Then Tasks 5–6 without stopping (target Mon 14 Dec).
+1. **Claude Code: Task 5 — GAIA-overlap removal (DEC-023)**: exact match → remove, model2vec cosine ≥ 0.95 → remove, 0.90–0.95 → `reports/overlap_review.csv` for Rehman. Then recompute M. Nothing blocking it.
+2. Then Task 6 (grouped splits) without stopping (target Mon 14 Dec).
 3. **Rehman: create the Groq + Gemini keys today**, put them in `.env` only. They block the *live* parts of Tasks 7–8; the code and mocked tests get built regardless (DEC-049: never idle on a blocker).
 4. Claude Code: Tasks 7–9 (target Wed 16 Dec), then HANDOFF → advisor.
 
 ## 5. Milestones (re-dated 11 Dec, DEC-045)
 | Milestone | Dates | Status |
 |---|---|---|
-| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ in progress — tasks 1–3/9 done |
+| M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ⏳ in progress — tasks 1–4/9 done |
 | Slack | 25–27 Dec | — |
 | M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze 8 Jan; ⚡ target 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | — |
 | M3 Router (🔒 freeze 7 Feb; ⚡ target 17 Jan) | 18 Jan–7 Feb (⚡ target 4–17 Jan) | — |
@@ -90,6 +91,7 @@
 **Answered 11 Dec:** DEC-046 approved · supervisor said start building + wants a methodology document · 5 Jan note skipped · semester ends mid/late Jan · full time (planned at ~10–12 focused h/day).
 
 ## 8. Session log (newest first, one line each)
+- **2026-12-11** — Claude Code: Task 4 done (schema + both parsers + SQLite; **184 + 6257 runs, 48304 steps, 0 parse failures**; fixed the multi-agent count to agree with M = 2073). Next: Task 5 GAIA-overlap removal.
 - **2026-12-11** — Claude Code: Task 3 done (week-1 checks; **M = 2073 → DEC-021 "enough" case, title keeps "Multi-Agent Systems"**; seed task = `task.query`, 2599 groups; Who&When steps **0-based**; label resolution 99.94%; DEC-051/052/053 added). Next: Task 4 schema + parsers + SQLite.
 - **2026-12-11** — Claude Code: Task 2 done (data download; Who&When 188 files / 8.68 MB, WWP text 75.6 MB + taxonomy.yaml; MANIFEST.json with HF shas + sha256 committed; WWP licence cc-by-4.0 confirmed). Next: Task 3 week-1 checks.
 - **2026-12-11** — Claude Code: git repaired (→ `main` @ `a5cae4d`, bundle retired); Task 1 done (uv env with all `08 §3` pins exact, repo layout, CLI skeleton, JSONL logger, smoke + secret-scan tests green, ruff clean). Next: Task 2 data download.
