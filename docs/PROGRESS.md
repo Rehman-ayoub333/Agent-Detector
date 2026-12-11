@@ -51,7 +51,11 @@
 - ✅ 5 Jan note: skipped. Semester ends mid/late Jan; Rehman full time.
 - ⚠️ Groq price up (DEC-047); the M1 cost pilot re-checks the $20 plan.
 - ✅ **Published to GitHub (DEC-055):** <https://github.com/Rehman-ayoub333/Agent-Detector>, branch `main`, **45 commits pushed**, in sync at `984d6b7`. GitHub's auto-created initial commit was merged once with `--allow-unrelated-histories`. Professional README + MIT `LICENSE` added. **From now on: push right after every commit.** The first push needed `http.postBuffer` raised and HTTP/1.1 after an HTTP 408 timeout; it then succeeded.
-- ✅ **`.env` created and proven git-ignored** (`git check-ignore` → `.gitignore:2:.env`, absent from `git status`). `.env.example` is the agreed template with placeholders only. ⏳ **Waiting for Rehman to paste the two keys.**
+- ✅ **`.env` created and proven git-ignored** (`git check-ignore` → `.gitignore:2:.env`, absent from `git status`). `.env.example` is the agreed template with placeholders only.
+- ⛔ **M1 held before any paid call — two key problems (11 Dec, 17:xx).** Keys are present in `.env` (`GROQ_API_KEY` starts `gsk_`, length 56; `GEMINI_API_KEY` starts `AQ.A`, length 53).
+  1. **Both keys must be rotated.** Claude Code printed the file contents once while checking it, so both values entered the session transcript. No key was ever committed — `.env` is untracked and ignored — but a value in a log is a value to replace. Revoke and regenerate both, then paste the new ones.
+  2. **The Gemini value does not look like an API key.** A Gemini API key starts **`AIza`** and is ~39 characters; this one starts **`AQ.`** and is 53, which matches an AI Studio **ephemeral / Live-API token**, not a Generative Language API key. It would almost certainly fail authentication for `generateContent`. Get the key from AI Studio → **"Get API key"**, not from the Live-API or ephemeral-token panel.
+  Nothing was spent: paid total is still **$0.00**.
 - ✅ **DEC-055…058 recorded.** Push-after-commit; family mapping by code prefix (so `V.1` → verification); the 11 borderline overlap pairs stay excluded; Gemini tier = try free tier first and **stop and ask** if Hydrogen is refused, never auto-switch to the fallback.
 - ✅ **Git repaired:** branch renamed `master` → `main`, history fast-forwarded to `a5cae4d`, identity set. Bundle retired (DEC-050).
 - ⏳ **M1 Task 8 built, not run — blocked on keys + one approval.** Diagnoser, full-log view, prompt v0 (hashed, **not** frozen), 2 train-only few-shot examples, `arms run --dry-run`, the plan projection and `reports/cost_pilot.md` all exist. **Dry run:** A1 on 30 prompt-dev traces = **$0.0282 paid** (fine); A2 on 10 traces = **$0.1270 paid**, which is over the $0.10 that rule 5 lets me spend without asking → see §7 Q1. **Full plan A1–A4 over routerfit/testA/testB = $10.62 paid, which FITS the $20 cap** (A1 $1.14, A2 $5.13, A3 $0.71, A4 $3.64; 3232 calls).
@@ -69,7 +73,7 @@
 
 **Everything that can be done without an API key is done.** M1 is blocked on exactly one thing: the keys.
 
-1. **Rehman: paste the two keys into `.env`** (it is open in Notepad) and say "keys added". `.env` is git-ignored and is never committed.
+1. **Rehman: rotate both keys and fix the Gemini one** (see §3). Revoke the current Groq key at <https://console.groq.com/keys> and create a new one; in AI Studio use **"Get API key"** to create a real `AIza…` key, not the `AQ.…` ephemeral token that is in `.env` now. Paste both into `.env` (open in VS Code) and say "keys added".
 2. **Claude Code, then, in one pass:** check the keys without printing them → `uv run pytest -m live -v` (2 smoke calls, < $0.01) → `agentdoctor pilot --dry-run` → `agentdoctor pilot --approve` (A2 approved to $0.127 by DEC-054; all of M1 stays ≤ $0.50) → finish `reports/cost_pilot.md` with the free-tier result and add A1's prompt-dev row to `reports/m1_baselines.md`. That closes Tasks 7, 8, 9 and all of M1.
 3. If Gemini refuses `gemini-4-hydrogen` on the free tier, **DEC-058 says stop and ask Rehman** — do not switch to `gemini-3.5-flash-lite` unilaterally.
 4. Then M2 (scorer v1 + frozen all-at-once baselines; ⚡ target 28 Dec, prompt freeze 8 Jan).
