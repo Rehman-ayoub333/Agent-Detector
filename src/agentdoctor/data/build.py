@@ -56,6 +56,7 @@ class BuildStats:
     per_source: dict[str, SourceStats] = field(default_factory=dict)
     duplicate_run_ids: list[str] = field(default_factory=list)
     overlap: Any | None = None  # OverlapResult, filled by task 5
+    splits: Any | None = None  # SplitResult, filled by task 6
 
     @property
     def n_runs(self) -> int:
@@ -125,6 +126,8 @@ def build_all(
     limit: int | None = None,
     write_report: bool = True,
     remove_overlap: bool = True,
+    make_splits: bool = True,
+    splits_dir: Path | None = None,
 ) -> BuildStats:
     """Parse both datasets into SQLite, remove the GAIA overlap, and report what happened."""
     stats = BuildStats()
@@ -147,12 +150,20 @@ def build_all(
 
             stats.overlap = run_overlap(conn)
 
+        if make_splits:
+            from agentdoctor.data.splits import build_splits
+
+            m_after = stats.overlap.m_after if stats.overlap is not None else None
+            stats.splits = build_splits(
+                conn, seed=seed, m_after_overlap=m_after, directory=splits_dir
+            )
+
         print_build_summary(stats, conn)
 
     if write_report:
         from agentdoctor.data.checks import run_checks
 
-        run_checks(build=stats, overlap=stats.overlap)
+        run_checks(build=stats, overlap=stats.overlap, splits=stats.splits)
 
     return stats
 
@@ -175,6 +186,11 @@ def print_build_summary(stats: BuildStats, conn: sqlite3.Connection | None = Non
             f"{result.n_review} pair(s) need manual review"
         )
         print(f"M              : {result.m_before} -> {result.m_after} (after overlap removal)")
+    if stats.splits is not None:
+        print(f"\nsplit sizes    : {stats.splits.sizes()}")
+        print(f"Test B rule    : {stats.splits.dec021_case}")
+        if stats.splits.shortfalls:
+            print(f"SHORTFALLS     : {stats.splits.shortfalls}")
     if conn is not None:
         print(f"rows in db     : {len(db.run_ids(conn))}")
         print(f"by split       : {db.counts_by(conn, 'split')}")

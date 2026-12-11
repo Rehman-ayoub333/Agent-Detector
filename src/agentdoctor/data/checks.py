@@ -397,7 +397,8 @@ def render_report(
     licence: str,
     *,
     overlap: Any | None = None,  # OverlapResult from task 5
-    build: Any | None = None,
+    build: Any | None = None,  # BuildStats from task 4
+    splits: Any | None = None,  # SplitResult from task 6
 ) -> str:
     case, action, title = dec021_case(wwp.m_multi_agent)
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
@@ -745,6 +746,17 @@ def render_report(
         add("Not run yet — `agentdoctor data build` fills this section in.")
         add("")
 
+    # ---- 7. grouped splits (task 6)
+    if splits is not None:
+        from agentdoctor.data.splits import render_splits_section
+
+        out.extend(render_splits_section(splits))
+    else:
+        add("## 7. Grouped splits (DEC-022, DEC-006, DEC-021)")
+        add("")
+        add("Not run yet — `agentdoctor data build` fills this section in.")
+        add("")
+
     return "\n".join(out) + "\n"
 
 
@@ -753,7 +765,8 @@ def run_checks(
     sample: int | None = None,
     report_path: Path | None = None,
     overlap: Any | None = None,  # OverlapResult from task 5
-    build: Any | None = None,
+    build: Any | None = None,  # BuildStats from task 4
+    splits: Any | None = None,  # SplitResult from task 6
 ) -> Path:
     """Run every week-1 check and write the report. Called by `agentdoctor data check`."""
     report_path = REPORT_PATH if report_path is None else report_path
@@ -765,7 +778,9 @@ def run_checks(
     licence = wwp_licence_text()
 
     report_path.write_text(
-        render_report(wwp, who_when, tokens, licence, overlap=overlap, build=build),
+        render_report(
+            wwp, who_when, tokens, licence, overlap=overlap, build=build, splits=splits
+        ),
         encoding="utf-8",
         newline="\n",
     )
