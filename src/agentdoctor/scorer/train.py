@@ -119,38 +119,64 @@ def _group_sizes(frame: pd.DataFrame) -> np.ndarray:
 
 
 def _peak_rss_mb() -> float:
-    """Peak resident memory, best effort. Reported in scorer_v1.md as an NFR check (06 §7.2)."""
-    try:  # pragma: no cover - platform dependent
-        import resource
+    """Peak resident memory in MB. Reported in scorer_v1.md as an NFR check (06 §7.2).
+
+    Returns 0.0 if it cannot be read, which is why the report shows the number rather than an
+    assertion: a missing measurement should be visible, not silently pass a memory budget.
+    """
+    try:
+        import resource  # POSIX only
 
         return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
     except ImportError:
-        try:
-            import ctypes
-            import ctypes.wintypes
+        return _peak_rss_mb_windows()
 
-            class Counters(ctypes.Structure):
-                _fields_ = [
-                    ("cb", ctypes.wintypes.DWORD),
-                    ("PageFaultCount", ctypes.wintypes.DWORD),
-                    ("PeakWorkingSetSize", ctypes.c_size_t),
-                    ("WorkingSetSize", ctypes.c_size_t),
-                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-                    ("PagefileUsage", ctypes.c_size_t),
-                    ("PeakPagefileUsage", ctypes.c_size_t),
-                ]
 
-            counters = Counters()
-            counters.cb = ctypes.sizeof(counters)
-            ctypes.windll.psapi.GetProcessMemoryInfo(
-                ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb
-            )
-            return counters.PeakWorkingSetSize / (1024 * 1024)
-        except Exception:
+def _peak_rss_mb_windows() -> float:
+    """Windows peak working set via psapi.
+
+    The handle types must be declared. `GetCurrentProcess` returns a HANDLE, and with ctypes'
+    default `c_int` restype it is truncated on 64-bit Windows, so `GetProcessMemoryInfo` fails and
+    returns 0 — which is exactly what the first scorer report showed (peak RSS 0 MB).
+    """
+    try:
+        import ctypes
+        import ctypes.wintypes
+
+        class Counters(ctypes.Structure):
+            _fields_ = [
+                ("cb", ctypes.wintypes.DWORD),
+                ("PageFaultCount", ctypes.wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        psapi = ctypes.WinDLL("psapi", use_last_error=True)
+        kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+        kernel32.GetCurrentProcess.argtypes = []
+        psapi.GetProcessMemoryInfo.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(Counters),
+            ctypes.wintypes.DWORD,
+        ]
+        psapi.GetProcessMemoryInfo.restype = ctypes.wintypes.BOOL
+
+        counters = Counters()
+        counters.cb = ctypes.sizeof(counters)
+        if not psapi.GetProcessMemoryInfo(
+            kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb
+        ):
             return 0.0
+        return counters.PeakWorkingSetSize / (1024 * 1024)
+    except Exception:  # pragma: no cover - non-Windows or a locked-down host
+        return 0.0
 
 
 def train_logreg(

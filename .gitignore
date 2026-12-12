@@ -47,3 +47,6 @@ desktop.ini
 .DS_Store
 .idea/
 .vscode/
+
+# transient run logs
+*.log

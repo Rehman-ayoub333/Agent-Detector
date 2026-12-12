@@ -46,7 +46,8 @@ def test_cli_declares_the_milestone1_commands() -> None:
 
 
 def test_not_implemented_commands_exit_three(capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["scorer", "train"]) == 3
+    """`router fit` is a Milestone 3 stub; it must say so rather than crash."""
+    assert main(["router", "fit"]) == 3
     assert "not implemented yet" in capsys.readouterr().err
 
 

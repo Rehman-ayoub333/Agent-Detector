@@ -55,6 +55,16 @@ def _cmd_scorer_features(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_scorer_run(args: argparse.Namespace) -> int:
+    from agentdoctor.scorer.run_scorer import main_scorer
+
+    result = main_scorer(
+        version=args.version, rebuild_features=not args.use_cache, limit=args.limit
+    )
+    # A failed "good enough" gate is a real outcome, not a crash: exit 4 so a caller can tell.
+    return 0 if (result.gate and result.gate.passed) else 4
+
+
 def _cmd_baselines(args: argparse.Namespace) -> int:
     from agentdoctor.baselines.run_baselines import main_baselines
 
@@ -161,9 +171,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=None, help="first N runs per split (debugging)")
     p.set_defaults(func=_cmd_scorer_features)
 
-    p = scorer_sub.add_parser("train", help="train the LightGBM step scorer (M2)")
-    p.add_argument("--config", default="configs/scorer.yaml")
-    p.set_defaults(func=_todo("Milestone 2", "scorer train"))
+    p = scorer_sub.add_parser(
+        "run", help="train, evaluate on val, apply the gate, score, and report"
+    )
+    p.add_argument("--version", default="v1")
+    p.add_argument(
+        "--use-cache", action="store_true", help="reuse the cached feature Parquet files"
+    )
+    p.add_argument("--limit", type=int, default=None, help="first N runs per split (debugging)")
+    p.set_defaults(func=_cmd_scorer_run)
     p = scorer_sub.add_parser("score", help="score every step (M2)")
     p.add_argument("--split", default="all")
     p.set_defaults(func=_todo("Milestone 2", "scorer score"))

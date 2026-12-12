@@ -10,7 +10,7 @@
 > 4. Commit the update: `docs: update progress`. Use real timestamps; never squash or rebase.
 > 5. **Advisor loop (DEC-050):** Claude Code is the only one that commits here. It ends each session with a HANDOFF block; Rehman pastes it to the planning chat (advisor), which sends back doc changes + the next prompt.
 
-**Last updated:** 11 Dec 2026 · by: Claude Code (advisor parts A–C: decisions, .env, GitHub)
+**Last updated:** 12 Dec 2026 · by: Claude Code (M1 complete + M2 scorer v1)
 
 ---
 
@@ -44,7 +44,8 @@
 
 > Dates, model names and prices inside `03`, `04`, `06` are from 6 Nov. Where they differ, `decisions.md` (DEC-045…050) wins.
 
-## 3. Current status (11 Dec 2026)
+## 3. Current status (12 Dec 2026)
+- ✅ **M2 Part 1 done — step scorer v1** (`reports/scorer_v1.md`, no API calls, $0). **The 04 §2.6 "good enough" gate PASSES.** On validation, the LGBMRanker reaches **recall@1 84.6% [82.2, 86.9]** and **recall@3 97.0% [95.8, 98.1]**, against B0's 37.1% / 75.8% and B0r's 20.4% / 59.4%; LogReg lands between at 62.9% / 89.6%. Margin over B0 at recall@3 is **+21.2 points** (needs +10), and the **smallest k reaching 90% recall is k = 2** against a budget of 2.4 steps (40% of the 6-step median). 44 features per step with **PCA and scaler fit on train only**; grid of 8 settings, best = 31 leaves / lr 0.05 / min_child 30, stopping at iteration 178. Scores for every split plus Who&When are in `step_scores` (`scorer_version = v1`). **Caveat stated in the report: these are in-domain numbers.** M1 already measured B0 collapsing from 36.9% on val to 2.7% on Who&When, so the out-of-domain figure will be far lower — which is exactly why DEC-060 holds the test numbers back until after the router freeze.
 - ✅ Planning done and frozen (6 Nov); re-dated (DEC-045); **⚡ fast-track mode on (DEC-049)** — DEC-045 dates are deadlines, earlier targets in `07`.
 - ✅ **DEC-046 approved:** strong = `gemini-4-hydrogen`, fallback = `gemini-3.5-flash-lite`.
 - ✅ **Supervisor said start building.** He also wants a **methodology + technical document** → being written by the advisor chat (Docs artifact, exportable to Word/PDF).
@@ -75,15 +76,16 @@
 **✅ M1 is complete.** All 9 tasks accepted; $0.1189 spent of the $0.50 M1 allowance.
 
 1. **Rehman, when convenient:** check AI Studio / Cloud billing to see whether the Gemini calls actually cost money. It does not block anything — the plan fits either way — but the paper should state the strong arm's real cost basis.
-2. **Claude Code: M2 Part 1 — step scorer v1** (04 §2, no API calls, $0): features with train-only PCA, LogReg + `LGBMRanker`, val metrics vs B0/B0r, the 04 §2.6 "good enough" gate, score every run into `step_scores`, `reports/scorer_v1.md`. **No test-set scorer numbers** (DEC-060).
-3. **Then M2 Part 2 — prompt iteration before the 8 Jan freeze.** Must fix the two pilot failures first: raise the cheap arm's output budget above 800 tokens, and handle the oversized requests that returned `error_413`. Re-running prompt-dev afterwards is nearly free, because successful calls are cached.
+2. ~~M2 Part 1 — step scorer v1~~ ✅ **done 12 Dec**, gate passed.
+3. **Next: M2 Part 2 — prompt iteration before the 8 Jan freeze.** Fix the two pilot failures first: raise the cheap arm's output budget above 800 tokens (4 traces returned `error_400` with an empty generation), and handle the oversized requests that returned `error_413`. Re-running prompt-dev afterwards is nearly free, because the 24 successful calls are cached. **Both arms currently breach DEC-034's 5% invalid ceiling (A1 20%, A2 50%), so this is required, not optional.**
+4. **Then M2 Part 3 — the filtered view and A1/A2 on Tests A+B**, which can only happen once the prompt is frozen (DEC-024). The scorer's k = 2 is the filter width the view builder will use (DEC-011).
 
 ## 5. Milestones (re-dated 11 Dec, DEC-045)
 | Milestone | Dates | Status |
 |---|---|---|
 | M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ✅ **done 11 Dec**, 5 days ahead of the fast-track target |
 | Slack | 25–27 Dec | — |
-| M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze 8 Jan; ⚡ target 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | — |
+| M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze 8 Jan; ⚡ target 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | ⏳ **scorer v1 done (35%)**, prompt iteration next |
 | M3 Router (🔒 freeze 7 Feb; ⚡ target 17 Jan) | 18 Jan–7 Feb (⚡ target 4–17 Jan) | — |
 | M4 Final runs + results (🔒 novelty re-check 1 Feb; 🔒 frozen 28 Feb; ⚡ target 7 Feb) | 8–28 Feb (⚡ target 18 Jan–7 Feb) | — |
 | M5 Paper draft (🔒 26 Mar 2027, fixed; ⚡ v1 to supervisor 28 Feb) | 1–26 Mar (⚡ from 8 Feb) | — |
@@ -93,7 +95,7 @@
 
 ## 5a. % complete (DEC-059 rule 3)
 
-**Overall: 10%** · **Paper track (M1–M5): 14%**
+**Overall: 15.3%** · **Paper track (M1–M5): 21.8%**
 
 Weights: M1 10 · M2 15 · M3 15 · M4 15 · M5 15 · M6 10 · M7 10 · M8 10 = 100.
 Overall % = Σ(weight × that milestone's share done). Paper track = M1–M5 out of 70.
@@ -101,17 +103,20 @@ Overall % = Σ(weight × that milestone's share done). Paper track = M1–M5 out
 | Milestone | Weight | Share done | Contribution |
 |---|---:|---:|---:|
 | M1 Data foundation + baselines | 10 | **100%** | **10.0** |
-| M2 Scorer + frozen baselines | 15 | 0% | 0.0 |
+| M2 Scorer + frozen baselines | 15 | **35%** | **5.3** |
 | M3 Router | 15 | 0% | 0.0 |
 | M4 Final runs + results | 15 | 0% | 0.0 |
 | M5 Paper draft | 15 | 0% | 0.0 |
 | M6 RQ3 / ResearchDesk | 10 | 0% | 0.0 |
 | M7 Dashboard | 10 | 0% | 0.0 |
 | M8 Final submission | 10 | 0% | 0.0 |
-| **total** | **100** | | **10.0** |
+| **total** | **100** | | **15.3** |
 
 M1 is at 100%: all 9 tasks accepted, three reports committed, splits hashed and reproducible,
 and $0.1189 spent of the $0.50 allowance.
+
+M2 is at 35%: scorer v1 is trained, gated and stored (part 1 of the milestone). What remains is
+prompt iteration and the frozen all-at-once baselines, with the prompt freeze on 8 Jan.
 
 ## 6. Budget ledger summary
 
@@ -136,6 +141,7 @@ From `agentdoctor budget` on 11 Dec 2026:
 **Answered 11 Dec:** DEC-046 approved · supervisor said start building + wants a methodology document · 5 Jan note skipped · semester ends mid/late Jan · full time (~10–12 focused h/day) · **DEC-054** A2 pilot approved at $0.127 · **DEC-055** push after every commit · **DEC-056** families map by code prefix, so `V.1` → verification · **DEC-057** the 11 borderline overlap pairs stay excluded · **DEC-058** Gemini tier rule · `03` amended with a pointer to DEC-051…053 instead of a rewrite · `08 §3` and `06 §1` uv version corrected to the installed **0.7.13**.
 
 ## 8. Session log (newest first, one line each)
+- **2026-12-12** — Claude Code: **M2 Part 1 done — scorer v1, gate PASSED.** LGBMRanker on val: **recall@1 84.6%, recall@3 97.0%** vs B0 37.1% / 75.8%; margin **+21.2 pts** (needs +10); **chosen k = 2** (budget 2.4). 44 features, train-only PCA/scaler, 8-point grid (best 31 leaves / 0.05 / 30). Scores stored for all splits + Who&When. Encouraging detail: the top features are semantic and text-shape, not positional, so the ranker is not merely relearning B0's prior. Report states the in-domain caveat plainly. Next: M2 Part 2 prompt iteration (must fix the A1/A2 call failures first).
 - **2026-12-11** — Claude Code: **M1 COMPLETE (Part D)**. Live smoke tests pass both providers after fixing 3 real defects (Gemini schema dialect, gpt-oss output budget, live tests bypassing the ledger). Pilot ran: **A1 63.3% step-exact on prompt-dev** vs B1 26.7%; A2 on 10 traces. **Full plan now projects $9.41 of $20** on measured tokens. Spent **$0.1189** of the $0.50 M1 allowance. Found two call-level failures to fix before 8 Jan (A1 20% / A2 50% invalid vs DEC-034's 5%). DEC-012 recommendation: keep Hydrogen. Next: M2 scorer v1.
 - **2026-12-11** — Claude Code: advisor parts A–C done. **DEC-055…058** recorded; `03` pointer line + uv version corrected in `08`/`06`; `.env` created and proven ignored; **repo published to GitHub with README + MIT licence, 45 commits pushed, in sync at `984d6b7`**. Fixed `uv sync` not installing pytest (the README's quickstart would have failed) and tightened the secret scan instead of loosening it for the new `.env.example`. Next: Rehman pastes the keys, then I finish M1 in one pass.
 - **2026-12-11** — Claude Code: Task 9 no-LLM part done (B0/B0r/B1 + bootstrap CIs; **B0 2.7 / B0r 9.7 / B1 10.3 step-exact on testA**; B0 below random there = the 03 §8.3 shift measured) and Task 8 fully built but not run (**full plan projects $10.62 paid, fits $20**; A2's 10-trace batch projects $0.127 so it needs approval). 379 tests green, $0.00 spent. **Blocked on: API keys + §7 Q1/Q2.**

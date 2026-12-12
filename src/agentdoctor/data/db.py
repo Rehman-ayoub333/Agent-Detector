@@ -65,6 +65,15 @@ CREATE TABLE IF NOT EXISTS labels (
     reason     TEXT
 );
 
+CREATE TABLE IF NOT EXISTS step_scores (
+    run_id         TEXT NOT NULL REFERENCES runs(run_id) ON DELETE CASCADE,
+    idx            INTEGER NOT NULL,
+    scorer_version TEXT NOT NULL,
+    score          REAL,
+    rank           INTEGER,
+    PRIMARY KEY (run_id, idx, scorer_version)
+);
+
 CREATE TABLE IF NOT EXISTS llm_calls (
     call_id         TEXT PRIMARY KEY,
     cache_key       TEXT UNIQUE,
@@ -111,6 +120,7 @@ CREATE TABLE IF NOT EXISTS experiments (
     notes       TEXT
 );
 
+CREATE INDEX IF NOT EXISTS idx_scores_version  ON step_scores(scorer_version, run_id);
 CREATE INDEX IF NOT EXISTS idx_runs_split      ON runs(split);
 CREATE INDEX IF NOT EXISTS idx_runs_group      ON runs(group_id);
 CREATE INDEX IF NOT EXISTS idx_runs_source     ON runs(source);

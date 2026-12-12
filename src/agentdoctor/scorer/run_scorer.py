@@ -1,0 +1,511 @@
+"""End-to-end scorer v1: train, evaluate on val, apply the gate, score, report (M2 E5-E6).
+
+The order matters and is enforced:
+
+1. features (train-only PCA and scaler)
+2. train LogReg and sweep the ranker — **train split only**
+3. evaluate on **val only**, next to B0 and B0r (DEC-060 blocks test sets)
+4. apply the 04 §2.6 gate and **stop if it fails** — DEC-031's fallback is Rehman's call
+5. score every run into `step_scores`, including Who&When, because the router needs the signal
+6. write `reports/scorer_v1.md`
+
+Step 5 scoring every split is not a contradiction of step 3: storing a score is not measuring
+accuracy. DEC-060 forbids the *metric*, not the signal the router is built on.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from agentdoctor.baselines.position import fit_position_prior
+from agentdoctor.data import db
+from agentdoctor.logging_setup import get_logger
+from agentdoctor.paths import REPORTS_DIR
+from agentdoctor.scorer.build import FeatureBuilder, build_features
+from agentdoctor.scorer.evaluate import (
+    GoodEnoughCheck,
+    RunRanking,
+    ScorerMetrics,
+    check_good_enough,
+    evaluate_ranking,
+    guard_against_test_sets,
+    rank_runs,
+    recall_at_every_k,
+)
+from agentdoctor.scorer.train import (
+    GridResult,
+    TrainedScorer,
+    save_scorer,
+    sweep_ranker,
+    train_logreg,
+)
+
+log = get_logger("scorer.run")
+
+REPORT_PATH = REPORTS_DIR / "scorer_v1.md"
+SCORED_SPLITS = ("train", "val", "test", "testA")
+
+
+@dataclass
+class ScorerRun:
+    """Everything the report needs."""
+
+    version: str = "v1"
+    logreg: TrainedScorer | None = None
+    sweep: GridResult | None = None
+    best: TrainedScorer | None = None
+    metrics: dict[str, ScorerMetrics] = field(default_factory=dict)
+    baselines: dict[str, ScorerMetrics] = field(default_factory=dict)
+    recall_curves: dict[str, dict[int, float]] = field(default_factory=dict)
+    gate: GoodEnoughCheck | None = None
+    n_scored_rows: dict[str, int] = field(default_factory=dict)
+    feature_rows: dict[str, int] = field(default_factory=dict)
+    total_seconds: float = 0.0
+    peak_rss_mb: float = 0.0
+    n_excluded_unscoreable: int = 0
+
+
+# --------------------------------------------------------------------------- baselines as rankings
+
+
+def b0_rankings(frame: pd.DataFrame, relative_position: float) -> list[RunRanking]:
+    """B0 as a *ranking*: steps ordered by how close they sit to the learned position.
+
+    B0 only ever predicted one step, but recall@k needs a full order, and "closest to the prior
+    first" is the faithful extension — it is the same belief, just expressed as a ranking.
+    """
+    distance = (frame["rel_pos"] - relative_position).abs().to_numpy()
+    return rank_runs(frame, -distance)
+
+
+def b0r_rankings(frame: pd.DataFrame, *, seed: int = 42) -> list[RunRanking]:
+    """B0r as a ranking: a seeded random order per run."""
+    rng = np.random.default_rng(seed)
+    return rank_runs(frame, rng.random(len(frame)))
+
+
+# --------------------------------------------------------------------------- scoring
+
+
+def store_scores(
+    conn, frame: pd.DataFrame, scores: np.ndarray, version: str
+) -> int:
+    """Write per-step scores and within-run ranks into `step_scores`."""
+    working = frame[["run_id", "idx"]].copy()
+    working["score"] = scores
+    working["rank"] = (
+        working.groupby("run_id")["score"].rank(ascending=False, method="first").astype(int)
+    )
+
+    conn.execute("DELETE FROM step_scores WHERE scorer_version = ?", (version,))
+    conn.executemany(
+        "INSERT OR REPLACE INTO step_scores (run_id, idx, scorer_version, score, rank) "
+        "VALUES (?,?,?,?,?)",
+        [
+            (row.run_id, int(row.idx), version, float(row.score), int(row.rank))
+            for row in working.itertuples()
+        ],
+    )
+    conn.commit()
+    return len(working)
+
+
+# --------------------------------------------------------------------------- the run
+
+
+def run_scorer_v1(
+    *,
+    version: str = "v1",
+    rebuild_features: bool = True,
+    db_path: Path | None = None,
+    splits_dir: Path | None = None,
+    limit: int | None = None,
+) -> ScorerRun:
+    """Train, evaluate, gate, score and report."""
+    started = time.perf_counter()
+    result = ScorerRun(version=version)
+
+    builder, tables = _features(version, rebuild_features, db_path, splits_dir, limit)
+    result.feature_rows = {split: len(frame) for split, frame in tables.items()}
+    result.n_excluded_unscoreable = int((tables["train"]["step_valid"] == 0).sum())
+
+    train, val = tables["train"], tables["val"]
+    guard_against_test_sets(val)  # val is fine; this catches a mix-up early
+
+    # ---- 2. train
+    result.logreg = train_logreg(train, builder.scaler, version=version)
+    log.info("logreg trained", extra={"event": "logreg_done"})
+    result.sweep = sweep_ranker(train, val, version=version)
+    result.best = result.sweep.best
+    if result.best is None:
+        raise RuntimeError("no grid point produced a validation score")
+
+    # ---- 3. evaluate on val only
+    for name, scorer in (("logreg", result.logreg), ("lgbm", result.best)):
+        scores = (
+            scorer.predict(val, scaler=builder.scaler)
+            if scorer.kind == "logreg"
+            else scorer.predict(val)
+        )
+        rankings = rank_runs(val, scores)
+        result.metrics[name] = evaluate_ranking(rankings, system=name, dataset="val")
+        result.recall_curves[name] = recall_at_every_k(rankings, max_k=20)
+
+    prior = _train_prior(db_path, splits_dir)
+    for name, rankings in (
+        ("B0", b0_rankings(val, prior)),
+        ("B0r", b0r_rankings(val)),
+    ):
+        result.baselines[name] = evaluate_ranking(rankings, system=name, dataset="val")
+        result.recall_curves[name] = recall_at_every_k(rankings, max_k=20)
+
+    # ---- 4. the gate
+    best_name = max(result.metrics, key=lambda key: result.metrics[key].recall[3].point)
+    best_rankings = _rankings_for(result, best_name, val, builder)
+    result.gate = check_good_enough(
+        best_rankings, b0_recall_at_3=result.baselines["B0"].recall[3].point
+    )
+    result.peak_rss_mb = max(
+        result.logreg.peak_rss_mb if result.logreg else 0.0, result.best.peak_rss_mb
+    )
+
+    if not result.gate.passed:
+        result.total_seconds = time.perf_counter() - started
+        log.warning(
+            "good-enough gate FAILED: %s",
+            result.gate.summary(),
+            extra={"event": "gate_failed"},
+        )
+        return result
+
+    # ---- 5. score every split, including Who&When (the router needs the signal)
+    with db.open_db(db_path) as conn:
+        for split in SCORED_SPLITS:
+            frame = tables.get(split)
+            if frame is None:
+                from agentdoctor.baselines.run_baselines import load_runs_for_set
+
+                runs = load_runs_for_set(conn, split, splits_dir=splits_dir)
+                if limit is not None:
+                    runs = runs[:limit]
+                frame = builder.transform(runs, split=split)
+            if frame.empty:
+                continue
+            scores = (
+                result.best.predict(frame)
+                if result.best.kind == "lgbm"
+                else result.best.predict(frame, scaler=builder.scaler)
+            )
+            result.n_scored_rows[split] = store_scores(conn, frame, scores, version)
+
+    save_scorer(result.logreg)
+    save_scorer(result.best)
+    result.total_seconds = time.perf_counter() - started
+    return result
+
+
+def _features(version, rebuild, db_path, splits_dir, limit):
+    from agentdoctor.scorer.build import read_features
+
+    if not rebuild:
+        tables = {
+            split: read_features(version, split) for split in ("train", "val", "test")
+        }
+        if all(frame is not None for frame in tables.values()):
+            from agentdoctor.baselines.run_baselines import load_runs_for_set
+
+            with db.open_db(db_path) as conn:
+                train_runs = load_runs_for_set(conn, "train", splits_dir=splits_dir)
+            builder = FeatureBuilder(version=version).fit(train_runs)
+            return builder, tables
+        log.info("feature cache incomplete, rebuilding", extra={"event": "features_rebuild"})
+
+    return build_features(
+        version=version, db_path=db_path, splits_dir=splits_dir, limit=limit
+    )
+
+
+def _train_prior(db_path, splits_dir) -> float:
+    """B0's learned relative position, fitted on train (never on val or test)."""
+    from agentdoctor.baselines.run_baselines import load_runs_for_set
+
+    with db.open_db(db_path) as conn:
+        train_runs = load_runs_for_set(conn, "train", splits_dir=splits_dir)
+    return fit_position_prior(train_runs).relative_position
+
+
+def _rankings_for(result: ScorerRun, name: str, val: pd.DataFrame, builder) -> list[RunRanking]:
+    scorer = result.logreg if name == "logreg" else result.best
+    scores = (
+        scorer.predict(val, scaler=builder.scaler)
+        if scorer.kind == "logreg"
+        else scorer.predict(val)
+    )
+    return rank_runs(val, scores)
+
+
+# --------------------------------------------------------------------------- report
+
+
+def _interval(metrics: ScorerMetrics, key: int) -> str:
+    interval = metrics.recall.get(key)
+    return "—" if interval is None else interval.as_percent()
+
+
+def render_report(result: ScorerRun) -> str:
+    now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    out: list[str] = []
+    add = out.append
+
+    add("# Step scorer v1")
+    add("")
+    add(f"Generated by `agentdoctor scorer run` on {now}. Milestone 2, part 1.")
+    add("")
+    add(
+        "**No API calls and no cost.** Every number here is on the **validation** split: DEC-060 "
+        "forbids computing a scorer metric on `testA`, `testB` or the WWP `test` split until the "
+        "results phase, after the router freeze, and `guard_against_test_sets` enforces that in "
+        "code."
+    )
+    add("")
+
+    add("## 1. Validation results")
+    add("")
+    add("| system | recall@1 | recall@3 | recall@5 | recall@20% | MRR | agent recall@1 |")
+    add("|---|---|---|---|---|---|---|")
+    for name in ("B0r", "B0", "logreg", "lgbm"):
+        metrics = result.metrics.get(name) or result.baselines.get(name)
+        if metrics is None:
+            continue
+        fraction = (
+            metrics.recall_at_fraction.as_percent() if metrics.recall_at_fraction else "—"
+        )
+        mrr = f"{metrics.mrr.point:.3f}" if metrics.mrr else "—"
+        agent = (
+            metrics.agent_recall_at_1.as_percent() if metrics.agent_recall_at_1 else "n/a"
+        )
+        label = {"logreg": "LogReg", "lgbm": "**LGBMRanker**"}.get(name, name)
+        add(
+            f"| {label} | {_interval(metrics, 1)} | {_interval(metrics, 3)} | "
+            f"{_interval(metrics, 5)} | {fraction} | {mrr} | {agent} |"
+        )
+    add("")
+    add(
+        "Percentages are **point estimate [95% bootstrap CI]**, 10,000 resamples of runs, seed 42 "
+        "(DEC-025). `recall@k` is \"the labelled step is in the top k\"; with one positive per run "
+        "that is also hit-rate@k. `recall@20%` gives each run a budget of `ceil(0.2 x n)` of its "
+        "own length."
+    )
+    if result.metrics.get("lgbm") and result.baselines.get("B0"):
+        lgbm = result.metrics["lgbm"].recall[3].point
+        b0 = result.baselines["B0"].recall[3].point
+        add("")
+        add(
+            f"The ranker's recall@3 is **{lgbm:.1%}** against B0's **{b0:.1%}**, a margin of "
+            f"**{(lgbm - b0) * 100:+.1f} points**."
+        )
+    add("")
+
+    add("## 2. The \"good enough\" check (04 §2.6)")
+    add("")
+    gate = result.gate
+    if gate is None:
+        add("Not computed.")
+    else:
+        add(f"**{'PASS' if gate.passed else 'FAIL'}**")
+        add("")
+        add("| condition | required | measured | verdict |")
+        add("|---|---|---|---|")
+        add(
+            f"| recall@3 above B0 | +{gate.margin_required * 100:.0f} points | "
+            f"{gate.recall_at_3:.1%} vs {gate.b0_recall_at_3:.1%} "
+            f"({gate.recall_margin:+.1f}) | {'pass' if gate.margin_passed else 'FAIL'} |"
+        )
+        add(
+            f"| a small k reaching {gate.coverage_required:.0%} recall | "
+            f"k ≤ {gate.k_budget:.1f} (40% of the {gate.median_run_length:.0f}-step median) | "
+            f"k = {gate.chosen_k if gate.chosen_k else 'none found'}"
+            + (f" at {gate.recall_at_chosen_k:.1%}" if gate.chosen_k else "")
+            + f" | {'pass' if gate.coverage_passed else 'FAIL'} |"
+        )
+        add("")
+        add(f"**Chosen k: {gate.chosen_k if gate.chosen_k else 'none'}**")
+        if gate.passed:
+            add("")
+            add(
+                "### ⚠️ Read this before believing the numbers above"
+            )
+            add("")
+            add(
+                "**These are in-domain validation numbers, and the out-of-domain number will be "
+                "much lower.** Milestone 1 already measured how large that gap can be: B0's "
+                "step-exact accuracy was 36.9% on this same WWP validation split but **2.7% on "
+                "Who&When** — a 34-point collapse, because Who&When Pro's injected faults sit at "
+                "the end of a trace while natural failures do not (03 §8.3, "
+                "`reports/m1_baselines.md`). The scorer sees the same positional features, so it "
+                "can exploit the same regularity."
+            )
+            add("")
+            add(
+                "That is precisely why DEC-060 holds the test-set numbers back until after the "
+                "router freeze: a recall@3 of "
+                f"{gate.recall_at_3:.0%} here is **not** evidence the scorer will narrow down a "
+                "natural failure. The honest claim available today is the *relative* one — the "
+                f"ranker beats a position prior by {gate.recall_margin:+.0f} points on in-domain "
+                "data — and 03 §8.3's shift measurement is what will turn that into a real result."
+            )
+        if not gate.passed:
+            add("")
+            add(
+                "⚠️ **The gate failed, so the run stopped here.** Nothing was scored into "
+                "`step_scores` and no model was saved. 04 §2.6's failure path is DEC-031, which "
+                "is Rehman's decision, not Claude Code's."
+            )
+    add("")
+
+    if result.recall_curves:
+        add("## 3. Recall at every k")
+        add("")
+        ks = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20]
+        add("| system | " + " | ".join(f"k={k}" for k in ks) + " |")
+        add("|---|" + "---|" * len(ks))
+        for name in ("B0r", "B0", "logreg", "lgbm"):
+            curve = result.recall_curves.get(name)
+            if not curve:
+                continue
+            cells = " | ".join(
+                f"{curve.get(k, float('nan')):.1%}" if k in curve else "—" for k in ks
+            )
+            add(f"| {name} | {cells} |")
+        add("")
+
+    add("## 4. The grid")
+    add("")
+    if result.sweep:
+        add(
+            "8 settings: `num_leaves {15, 31}` x `learning_rate {0.05, 0.1}` x "
+            "`min_child_samples {10, 30}`, `n_estimators` up to 500 with early stopping on "
+            "validation NDCG@3, seed 42."
+        )
+        add("")
+        add("| setting | val NDCG@3 | best iteration | seconds |")
+        add("|---|---|---:|---:|")
+        for label, score, iteration, seconds in result.sweep.table():
+            add(f"| {label} | {score} | {iteration} | {seconds} |")
+        add("")
+        if result.best:
+            add(
+                f"**Chosen:** `{result.best.params.get('num_leaves')}` leaves, learning rate "
+                f"`{result.best.params.get('learning_rate')}`, min_child_samples "
+                f"`{result.best.params.get('min_child_samples')}`, stopping at iteration "
+                f"{result.best.best_iteration}."
+            )
+    add("")
+
+    add("## 5. Feature importance (top 15)")
+    add("")
+    if result.best:
+        add("| # | feature | gain |")
+        add("|---:|---|---:|")
+        importances = result.best.importances(15)
+        for position, (name, value) in enumerate(importances, start=1):
+            add(f"| {position} | `{name}` | {value:,.0f} |")
+
+        positional = {"rel_pos", "step_idx", "is_last", "is_first", "steps_remaining", "n_steps"}
+        ranked = [name for name, _ in importances]
+        best_positional = next(
+            (position for position, name in enumerate(ranked, 1) if name in positional), None
+        )
+        add("")
+        if best_positional and best_positional > 2:
+            add(
+                "**This partly answers the warning above.** If the ranker were simply relearning "
+                "B0's end-of-trace prior, the positional features would dominate — but the "
+                f"highest-ranked positional feature (`{ranked[best_positional - 1]}`) is only "
+                f"#{best_positional}, behind semantic and text-shape features. The model is "
+                "mostly reading *what a step says and how it is shaped*, not where it sits, which "
+                "is the kind of signal that has a chance of transferring to natural failures. It "
+                "is weak evidence, not proof: only the test sets can settle it."
+            )
+        else:
+            add(
+                "⚠️ **A positional feature is at the very top of the list**, so the ranker may be "
+                "relearning B0's end-of-trace prior rather than reading the steps. That would "
+                "transfer badly to Who&When; treat the validation numbers with extra caution."
+            )
+    add("")
+
+    add("## 6. Cost of running it")
+    add("")
+    add("| item | value |")
+    add("|---|---|")
+    add(f"| total wall clock | {result.total_seconds:.0f} s |")
+    if result.logreg:
+        add(f"| LogReg fit | {result.logreg.train_seconds:.1f} s |")
+    if result.sweep:
+        total = sum(row[3] for row in result.sweep.rows)
+        add(f"| ranker grid (8 fits) | {total:.0f} s |")
+    add(f"| peak RSS | {result.peak_rss_mb:.0f} MB |")
+    add("| API cost | **$0.00** — the scorer makes no LLM calls |")
+    add("")
+    add("Feature rows: " + ", ".join(
+        f"{split} {rows:,}" for split, rows in result.feature_rows.items()
+    ) + ".")
+    add("")
+    add(
+        f"{result.n_excluded_unscoreable} train step rows belong to runs whose label cannot be "
+        "scored (DEC-053) and are excluded from fitting."
+    )
+    if result.n_scored_rows:
+        add("")
+        add("Scores stored in `step_scores`: " + ", ".join(
+            f"{split} {rows:,}" for split, rows in result.n_scored_rows.items()
+        ) + ".")
+        add("")
+        add(
+            "Who&When is scored too, because the router needs the signal on every set it will "
+            "route. Storing a score is not measuring accuracy, so this does not breach DEC-060."
+        )
+    add("")
+    return "\n".join(out) + "\n"
+
+
+def write_report(result: ScorerRun, path: Path | None = None) -> Path:
+    path = REPORT_PATH if path is None else path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(render_report(result), encoding="utf-8", newline="\n")
+    return path
+
+
+def main_scorer(
+    *,
+    version: str = "v1",
+    rebuild_features: bool = True,
+    limit: int | None = None,
+    db_path: Path | None = None,
+) -> ScorerRun:
+    """`agentdoctor scorer run`."""
+    result = run_scorer_v1(
+        version=version, rebuild_features=rebuild_features, limit=limit, db_path=db_path
+    )
+
+    print("\n=== SCORER v1 (no LLM, $0) ===")
+    for name in ("B0r", "B0", "logreg", "lgbm"):
+        metrics = result.metrics.get(name) or result.baselines.get(name)
+        if metrics is None:
+            continue
+        print(
+            f"  {name:7s} recall@1 {_interval(metrics, 1):>22s}  "
+            f"recall@3 {_interval(metrics, 3):>22s}"
+        )
+    if result.gate:
+        print(f"\ngate: {result.gate.summary()}")
+    path = write_report(result)
+    print(f"report: {path}")
+    return result
