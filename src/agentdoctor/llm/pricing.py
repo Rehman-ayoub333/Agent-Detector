@@ -121,6 +121,13 @@ def experiment_caps(*, path: Path | None = None) -> dict[str, float]:
     return {k: float(v) for k, v in (load_models(path).get("caps") or {}).items()}
 
 
+def pacing_seconds(*, path: Path | None = None) -> dict[str, float]:
+    """Minimum seconds between consecutive calls to one provider (DEC-061)."""
+    return {
+        k: float(v) for k, v in (load_models(path).get("pacing_seconds") or {}).items()
+    }
+
+
 def price_for(model: str, on: date | str | None = None, *, path: Path | None = None) -> Price:
     """The list price in force for `model` on date `on` (default: today)."""
     table = load_pricing(path)

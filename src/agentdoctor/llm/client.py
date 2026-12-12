@@ -25,7 +25,7 @@ from typing import Any
 
 from agentdoctor.llm import cache as cache_mod
 from agentdoctor.llm.budget import BudgetGuard
-from agentdoctor.llm.pricing import cost_of, is_free_tier, model_for_role
+from agentdoctor.llm.pricing import cost_of, is_free_tier, model_for_role, pacing_seconds
 from agentdoctor.llm.providers import (
     Provider,
     ProviderError,
@@ -37,10 +37,10 @@ from agentdoctor.logging_setup import get_logger
 
 log = get_logger("llm.client")
 
-MAX_ATTEMPTS = 5  # 429 / 5xx attempts (04 §4.1 point 4)
+MAX_ATTEMPTS = 8  # 429 / 5xx attempts (DEC-061, raised from the 5 in 04 §4.1 point 4)
 MAX_JSON_REPAIRS = 1  # DEC-034
 BACKOFF_BASE_SECONDS = 2.0
-MAX_BACKOFF_SECONDS = 60.0
+MAX_BACKOFF_SECONDS = 120.0  # DEC-061, raised from 60
 
 REPAIR_REMINDER = (
     "Your previous reply was not valid JSON matching the required schema. "
@@ -110,16 +110,47 @@ class LlmClient:
     guard: BudgetGuard | None = None
     providers: dict[str, Provider] = field(default_factory=dict)
     sleep: Any = time.sleep
+    clock: Any = time.monotonic
     use_cache: bool = True
+    pacing: dict[str, float] | None = None
+    _last_call_at: dict[str, float] = field(default_factory=dict, repr=False)
 
     def __post_init__(self) -> None:
         if self.guard is None:
             self.guard = BudgetGuard(self.conn)
+        if self.pacing is None:
+            self.pacing = pacing_seconds()
 
     def provider(self, name: str) -> Provider:
         if name not in self.providers:
             self.providers[name] = provider_for(name)
         return self.providers[name]
+
+    def pace(self, provider: str) -> float:
+        """Wait so consecutive calls to one provider are at least `pacing_seconds` apart.
+
+        DEC-061. Gemini's free tier throttles per minute, and the M1 pilot burned its retry
+        budget on 429s that were entirely predictable. Spacing the calls out front is cheaper
+        than backing off after the fact.
+
+        `clock` and `sleep` are injected, so tests exercise the arithmetic without waiting.
+        Returns the seconds actually slept, which is what the test asserts on.
+        """
+        interval = (self.pacing or {}).get(provider, 0.0)
+        if interval <= 0:
+            return 0.0
+
+        now = self.clock()
+        last = self._last_call_at.get(provider)
+        waited = 0.0
+        if last is not None:
+            remaining = interval - (now - last)
+            if remaining > 0:
+                self.sleep(remaining)
+                waited = remaining
+                now = now + remaining
+        self._last_call_at[provider] = now
+        return waited
 
     # ------------------------------------------------------------------ helpers
 
@@ -247,6 +278,7 @@ class LlmClient:
 
         while attempt < MAX_ATTEMPTS:
             attempt += 1
+            self.pace(provider)  # DEC-061: space calls out before the provider throttles us
             started = time.perf_counter()
             try:
                 response = impl.complete(

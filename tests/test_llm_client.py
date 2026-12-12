@@ -71,7 +71,13 @@ def conn(tmp_path: Path) -> sqlite3.Connection:
 
 
 def make_client(conn: sqlite3.Connection, provider: FakeProvider, **kwargs: Any) -> LlmClient:
+    """A client whose sleeps are recorded instead of taken.
+
+    Pacing (DEC-061) is off unless a test asks for it: otherwise every retry assertion would also
+    see the pacing sleep and the two would be impossible to tell apart.
+    """
     slept: list[float] = []
+    kwargs.setdefault("pacing", {})
     client = LlmClient(
         conn=conn,
         providers={provider.name: provider},
@@ -498,25 +504,109 @@ def test_429_backs_off_and_retries(conn: sqlite3.Connection) -> None:
     assert client.slept == [7.0], "retry-after must be honoured exactly"
 
 
-def test_429_gives_up_after_five_attempts(conn: sqlite3.Connection) -> None:
-    provider = FakeProvider(replies=[RateLimited("429") for _ in range(5)])
+def test_429_gives_up_after_the_attempt_limit(conn: sqlite3.Connection) -> None:
+    from agentdoctor.llm.client import MAX_ATTEMPTS
+
+    provider = FakeProvider(replies=[RateLimited("429") for _ in range(MAX_ATTEMPTS)])
     client = make_client(conn, provider)
 
     parsed, record = call(client)
 
     assert parsed is None
     assert record.status == "error_429"
-    assert len(provider.calls) == 5, "04 §4.1 point 4 caps attempts at 5"
-    assert len(client.slept) == 4, "no sleep after the final attempt"
+    assert MAX_ATTEMPTS == 8, "DEC-061 raised the limit from 5 to 8"
+    assert len(provider.calls) == MAX_ATTEMPTS
+    assert len(client.slept) == MAX_ATTEMPTS - 1, "no sleep after the final attempt"
+
+
+def test_pacing_spaces_consecutive_calls_to_one_provider(conn: sqlite3.Connection) -> None:
+    """DEC-061: two calls one second apart must wait out the rest of the 2 s groq interval."""
+    now = [100.0]
+    provider = FakeProvider(replies=[ok_response(), ok_response()])
+    client = make_client(conn, provider, pacing={"groq": 2.0}, clock=lambda: now[0])
+
+    call(client, seed=0)
+    assert client.slept == [], "the first call has nothing to wait for"
+
+    now[0] += 1.0  # only 1 s of the 2 s interval has passed
+    call(client, seed=1)
+
+    assert client.slept == [1.0], "waited the remaining second"
+    assert len(provider.calls) == 2
+
+
+def test_pacing_does_not_wait_when_enough_time_has_passed(conn: sqlite3.Connection) -> None:
+    now = [0.0]
+    provider = FakeProvider(replies=[ok_response(), ok_response()])
+    client = make_client(conn, provider, pacing={"groq": 2.0}, clock=lambda: now[0])
+
+    call(client, seed=0)
+    now[0] += 5.0
+    call(client, seed=1)
+
+    assert client.slept == [], "5 s is already past the 2 s interval"
+
+
+def test_pacing_is_per_provider() -> None:
+    """A gemini wait must not be charged to groq, or one slow provider throttles the other."""
+    import sqlite3 as sqlite
+
+    from agentdoctor.data import db
+
+    conn = db.connect(Path(":memory:"))
+    try:
+        now = [0.0]
+        slept: list[float] = []
+        client = LlmClient(
+            conn=conn,
+            sleep=slept.append,
+            clock=lambda: now[0],
+            pacing={"groq": 2.0, "gemini": 15.0},
+        )
+        assert client.pace("groq") == 0.0
+        assert client.pace("gemini") == 0.0
+
+        now[0] += 1.0
+        assert client.pace("groq") == pytest.approx(1.0)
+        assert client.pace("gemini") == pytest.approx(14.0)
+    finally:
+        assert isinstance(conn, sqlite.Connection)
+        conn.close()
+
+
+def test_pacing_of_zero_or_unknown_provider_never_waits() -> None:
+    from agentdoctor.data import db
+
+    conn = db.connect(Path(":memory:"))
+    try:
+        slept: list[float] = []
+        client = LlmClient(conn=conn, sleep=slept.append, pacing={"groq": 0.0})
+        assert client.pace("groq") == 0.0
+        assert client.pace("not-a-provider") == 0.0
+        assert slept == []
+    finally:
+        conn.close()
+
+
+def test_real_config_sets_the_dec061_budgets_and_pacing() -> None:
+    from agentdoctor.llm.pricing import load_models, model_for_role, pacing_seconds
+
+    load_models.cache_clear()
+    assert model_for_role("cheap")[2]["max_output_tokens"] == 2000
+    assert model_for_role("strong")[2]["max_output_tokens"] == 1600
+    assert model_for_role("strong_fallback")[2]["max_output_tokens"] == 1600
+
+    paces = pacing_seconds()
+    assert paces == {"groq": 2.0, "gemini": 15.0}
 
 
 def test_backoff_is_exponential_without_retry_after() -> None:
     assert backoff_seconds(1) == 2.0
     assert backoff_seconds(2) == 4.0
     assert backoff_seconds(3) == 8.0
-    assert backoff_seconds(20) == 60.0, "capped"
+    assert backoff_seconds(20) == 120.0, "capped at DEC-061's 120 s"
     assert backoff_seconds(1, retry_after=3) == 3.0
-    assert backoff_seconds(1, retry_after=9999) == 60.0, "capped"
+    assert backoff_seconds(1, retry_after=9999) == 120.0, "capped"
 
 
 def test_5xx_is_retried_but_4xx_is_not(conn: sqlite3.Connection) -> None:

@@ -1,4 +1,4 @@
-# Model IDs live here and nowhere else (docs/09 rule 11). Python must never hard-code one.
+﻿# Model IDs live here and nowhere else (docs/09 rule 11). Python must never hard-code one.
 #
 # Set by DEC-012 as replaced by DEC-046 (approved 11 Dec 2026). `gemini-2.5-pro` and
 # `gemini-2.5-flash` are retired for new users and must never be called.
@@ -10,7 +10,7 @@ roles:
     model: openai/gpt-oss-20b
     params:
       temperature: 0
-      max_output_tokens: 800
+      max_output_tokens: 2000
       # Groq strict JSON-schema structured output (docs/09 task 7)
       strict_json_schema: true
 
@@ -19,7 +19,7 @@ roles:
     model: gemini-4-hydrogen
     params:
       temperature: 0
-      max_output_tokens: 800
+      max_output_tokens: 1600
       # DEC-013: thinking level `low`, no chain-of-thought text in the output
       thinking_level: low
 
@@ -28,7 +28,7 @@ roles:
     model: gemini-3.5-flash-lite
     params:
       temperature: 0
-      max_output_tokens: 800
+      max_output_tokens: 1600
       thinking_level: low
 
 # Models that must never be called: retired for new users (DEC-046).
@@ -39,19 +39,26 @@ forbidden:
 # Whether calls to a provider are expected to be free of charge. This only controls `billed_usd`;
 # `list_price_usd` is always recorded (DEC-014).
 #
-# NOTE (checked 11 Dec 2026): the two official Google pages disagree about the Gemini free tier.
-# The pricing page shows `gemini-4-hydrogen` and `gemini-3.5-flash-lite` as "Free of charge" on the
-# free tier; the rate-limits page shows both as "Not supported" on the free tier, needing at least
-# a paid Tier 1 key. We therefore assume **paid** here, which is the safe assumption for the $20
-# guard, and M1 task 8 settles it empirically from the real response headers and errors.
+# RESOLVED 12 Dec 2026 (DEC-063): Rehman checked AI Studio and the key is on the **free tier**, so
+# `gemini: true` and DEC-036 holds — the strong arms run free. Google's two pages had disagreed
+# (pricing said "Free of charge", rate-limits said "Not supported"); the pricing page was right
+# about access, and the 8 x 429 seen in the M1 pilot is the free tier's per-minute throttling,
+# handled by `pacing_seconds` below. Reported cost is still list price either way (DEC-014).
 free_tier:
   groq: false
-  gemini: false
+  gemini: true
+
+# Minimum seconds between consecutive calls to the same provider (DEC-061). Gemini's free tier
+# throttles hard, so pacing avoids spending the retry budget on 429s that were predictable.
+pacing_seconds:
+  groq: 2.0
+  gemini: 15.0
 
 # Per-experiment caps in USD (06 §7.1). These sum to the $20 total of DEC-004.
 caps:
   pilot: 0.50
+  promptdev: 1.00
   routerfit_arms: 3.00
   test_arms: 8.00
   researchdesk: 4.00
-  reserve: 4.50
+  reserve: 3.50

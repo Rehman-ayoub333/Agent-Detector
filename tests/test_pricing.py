@@ -220,4 +220,29 @@ def test_experiment_caps_sum_to_the_twenty_dollar_total() -> None:
     caps = pricing.experiment_caps()
 
     assert caps["pilot"] == 0.50, "docs/09 rule 5 caps all of M1 at $0.50"
+    assert caps["promptdev"] == 1.00, "DEC-062"
+    assert caps["reserve"] == 3.50, "DEC-062 took promptdev's $1.00 out of the reserve"
     assert sum(caps.values()) == pytest.approx(20.00)
+
+
+def test_gemini_is_on_the_free_tier() -> None:
+    """DEC-063: Rehman confirmed the free tier on 12 Dec, so DEC-036 holds."""
+    pricing.load_models.cache_clear()
+
+    assert pricing.is_free_tier("gemini") is True
+    assert pricing.is_free_tier("groq") is False
+
+
+def test_free_tier_means_zero_billed_but_list_price_still_reported() -> None:
+    """DEC-014: the cost-accuracy curve uses list price whether or not we were charged."""
+    pricing.load_pricing.cache_clear()
+    cost = pricing.cost_of(
+        "gemini-4-hydrogen",
+        input_tokens=100_000,
+        output_tokens=1_000,
+        on="2026-12-12",
+        free_tier=True,
+    )
+
+    assert cost.billed_usd == 0.0
+    assert cost.list_usd > 0.0
