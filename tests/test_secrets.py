@@ -73,11 +73,16 @@ def test_env_example_has_placeholders_only() -> None:
     """Every value in the template must be a named placeholder, never a real key."""
     text = (REPO_ROOT / ".env.example").read_text(encoding="utf-8")
     assert "GROQ_API_KEY=" in text
+    assert "ANTHROPIC_API_KEY=" in text, "DEC-064's strong-arm key belongs in the template"
     assert "GEMINI_API_KEY=" in text
     assert "BUDGET_USD=20" in text
 
+    # DEC-064 left `ANTHROPIC_API_KEY` and `GEMINI_API_KEY` **empty** rather than giving them a
+    # named placeholder. An empty value is the safest possible form — there is nothing to leak and
+    # nothing to mistake for a key — so the only assignment left to vet is Groq's.
     assignments = {m.group(1): m.group("value").strip() for m in ASSIGNED_KEY.finditer(text)}
-    assert set(assignments) == {"GROQ_API_KEY", "GEMINI_API_KEY"}, assignments
+    assert set(assignments) <= {"GROQ_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY"}, assignments
+    assert "GROQ_API_KEY" in assignments
     for name, value in assignments.items():
         assert PLACEHOLDER.match(value), f".env.example {name} holds a non-placeholder: {value!r}"
         for prefix in KEY_PREFIXES:

@@ -596,8 +596,10 @@ def test_real_config_sets_the_dec061_budgets_and_pacing() -> None:
     assert model_for_role("strong")[2]["max_output_tokens"] == 1600
     assert model_for_role("strong_fallback")[2]["max_output_tokens"] == 1600
 
+    # DEC-066 replaced DEC-061's fixed `groq: 2.0` with a token-aware budget, and DEC-064 removed
+    # Gemini entirely (the Batches API queues server-side, so Anthropic needs no pacing).
     paces = pacing_seconds()
-    assert paces == {"groq": 2.0, "gemini": 15.0}
+    assert paces == {"groq_tpm": 8000.0}
 
 
 def test_backoff_is_exponential_without_retry_after() -> None:

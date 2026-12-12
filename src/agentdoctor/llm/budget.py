@@ -106,6 +106,7 @@ class BudgetGuard:
         max_output_tokens: int,
         thinking_tokens: int = 0,
         free_tier: bool = False,
+        batch: bool = False,
         on: date | str | None = None,
     ) -> Cost:
         """Worst-case cost of one call: input plus the **maximum** output it may produce."""
@@ -116,6 +117,7 @@ class BudgetGuard:
             thinking_tokens=thinking_tokens,
             on=on,
             free_tier=free_tier,
+            batch=batch,
         )
 
     def project_batch(
@@ -127,6 +129,7 @@ class BudgetGuard:
         max_output_tokens: int,
         thinking_tokens_per_call: float = 0.0,
         free_tier: bool = False,
+        batch: bool = False,
         on: date | str | None = None,
     ) -> Cost:
         return cost_of(
@@ -136,6 +139,7 @@ class BudgetGuard:
             thinking_tokens=round(n_calls * thinking_tokens_per_call),
             on=on,
             free_tier=free_tier,
+            batch=batch,
         )
 
     # ---------------------------------------------------------------- enforcement
@@ -172,6 +176,7 @@ class BudgetGuard:
         max_output_tokens: int,
         thinking_tokens: int = 0,
         free_tier: bool = False,
+        batch: bool = False,
         purpose: str | None = None,
         on: date | str | None = None,
     ) -> Cost:
@@ -182,6 +187,7 @@ class BudgetGuard:
             max_output_tokens=max_output_tokens,
             thinking_tokens=thinking_tokens,
             free_tier=free_tier,
+            batch=batch,
             on=on,
         )
         self.check(projection, purpose=purpose)

@@ -13,7 +13,9 @@ from dataclasses import dataclass
 
 PREVIEW_CHARS = 4
 
-KEY_NAMES = ("GROQ_API_KEY", "GEMINI_API_KEY")
+# DEC-064 replaced the Gemini strong arm with Anthropic. `GEMINI_API_KEY` stays in the list so a
+# leftover key is still *reported* (and can be removed on purpose), but nothing calls Gemini now.
+KEY_NAMES = ("GROQ_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY")
 
 PLACEHOLDER = re.compile(
     r"^(paste_\w+_here|<[^>]*>|your[-_]\w+|x{3,}|changeme|todo|none|placeholder)$",
@@ -30,6 +32,10 @@ PLACEHOLDER = re.compile(
 # check, because it trains you to ignore it.
 EXPECTED: dict[str, tuple[tuple[str, ...], int, int]] = {
     "GROQ_API_KEY": (("gsk" + "_",), 50, 70),
+    # Anthropic keys are `sk-ant-` followed by a long opaque body (DEC-064). The window is wide
+    # on purpose: a shape check exists to catch a pasted *wrong credential type*, not to police
+    # a length the provider may change.
+    "ANTHROPIC_API_KEY": (("sk-" + "ant-",), 40, 200),
     "GEMINI_API_KEY": (("AIz" + "a", "AQ."), 35, 60),
 }
 

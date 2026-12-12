@@ -41,6 +41,32 @@ models:
         checked: 2026-12-11
         note: not used by any M1 arm; recorded because 03 §3.1 names it as the June injector
 
+  # DEC-064's strong model. `input_batch` / `output_batch` are the Message Batches API prices
+  # (a flat 50% off both sides). The ledger costs a batch call at the **batch** list price and a
+  # standard-API fallback call at the standard price, so the reported figure always matches the
+  # transport the call actually used (DEC-014 still reports list price, free tier or not — and the
+  # Anthropic API has no free tier).
+  claude-sonnet-5-5:
+    provider: anthropic
+    prices:
+      - effective_from: 2026-09-28
+        input: 2.00
+        output: 10.00
+        input_batch: 1.00
+        output_batch: 5.00
+        source: https://platform.claude.com/docs/en/about-claude/pricing
+        checked: 2026-12-12
+        note: >-
+          DEC-064. Base $2 / $10 per MTok; Batch API $1 / $5 (the page states "a 50 percent
+          discount on both input and output tokens" and lists Claude Sonnet 5.5 batch at
+          $1 / MTok in and $5 / MTok out). Model created 2026-09-28 per the Models API, which
+          is used as the effective-from date. Thinking tokens are reported inside
+          `usage.output_tokens`, so they are already on the output side here.
+
+  # --- retired roles, kept so historical ledger rows still cost correctly -------------------
+  # Gemini is dropped from every active role by DEC-064; these entries are no longer reachable
+  # from `configs/models.yaml` (the models are `forbidden`), but M1's pilot rows reference them
+  # and must stay costable.
   gemini-4-hydrogen:
     provider: gemini
     prices:

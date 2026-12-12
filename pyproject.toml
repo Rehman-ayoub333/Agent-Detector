@@ -10,6 +10,10 @@ authors = [{ name = "Rehman Ayoub", email = "ranarehman333x@gmail.com" }]
 # Target pins from docs/08_spec_freeze.md §3 (checked 6 Nov 2026).
 dependencies = [
     "groq==1.7.0",
+    # DEC-064: the strong arm moves to claude-sonnet-5-5 on the Anthropic Message Batches API.
+    "anthropic==2.20.0",
+    # Gemini is dropped from every active role by DEC-064; the pin stays so the M1 pilot's
+    # Gemini code paths and their tests still import.
     "google-genai==3.0.0",
     "pandas==3.1.1",
     "pyarrow==26.0.1",

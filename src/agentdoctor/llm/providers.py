@@ -263,9 +263,184 @@ class GeminiProvider:
         )
 
 
+# --------------------------------------------------------------------------- Anthropic
+
+
+def field_of(obj: Any, name: str) -> Any:
+    """Read a field from either an SDK model object or a plain dict.
+
+    The Anthropic SDK returns pydantic objects; the fake client in the tests returns dicts, and so
+    does anything replayed from JSON. One accessor keeps both paths on the same code.
+    """
+    if obj is None:
+        return None
+    if isinstance(obj, dict):
+        return obj.get(name)
+    return getattr(obj, name, None)
+
+
+def anthropic_client(api_key: str | None = None) -> Any:
+    """Build an `anthropic.Anthropic` client. The key comes from the environment (06 §7.5)."""
+    key = api_key or os.environ.get("ANTHROPIC_API_KEY")
+    if not key:
+        raise MissingApiKey("ANTHROPIC_API_KEY is not set; put it in .env (never in git)")
+    import anthropic
+
+    return anthropic.Anthropic(api_key=key)
+
+
+def build_anthropic_request(
+    *,
+    model: str,
+    messages: list[dict[str, Any]],
+    schema: dict[str, Any] | None,
+    params: dict[str, Any],
+) -> dict[str, Any]:
+    """The kwargs for one `messages.create` call — also the `params` of one batch request.
+
+    Shared on purpose: the batch arm and the standard-API fallback arm must send a **byte-identical
+    request body**, or they are not the same measurement (RQ2). Three model-specific details:
+
+    * `system` is a top-level field, not a message with `role: "system"`.
+    * **`temperature` is dropped.** `claude-sonnet-5-5` rejects a non-default sampling parameter
+      with a 400 (sampling params were removed from Claude 4.7 on). `configs/models.yaml` still
+      records `temperature: 0` as the intent; DEC-064 records why it cannot be sent.
+    * Thinking cannot be disabled on this model, so `effort` is the only depth control
+      (DEC-064 picks `low`, the closest setting to DEC-013's "thinking low").
+    """
+    system, chat = split_system(messages)
+
+    output_config: dict[str, Any] = {}
+    effort = params.get("effort")
+    if effort:
+        output_config["effort"] = str(effort)
+    if schema is not None:
+        from agentdoctor.llm.schema_convert import to_anthropic_schema
+
+        output_config["format"] = {
+            "type": "json_schema",
+            "schema": to_anthropic_schema(schema),
+        }
+
+    request: dict[str, Any] = {
+        "model": model,
+        "max_tokens": int(params.get("max_output_tokens", 1600)),
+        "messages": chat,
+    }
+    if system:
+        request["system"] = system
+    if output_config:
+        request["output_config"] = output_config
+    return request
+
+
+def split_system(messages: list[dict[str, Any]]) -> tuple[str, list[dict[str, Any]]]:
+    """Pull `role: "system"` messages out into Anthropic's top-level `system` field."""
+    system = "\n\n".join(
+        str(m.get("content", "")) for m in messages if m.get("role") == "system"
+    )
+    chat = [
+        {"role": str(m.get("role")), "content": str(m.get("content", ""))}
+        for m in messages
+        if m.get("role") != "system"
+    ]
+    if not chat:
+        # Anthropic requires at least one message, and the first must be `user`.
+        chat = [{"role": "user", "content": ""}]
+    return system, chat
+
+
+def anthropic_text(content: Any) -> str:
+    """Join the `text` blocks of a response. Thinking blocks carry no text on this model."""
+    parts: list[str] = []
+    for block in content or []:
+        if field_of(block, "type") != "text":
+            continue
+        text = field_of(block, "text")
+        if text:
+            parts.append(str(text))
+    return "".join(parts)
+
+
+def anthropic_usage(usage: Any) -> tuple[int, int]:
+    """(input_tokens, output_tokens).
+
+    Anthropic reports thinking tokens **inside** `output_tokens` and has no separate field, so
+    `thinking_tokens` stays 0 everywhere on this provider. That is not a measurement gap, it is
+    the only way to avoid double-counting: `cost_of` adds `thinking_tokens` to the output side.
+    """
+    return (
+        int(field_of(usage, "input_tokens") or 0),
+        int(field_of(usage, "output_tokens") or 0),
+    )
+
+
+@dataclass
+class AnthropicProvider:
+    """Anthropic Messages API, standard (non-batch) transport.
+
+    This is DEC-064's `strong_fallback`: the same `claude-sonnet-5-5`, used only for the items a
+    batch failed, expired or returned unparsable JSON on. The batch transport lives in
+    `agentdoctor.llm.batch`.
+    """
+
+    name: str = "anthropic"
+    _client: Any = None
+
+    def client(self) -> Any:
+        if self._client is None:
+            self._client = anthropic_client()
+        return self._client
+
+    def complete(
+        self,
+        *,
+        model: str,
+        messages: list[dict[str, Any]],
+        schema: dict[str, Any] | None,
+        params: dict[str, Any],
+        seed: int | None,
+    ) -> ProviderResponse:
+        # `seed` is accepted for interface parity and ignored: the Anthropic API has no seed
+        # parameter. DEC-033 only asks for 3 seeds on the *cheap* arms, so nothing is lost.
+        request = build_anthropic_request(
+            model=model, messages=messages, schema=schema, params=params
+        )
+        try:
+            response = self.client().messages.create(**request)
+        except Exception as exc:
+            raise classify_error(exc) from exc
+
+        stop_reason = field_of(response, "stop_reason")
+        if stop_reason == "refusal":
+            # A safety classifier declined: HTTP 200, but `content` is empty or partial. Surface it
+            # as a provider error so the caller abstains instead of parsing an empty string.
+            raise ProviderError("stop_reason=refusal (safety classifier declined)", status=None)
+
+        input_tokens, output_tokens = anthropic_usage(field_of(response, "usage"))
+        return ProviderResponse(
+            text=anthropic_text(field_of(response, "content")),
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            thinking_tokens=0,  # already inside output_tokens; see anthropic_usage
+            raw={
+                "id": field_of(response, "id"),
+                "model": field_of(response, "model"),
+                "stop_reason": stop_reason,
+                "transport": "standard",
+            },
+        )
+
+
 def provider_for(name: str) -> Provider:
     if name == "groq":
         return GroqProvider()
+    if name == "anthropic":
+        return AnthropicProvider()
     if name == "gemini":
+        # Retired by DEC-064 and `forbidden` in configs/models.yaml, so nothing reaches this
+        # branch any more. Kept so the M1 pilot's stored rows stay re-readable.
         return GeminiProvider()
-    raise ValueError(f"unknown provider {name!r}; configs/models.yaml uses groq or gemini")
+    raise ValueError(
+        f"unknown provider {name!r}; configs/models.yaml uses groq or anthropic (DEC-064)"
+    )

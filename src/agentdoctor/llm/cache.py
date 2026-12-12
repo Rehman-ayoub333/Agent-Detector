@@ -20,12 +20,16 @@ log = get_logger("llm.cache")
 
 # Params that change the response and so belong in the key. Anything else (timeouts, retry counts)
 # must not change it, or a retry would miss its own cached result.
+# `effort` is Anthropic's thinking-depth control (DEC-064) and changes the reply, so it is keyed.
+# `batch` deliberately is **not**: the batch and the standard-API fallback send a byte-identical
+# body to the same model, so an item answered by one must be servable to the other.
 KEYED_PARAMS = (
     "temperature",
     "top_p",
     "max_output_tokens",
     "thinking_level",
     "reasoning_effort",
+    "effort",
     "strict_json_schema",
 )
 

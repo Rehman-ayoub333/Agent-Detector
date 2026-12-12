@@ -46,8 +46,14 @@ class TokenProfile:
     output_tokens: float
     thinking_tokens: float = 0.0
     free_tier: bool = False
+    # DEC-064: the strong arm runs on the Message Batches API, so its calls are costed at the
+    # batch list price (50% off). The fallback arm is the same model at the standard price.
+    batch: bool = False
     measured_on: str = ""
     n_calls_measured: int = 0
+    # Per-set input tokens, measured rather than assumed: a Test A trace is far longer than a
+    # prompt-dev one, so one average would misprice the plan. Falls back to `input_tokens`.
+    input_tokens_by_set: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -129,7 +135,8 @@ def project_plan(
 
         for dataset, n_runs in sets.items():
             n_calls = n_runs * seeds
-            input_tokens = profile.input_tokens * scale
+            per_set = profile.input_tokens_by_set.get(dataset, profile.input_tokens)
+            input_tokens = per_set * scale
             cost = cost_of(
                 profile.model,
                 input_tokens=round(n_calls * input_tokens),
@@ -137,6 +144,7 @@ def project_plan(
                 thinking_tokens=round(n_calls * profile.thinking_tokens),
                 on=on,
                 free_tier=profile.free_tier,
+                batch=profile.batch,
             )
             projection.lines.append(
                 PlanLine(

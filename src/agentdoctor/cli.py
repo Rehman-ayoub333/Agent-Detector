@@ -128,6 +128,25 @@ def _cmd_pilot(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_strong_smoke(args: argparse.Namespace) -> int:
+    """One live batch of `n` real traces on the DEC-064 strong model."""
+    from agentdoctor.diagnose.strong_batch import format_smoke, smoke
+
+    outcome = smoke(n=args.n, dataset=args.set_name)
+    print(format_smoke(outcome))
+    # Non-zero if any item came back unusable, so a failed smoke test cannot pass unnoticed.
+    return 0 if all(result.status == "ok" for result in outcome.results) else 1
+
+
+def _cmd_strong_project(args: argparse.Namespace) -> int:
+    """Re-project the whole plan from the ledger's measured tokens at batch prices."""
+    from agentdoctor.eval.strong_plan import project
+
+    projection, report = project(cap=args.cap)
+    print(report)
+    return 0 if projection.fits_budget(args.cap) else 1
+
+
 def _cmd_keys(_args: argparse.Namespace) -> int:
     from agentdoctor.keys import print_key_status
 
@@ -237,6 +256,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="rebuild reports/cost_pilot.md from the ledger; makes no calls",
     )
     p.set_defaults(func=_cmd_pilot)
+
+    strong = sub.add_parser("strong", help="the strong arm on the Anthropic Batch API (DEC-064)")
+    strong_sub = strong.add_subparsers(dest="strong_command", metavar="<subcommand>")
+
+    p = strong_sub.add_parser("smoke", help="one live batch of a few real traces")
+    p.add_argument("--n", type=int, default=3, help="traces in the batch (default 3)")
+    p.add_argument("--set", default="promptdev", dest="set_name", help="which set to draw from")
+    p.set_defaults(func=_cmd_strong_smoke)
+
+    p = strong_sub.add_parser(
+        "project", help="re-project the full plan from the ledger; makes no calls"
+    )
+    p.add_argument("--cap", type=float, default=20.0, help="the total cap (DEC-004)")
+    p.set_defaults(func=_cmd_strong_project)
 
     router = sub.add_parser("router", help="router fitting and tau sweep (M3)")
     router_sub = router.add_subparsers(dest="router_command", metavar="<subcommand>")

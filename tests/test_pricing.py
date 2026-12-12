@@ -186,19 +186,31 @@ def test_every_real_price_has_a_source_and_a_check_date() -> None:
             assert price.checked, f"{model} price needs a check date (DEC-047)"
 
 
-def test_real_models_config_sets_the_dec046_models() -> None:
+def test_real_models_config_sets_the_dec064_models() -> None:
+    """DEC-064 replaced DEC-046's Gemini strong arm with claude-sonnet-5-5 on the Batch API."""
     pricing.load_models.cache_clear()
 
     assert pricing.model_for_role("cheap")[:2] == ("openai/gpt-oss-20b", "groq")
-    assert pricing.model_for_role("strong")[:2] == ("gemini-4-hydrogen", "gemini")
-    assert pricing.model_for_role("strong_fallback")[:2] == ("gemini-3.5-flash-lite", "gemini")
+    assert pricing.model_for_role("strong")[:2] == ("claude-sonnet-5-5", "anthropic")
+    assert pricing.model_for_role("strong_fallback")[:2] == ("claude-sonnet-5-5", "anthropic")
+
+    roles = pricing.load_models()["roles"]
+    assert roles["strong"]["batch"] is True
+    assert roles["strong_fallback"]["batch"] is False
 
 
-def test_strong_model_requests_thinking_level_low() -> None:
-    """DEC-013."""
+def test_strong_model_requests_the_lowest_thinking_setting() -> None:
+    """DEC-064, closest to DEC-013's `low`.
+
+    `claude-sonnet-5-5` cannot have thinking turned off (the Models API reports
+    `thinking.types.disabled.supported = false`), so adaptive thinking at `effort: low` is the
+    lowest setting available. `temperature` is recorded but deliberately not sent; see
+    `test_llm_anthropic.py::test_request_drops_temperature_and_lifts_the_system_prompt`.
+    """
     pricing.load_models.cache_clear()
     _, _, params = pricing.model_for_role("strong")
-    assert params["thinking_level"] == "low"
+    assert params["effort"] == "low"
+    assert "thinking_level" not in params, "a Gemini-only parameter (DEC-064 dropped Gemini)"
     assert params["temperature"] == 0
 
 
@@ -206,6 +218,7 @@ def test_retired_models_are_listed_as_forbidden() -> None:
     pricing.load_models.cache_clear()
     forbidden = set(pricing.load_models().get("forbidden") or ())
     assert {"gemini-2.5-pro", "gemini-2.5-flash"} <= forbidden, "DEC-046"
+    assert {"gemini-4-hydrogen", "gemini-3.5-flash-lite"} <= forbidden, "DEC-064"
 
 
 def test_unknown_role_raises() -> None:
@@ -225,12 +238,18 @@ def test_experiment_caps_sum_to_the_twenty_dollar_total() -> None:
     assert sum(caps.values()) == pytest.approx(20.00)
 
 
-def test_gemini_is_on_the_free_tier() -> None:
-    """DEC-063: Rehman confirmed the free tier on 12 Dec, so DEC-036 holds."""
+def test_nothing_is_on_a_free_tier_any_more() -> None:
+    """DEC-064 supersedes DEC-063: Gemini is dropped and the Anthropic API has no free tier.
+
+    So every strong call is paid, at the batch list price. DEC-014 still reports list price either
+    way, so only the $20 guard's input changes.
+    """
     pricing.load_models.cache_clear()
 
-    assert pricing.is_free_tier("gemini") is True
+    assert pricing.is_free_tier("anthropic") is False
     assert pricing.is_free_tier("groq") is False
+    # An unlisted provider defaults to paid, which is the safe direction for the budget guard.
+    assert pricing.is_free_tier("gemini") is False
 
 
 def test_free_tier_means_zero_billed_but_list_price_still_reported() -> None:

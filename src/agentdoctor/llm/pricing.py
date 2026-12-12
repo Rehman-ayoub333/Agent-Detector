@@ -31,17 +31,43 @@ class NoPriceForDate(KeyError):
     """Raised when a model has prices, but none effective on the requested date."""
 
 
+class NoBatchPrice(KeyError):
+    """Raised when a batch call is costed against a model that has no batch price on file.
+
+    Deliberately loud: falling back to the standard price would *overstate* the cost, and falling
+    back to half of it would be a guess. DEC-064 runs the strong arm on the Batch API, so the
+    batch price is part of the headline cost-accuracy result and must be a quoted number.
+    """
+
+
 @dataclass(frozen=True)
 class Price:
-    """One dated list price, in USD per 1M tokens."""
+    """One dated list price, in USD per 1M tokens.
+
+    `input_batch_per_1m` / `output_batch_per_1m` are the Message Batches API prices (DEC-064).
+    They are `None` for providers that have no batch endpoint.
+    """
 
     model: str
     effective_from: date
     input_per_1m: float
     output_per_1m: float
+    input_batch_per_1m: float | None = None
+    output_batch_per_1m: float | None = None
     source: str = ""
     checked: str = ""
     note: str = ""
+
+    def per_1m(self, *, batch: bool) -> tuple[float, float]:
+        """(input, output) price per 1M tokens for the transport actually used."""
+        if not batch:
+            return self.input_per_1m, self.output_per_1m
+        if self.input_batch_per_1m is None or self.output_batch_per_1m is None:
+            raise NoBatchPrice(
+                f"{self.model!r} has no batch price effective {self.effective_from}; add "
+                "`input_batch` / `output_batch` to configs/pricing.yaml rather than guessing"
+            )
+        return self.input_batch_per_1m, self.output_batch_per_1m
 
 
 @dataclass(frozen=True)
@@ -53,6 +79,7 @@ class Cost:
     billed_usd: float
     free_tier: bool
     price: Price
+    batch: bool = False
 
     @property
     def list_usd(self) -> float:
@@ -84,6 +111,12 @@ def load_pricing(path: Path | None = None) -> dict[str, list[Price]]:
                 effective_from=_as_date(item["effective_from"]),
                 input_per_1m=float(item["input"]),
                 output_per_1m=float(item["output"]),
+                input_batch_per_1m=(
+                    None if item.get("input_batch") is None else float(item["input_batch"])
+                ),
+                output_batch_per_1m=(
+                    None if item.get("output_batch") is None else float(item["output_batch"])
+                ),
                 source=str(item.get("source", "")),
                 checked=str(item.get("checked", "")),
                 note=str(item.get("note", "")),
@@ -153,13 +186,19 @@ def cost_of(
     thinking_tokens: int = 0,
     on: date | str | None = None,
     free_tier: bool = False,
+    batch: bool = False,
     path: Path | None = None,
 ) -> Cost:
-    """Cost one call. Thinking tokens are billed as output tokens (06 §1)."""
+    """Cost one call. Thinking tokens are billed as output tokens (06 §1).
+
+    `batch=True` costs the call at the Message Batches API price (DEC-064), which is what the
+    ledger reports for every item that came back through a batch.
+    """
     price = price_for(model, on, path=path)
+    input_per_1m, output_per_1m = price.per_1m(batch=batch)
     billable_output = max(0, output_tokens) + max(0, thinking_tokens)
-    input_usd = max(0, input_tokens) / PER_TOKENS * price.input_per_1m
-    output_usd = billable_output / PER_TOKENS * price.output_per_1m
+    input_usd = max(0, input_tokens) / PER_TOKENS * input_per_1m
+    output_usd = billable_output / PER_TOKENS * output_per_1m
 
     return Cost(
         input_usd=input_usd,
@@ -167,6 +206,7 @@ def cost_of(
         billed_usd=0.0 if free_tier else input_usd + output_usd,
         free_tier=free_tier,
         price=price,
+        batch=batch,
     )
 
 
@@ -179,6 +219,7 @@ def project_cost(
     thinking_tokens_per_call: float = 0.0,
     on: date | str | None = None,
     free_tier: bool = False,
+    batch: bool = False,
     path: Path | None = None,
 ) -> Cost:
     """Project a whole batch, for `--dry-run` and the task-8 plan projection."""
@@ -189,5 +230,6 @@ def project_cost(
         thinking_tokens=round(n_calls * thinking_tokens_per_call),
         on=on,
         free_tier=free_tier,
+        batch=batch,
         path=path,
     )

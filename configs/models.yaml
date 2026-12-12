@@ -1,7 +1,9 @@
 ﻿# Model IDs live here and nowhere else (docs/09 rule 11). Python must never hard-code one.
 #
-# Set by DEC-012 as replaced by DEC-046 (approved 11 Dec 2026). `gemini-2.5-pro` and
-# `gemini-2.5-flash` are retired for new users and must never be called.
+# Set by DEC-012, replaced by DEC-046 (11 Dec 2026), replaced again by **DEC-064** (12 Dec 2026):
+# the strong role is now `claude-sonnet-5-5` on the Anthropic Batch API and **Gemini is dropped
+# entirely** (free tier = 20 requests/day, paid needs a $30 prepay — both outside the plan).
+# Every Gemini model is in `forbidden` below and must never be called.
 version: 1
 
 roles:
@@ -14,45 +16,57 @@ roles:
       # Groq strict JSON-schema structured output (docs/09 task 7)
       strict_json_schema: true
 
+  # DEC-064: the strong model is `claude-sonnet-5-5` on the Anthropic **Message Batches API**.
+  # Supersedes DEC-046, DEC-063 and the Gemini parts of DEC-013 / ADR-4.
   strong:
-    provider: gemini
-    model: gemini-4-hydrogen
+    provider: anthropic
+    model: claude-sonnet-5-5
+    batch: true
     params:
+      # Recorded as Rehman specified it, but **not sent**: `claude-sonnet-5-5` rejects a
+      # non-default `temperature` with a 400 (sampling params were removed from Claude 4.7 on).
+      # The provider drops it deliberately; see DEC-064. Determinism comes from `effort: low`
+      # plus the JSON schema, not from temperature.
       temperature: 0
       max_output_tokens: 1600
-      # DEC-013: thinking level `low`, no chain-of-thought text in the output
-      thinking_level: low
+      # DEC-064: thinking cannot be turned off on this model (the Models API reports
+      # `thinking.types.disabled.supported = false`), so the closest setting to DEC-013's
+      # "thinking low" is adaptive thinking at the lowest effort level.
+      effort: low
 
   strong_fallback:
-    provider: gemini
-    model: gemini-3.5-flash-lite
+    provider: anthropic
+    model: claude-sonnet-5-5
+    batch: false
     params:
       temperature: 0
       max_output_tokens: 1600
-      thinking_level: low
+      effort: low
 
-# Models that must never be called: retired for new users (DEC-046).
+# Models that must never be called: retired for new users (DEC-046), or dropped by DEC-064.
 forbidden:
   - gemini-2.5-pro
   - gemini-2.5-flash
+  - gemini-4-hydrogen
+  - gemini-3.5-flash-lite
 
 # Whether calls to a provider are expected to be free of charge. This only controls `billed_usd`;
 # `list_price_usd` is always recorded (DEC-014).
 #
-# RESOLVED 12 Dec 2026 (DEC-063): Rehman checked AI Studio and the key is on the **free tier**, so
-# `gemini: true` and DEC-036 holds — the strong arms run free. Google's two pages had disagreed
-# (pricing said "Free of charge", rate-limits said "Not supported"); the pricing page was right
-# about access, and the 8 x 429 seen in the M1 pilot is the free tier's per-minute throttling,
-# handled by `pacing_seconds` below. Reported cost is still list price either way (DEC-014).
+# SUPERSEDED 12 Dec 2026 by **DEC-064**: Gemini is dropped, so DEC-063's `gemini: true` no longer
+# applies to any active role. Nothing is free now — Groq's free tier was already `false`, and the
+# Anthropic API has no free tier at all, so every strong call is paid at the batch list price
+# (DEC-014 keeps reporting list price regardless).
 free_tier:
   groq: false
-  gemini: true
+  anthropic: false
 
-# Minimum seconds between consecutive calls to the same provider (DEC-061). Gemini's free tier
-# throttles hard, so pacing avoids spending the retry budget on 429s that were predictable.
+# Groq pacing is **token-aware** (DEC-066): the limit that bites is 8,000 tokens per minute, not a
+# fixed gap between calls, so `groq_tpm` replaces the `groq: 2.0` of DEC-061. The pacer waits until
+# (tokens requested in the last 60 s + this request) <= groq_tpm. Anthropic needs no pacing: the
+# strong arm goes through the Batches API, which queues server-side.
 pacing_seconds:
-  groq: 2.0
-  gemini: 15.0
+  groq_tpm: 8000
 
 # Per-experiment caps in USD (06 §7.1). These sum to the $20 total of DEC-004.
 caps:

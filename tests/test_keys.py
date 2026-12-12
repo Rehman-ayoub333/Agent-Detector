@@ -8,6 +8,7 @@ from agentdoctor.keys import KEY_NAMES, check_key, check_keys, print_key_status
 
 GROQ_LIKE = "gsk" + "_" + "a" * 52  # 56 chars, the real shape
 GEMINI_LIKE = "AIz" + "a" + "b" * 35  # 39 chars, the real shape
+ANTHROPIC_LIKE = "sk-" + "ant-api03-" + "c" * 95  # 108 chars, the real shape (DEC-064)
 
 
 def test_missing_and_placeholder_states() -> None:
@@ -82,8 +83,10 @@ def test_unknown_key_name_has_no_shape_expectation() -> None:
     assert status.shape_ok is True
 
 
-def test_check_keys_covers_both_providers(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_check_keys_covers_every_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    """DEC-064 added `ANTHROPIC_API_KEY`; `GEMINI_API_KEY` is still reported, just unused."""
     monkeypatch.setenv("GROQ_API_KEY", GROQ_LIKE)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", ANTHROPIC_LIKE)
     monkeypatch.setenv("GEMINI_API_KEY", GEMINI_LIKE)
 
     statuses = {status.name: status for status in check_keys()}
@@ -96,6 +99,7 @@ def test_print_key_status_prints_no_value(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setenv("GROQ_API_KEY", GROQ_LIKE)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", ANTHROPIC_LIKE)
     monkeypatch.setenv("GEMINI_API_KEY", GEMINI_LIKE)
     monkeypatch.setattr("agentdoctor.cli.load_env", lambda: None)
 
