@@ -1,50 +1,73 @@
 # Prompt iteration (M2 part 2)
 
-Re-ran on 2026-12-12 11:38 UTC after DEC-061 raised the output budgets and added provider pacing.
+Re-ran on 2026-12-12 12:16 UTC with DEC-064 to DEC-067 in place.
 
-**No prompt was frozen and `prompts/diagnoser_v0.md` was not edited.** The only changes between the M1 pilot and this run are the output budget (cheap 800 → 2000, strong 800 → 1600), the retry limit (5 → 8), the backoff ceiling (60 → 120 s) and the new per-provider pacing — all DEC-061.
+**No prompt was frozen and `prompts/diagnoser_v0.md` was not edited.** Every change between the M1 pilot and this run is infrastructure, not prompt text:
+
+* **DEC-061** — output budgets (cheap 800 → 2000, strong 800 → 1600), retries 5 → 8, backoff ceiling 60 → 120 s.
+* **DEC-064** — the strong arm is now `claude-sonnet-5-5` on the Anthropic **Message Batches API** (Gemini dropped: 20 requests/day free, $30 prepay paid). Adaptive thinking at `effort: low`, the closest setting to DEC-013's `low`.
+* **DEC-065** — prompts are capped at 7,500 provider-metered tokens and trimmed, **identically for both arms**, so A1 and A2 answer the same question (RQ2).
+* **DEC-066** — Groq pacing is token-aware (8,000 TPM) instead of a fixed 2.0 s gap.
+* **DEC-067** — the steps protected from trimming are the scorer's top-k at the relative width `k = max(2, ceil(0.10 x n_steps))`.
 
 ## 1. Results on the 30 prompt-dev traces
 
-| arm | model | runs | step exact | agent | abstain rate |
-|---|---|---:|---|---|---|
-| A1 | `openai/gpt-oss-20b` | 30 | 63.3 [46.7, 80.0] | 70.0 [53.3, 86.7] | 7% |
-| A2 | `claude-sonnet-5-5` | 10 | 40.0 [10.0, 70.0] | 40.0 [10.0, 70.0] | 50% |
-
-⚠️ **A2 is incomplete and its row is not comparable.** It shows 10 runs, not 30, and those predictions are left over from the M1 pilot: the re-run was stopped by Gemini's free-tier daily quota (see §6) before it could store anything. **Do not read A2 against A1 here.**
+| arm | model | runs | step exact | agent | trimmed | invalid/abstain vs the 5% ceiling |
+|---|---|---:|---|---|---:|---|
+| A1 | `openai/gpt-oss-20b` | 30 | 66.7 [50.0, 83.3] | 73.3 [56.7, 90.0] | 2 | 0% — under DEC-034's 5% ceiling |
+| A2 | `claude-sonnet-5-5` | 30 | 80.0 [63.3, 93.3] | 86.7 [73.3, 96.7] | 2 | 0% — under DEC-034's 5% ceiling |
 
 Percentages are **point estimate [95% bootstrap CI]**, 10,000 resamples of runs, seed 42 (DEC-025). Agent accuracy is over multi-agent runs only. An abstain counts as wrong (DEC-034).
+
+
+**Mandatory baselines on the same 30 traces** (DEC-068's principle: never quote an LLM number without the model-free one beside it):
+
+| baseline | step exact | agent |
+|---|---|---|
+| B0 last-step prior | 23.3 [10.0, 40.0] | 36.7 [20.0, 53.3] |
+| B0r random step | 10.0 [0.0, 23.3] | 30.0 [13.3, 46.7] |
+| B1 heuristic | 26.7 [10.0, 43.3] | 40.0 [23.3, 56.7] |
+
+Read from the `predictions` table on the same split and the same labels. The scorer's **length-only** baseline — the one DEC-068 names explicitly — is in `reports/scorer_v1.md` §1.
+
+## 1a. Batch behaviour (DEC-064)
+
+| arm | batch id(s) | turnaround | fallbacks to the standard API |
+|---|---|---:|---:|
+| A2 | `msgbatch_012gp4yaCrmqwf1XQFnPddA9` | 199 s | 0 |
+
+Turnaround is wall-clock from submit to the batch ending. The Batches API promises under 24 h and allows up to that, so a turnaround in minutes is the normal case and not something to plan around — the 184-trace Test A run is the one that matters, and it is a single batch rather than 184 paced calls.
 
 ## 2. Call outcomes by error type
 
 | arm | calls | `error_413` | `ok` |
 |---|---:|---:|---:|
-| A1 | 30 | 2 | 28 |
-| A2 | 0 | 0 | 0 |
+| A1 | 32 | 2 | 30 |
+| A2 | 30 | 0 | 30 |
 
 ### Compared with the M1 pilot
 
 | arm | pilot invalid/abstain | now |
 |---|---|---|
-| A1 | 6/30 = 20% | 2/30 = 7% |
-| A2 | 5/10 = 50% | 5/10 = 50% |
+| A1 | 6/30 = 20% | 0/30 = 0% |
+| A2 | 5/10 = 50% | 0/30 = 0% |
 
-DEC-034 caps the invalid rate at 5% before the prompt freeze. Where an arm is still above it, the prompt and budget get fixed rather than the traces dropped.
+DEC-034 caps the invalid rate at 5% before the prompt freeze. **Both arms are now at 0%.** The `error_413` rows in the table above are *historical*: the ledger keeps every call ever made under this purpose, and those two predate DEC-065's prompt cap. Both of the traces that produced them succeed in this run.
 
 ## 3. Tokens, latency and cost
 
 | arm | ok calls | input (median/mean) | output (median/mean) | thinking | latency ms (median) | list $ | paid $ |
 |---|---:|---|---|---:|---:|---:|---:|
-| A1 | 28 | 3,278 / 3,807 | 356 / 417 | 0 | 27,263 | 0.0223 | 0.0223 |
-| A2 | 0 | 0 / 0 | 0 / 0 | 0 | 0 | 0.0000 | 0.0000 |
-| **total** | | | | | | **0.0223** | **0.0223** |
+| A1 | 30 | 3,464 / 4,048 | 356 / 412 | 0 | 27,088 | 0.0251 | 0.0251 |
+| A2 | 30 | 5,127 / 6,057 | 148 / 148 | 0 | 0 | 0.2040 | 0.2040 |
+| **total** | | | | | | **0.2291** | **0.2291** |
 
-Spent **$0.0223** of the **$1.00** `promptdev` cap (DEC-062). The strong arm costs $0.00 paid because the key is on the free tier (DEC-063), while its list price is still reported in full (DEC-014).
+Spent **$0.2291** of the **$1.00** `promptdev` cap (DEC-062). **Nothing is free any more:** DEC-064 dropped Gemini and the Anthropic API has no free tier, so the strong arm's paid cost equals its list price. A2's calls are priced at the **batch** list price ($1.00 / $5.00 per MTok, half the standard rate), which is what DEC-014 reports for a call that came back through a batch.
 
 ## 4. Failure analysis
 
 - **A1: 2x `error_413`.** Error code: 413 - {'error': {'message': 'Request too large for model `openai/gpt-oss-20b` in organization `org_01m9jsapmce0brk5zrnjnz0afz` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 8809, please reduce your message size and try again. Need more tokens? Upgrade to Dev 
-- **A2: clean.** All 0 calls returned valid JSON, so the 5 abstains that remain are the model's own judgement, not infrastructure failures.
+- **A2: clean.** All 30 calls returned valid JSON, so the 0 abstains that remain are the model's own judgement, not infrastructure failures.
 
 Provider error text seen for A1:
 
@@ -60,9 +83,9 @@ Two prompt-dev traces returned HTTP 413 from Groq in the M1 pilot. They are the 
 | `math_mathchat_0269` | 8,310 | largest of 30 |
 | `math_mathchat_0108` | 8,048 | 2nd largest of 30 |
 
-**After the re-run: 2 further `error_413`.** The larger output budget did not help, which is the expected result — 413 is a request-size limit, and the request did not get smaller.
+**Both now succeed, under DEC-065's cap.** Trimming took them to 7,198 and 7,070 estimated tokens (4 and 5 steps dropped), and Groq answered both: 7,474 in / 466 out and 7,346 in / 214 out. The larger output budget of DEC-061 could never have fixed them — 413 is about request size, and the request only got smaller once the prompt did.
 
-The practical Groq ceiling sits near **8k prompt tokens**, far below `gpt-oss-20b`'s 131k context window, so this is a request-size limit rather than a context limit.
+The practical Groq ceiling sits near **8k prompt tokens**, far below `gpt-oss-20b`'s 131k context window, so this is a request-size limit rather than a context limit. DEC-065 measured it exactly: the metered prompt is our local estimate + 276, and the 413's "Requested" is that + 485 again, so the cap is 7,500 metered tokens.
 
 ### Why this matters beyond prompt-dev
 
@@ -70,7 +93,7 @@ The practical Groq ceiling sits near **8k prompt tokens**, far below `gpt-oss-20
 
 The cause is documented: Hand-Crafted traces run to a median of 32 steps and a maximum of 130, against 10 for Algorithm-Generated (`reports/week1_checks.md` §3.5).
 
-**Nothing was changed.** `MAX_STEP_CHARS` in `diagnose/view.py` is untouched; what to do about the long traces is Rehman's decision now the numbers are visible.
+**Resolved, and `MAX_STEP_CHARS` is still untouched.** Rather than shrinking every step, DEC-065 caps the whole prompt and drops the context steps farthest from the scorer's top-k, so a long trace loses its least relevant steps instead of every step losing its tail. After trimming, **0** prompts remain over the cap on Test A or val (see the post-trim table above), so the 18% of Test A that was unservable is now servable — and the cheap and strong arms get the same trimmed prompt, so RQ2 still compares models.
 
 ## Prompt size across the evaluation sets
 

@@ -28,6 +28,8 @@ from agentdoctor.llm import cache as cache_mod
 from agentdoctor.llm.budget import BudgetGuard
 from agentdoctor.llm.pricing import cost_of, is_free_tier, model_for_role, pacing_seconds
 from agentdoctor.llm.providers import (
+    GROQ_REQUEST_ALLOWANCE_TOKENS,
+    GROQ_TEMPLATE_OVERHEAD_TOKENS,
     Provider,
     ProviderError,
     ProviderResponse,
@@ -43,6 +45,8 @@ MAX_JSON_REPAIRS = 1  # DEC-034
 BACKOFF_BASE_SECONDS = 2.0
 MAX_BACKOFF_SECONDS = 120.0  # DEC-061, raised from 60
 TPM_WINDOW_SECONDS = 60.0  # DEC-066: the window a tokens-per-minute budget is measured over
+# What the provider adds to our local estimate when it meters a request (DEC-065, measured).
+GROQ_METERED_OVERHEAD = GROQ_TEMPLATE_OVERHEAD_TOKENS + GROQ_REQUEST_ALLOWANCE_TOKENS
 
 REPAIR_REMINDER = (
     "Your previous reply was not valid JSON matching the required schema. "
@@ -135,7 +139,9 @@ class LlmClient:
             self.providers[name] = provider_for(name)
         return self.providers[name]
 
-    def pace(self, provider: str, requested_tokens: int = 0) -> float:
+    def pace(
+        self, provider: str, requested_tokens: int = 0, metered_tokens: int | None = None
+    ) -> float:
         """Wait, if needed, before calling `provider`. Returns the seconds actually slept.
 
         Two mechanisms, chosen by what `configs/models.yaml` defines for the provider:
@@ -150,12 +156,19 @@ class LlmClient:
         * **`<provider>`** — a plain minimum gap in seconds, kept for any provider that
           rate-limits by request count rather than tokens.
 
+        `metered_tokens` is what the provider will actually count for *this* request. The window
+        is still budgeted with the conservative `requested_tokens` (a rate limiter should
+        over-estimate), but "this request can never fit" is judged on the metered figure — DEC-065
+        measured that Groq's own "Requested" is the prompt plus a fixed allowance and **not** the
+        prompt plus `max_output_tokens`, so judging it on the conservative number cried wolf on
+        prompts that then succeeded.
+
         `clock` and `sleep` are injected, so the tests exercise the arithmetic without waiting.
         """
         pacing = self.pacing or {}
         tpm = pacing.get(f"{provider}_tpm", 0.0)
         if tpm > 0:
-            return self._pace_by_tokens(provider, requested_tokens, tpm)
+            return self._pace_by_tokens(provider, requested_tokens, tpm, metered_tokens)
 
         interval = pacing.get(provider, 0.0)
         if interval <= 0:
@@ -173,9 +186,12 @@ class LlmClient:
         self._last_call_at[provider] = now
         return waited
 
-    def _pace_by_tokens(self, provider: str, requested: int, tpm: float) -> float:
+    def _pace_by_tokens(
+        self, provider: str, requested: int, tpm: float, metered: int | None = None
+    ) -> float:
         """Hold the last 60 s of requested tokens at or under `tpm` (DEC-066)."""
         requested = max(0, int(requested))
+        unservable_at = requested if metered is None else max(0, int(metered))
         window = self._token_window.setdefault(provider, deque())
         now = self.clock()
 
@@ -187,7 +203,7 @@ class LlmClient:
         used = sum(tokens for _, tokens in window)
 
         waited = 0.0
-        if requested > tpm:
+        if unservable_at > tpm:
             # One request alone cannot fit the budget, so no amount of waiting makes it legal.
             # Draining the window is the most it is possible to do; the call then fails at the
             # provider and is logged. DEC-065's prompt cap is what actually prevents this.
@@ -199,9 +215,9 @@ class LlmClient:
                     now += delay
                 window.clear()
             log.warning(
-                "one request asks for %d tokens, over the %.0f TPM budget: it cannot be paced "
+                "one request meters %d tokens, over the %.0f TPM budget: it cannot be paced "
                 "into the limit and will fail at the provider",
-                requested,
+                unservable_at,
                 tpm,
                 extra={"event": "tpm_unservable", "provider": provider},
             )
@@ -369,7 +385,12 @@ class LlmClient:
             # DEC-066: *requested* is what the provider meters — input plus the output budget it
             # has to reserve — and it is recomputed per attempt, because a repair retry appends a
             # reminder message and so asks for more than the first attempt did.
-            self.pace(provider, self.estimate_input_tokens(current) + max_output)
+            estimated_input = self.estimate_input_tokens(current)
+            self.pace(
+                provider,
+                estimated_input + max_output,
+                metered_tokens=estimated_input + GROQ_METERED_OVERHEAD,
+            )
             started = time.perf_counter()
             try:
                 response = impl.complete(

@@ -31,6 +31,10 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass, field
 
+from agentdoctor.llm.providers import (
+    GROQ_REQUEST_ALLOWANCE_TOKENS,
+    GROQ_TEMPLATE_OVERHEAD_TOKENS,
+)
 from agentdoctor.logging_setup import get_logger
 from agentdoctor.schema import Run
 
@@ -40,9 +44,13 @@ GROQ_TPM = 8000  # the free tier's limit, from its own error text
 TPM_SAFETY_MARGIN = 500  # DEC-065; also covers the measured 485-token request allowance
 CAP_METERED_TOKENS = GROQ_TPM - TPM_SAFETY_MARGIN  # 7500, on provider-metered prompt tokens
 
-# Measured on 28 successful calls, zero variance: metered prompt = local estimate + 276.
-TEMPLATE_OVERHEAD_TOKENS = 276
+# Measured on 28 successful calls, zero variance: metered prompt = local estimate + 276. Defined
+# with the provider, because it is a fact about Groq's metering rather than about the cap.
+TEMPLATE_OVERHEAD_TOKENS = GROQ_TEMPLATE_OVERHEAD_TOKENS
 CAP_ESTIMATED_TOKENS = CAP_METERED_TOKENS - TEMPLATE_OVERHEAD_TOKENS  # 7224
+
+# What the provider's own 413 counts for a prompt at the cap: metered + the fixed allowance.
+REQUEST_ALLOWANCE_TOKENS = GROQ_REQUEST_ALLOWANCE_TOKENS
 
 # "[trimmed 12 steps]" is about 7 tokens; 8 is used so the planner never under-counts a marker.
 MARKER_TOKENS = 8

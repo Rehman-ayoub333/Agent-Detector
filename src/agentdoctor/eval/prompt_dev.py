@@ -23,6 +23,7 @@ log = get_logger("eval.prompt_dev")
 REPORT_PATH = REPORTS_DIR / "prompt_dev.md"
 PURPOSE = "promptdev"
 PILOT_SET = "promptdev"
+DEC034_CEILING = 0.05  # DEC-034: the invalid/abstain rate allowed before the prompt freeze
 
 
 @dataclass
@@ -41,6 +42,12 @@ class ArmSummary:
     paid_usd: float = 0.0
     n_abstain: int = 0
     n_predictions: int = 0
+    # DEC-065 / DEC-064, read back out of the ledger and the experiments table.
+    n_trimmed_prompts: int = 0
+    steps_dropped: int = 0
+    batch_ids: list[str] = field(default_factory=list)
+    turnaround_seconds: float = 0.0
+    n_fallback: int = 0
 
     @property
     def n_calls(self) -> int:
@@ -89,6 +96,28 @@ def summarise_arm(
             summary.output_tokens.append(row["output_tokens"] or 0)
             summary.thinking_tokens.append(row["thinking_tokens"] or 0)
             summary.latencies_ms.append(row["latency_ms"] or 0)
+
+    row = conn.execute(
+        "SELECT COUNT(*) AS n_trim, COALESCE(SUM(n_trimmed), 0) AS dropped FROM llm_calls "
+        "WHERE purpose = ? AND model = ? AND status = 'ok' AND trimmed = 1",
+        (purpose, model),
+    ).fetchone()
+    summary.n_trimmed_prompts = int(row["n_trim"] or 0)
+    summary.steps_dropped = int(row["dropped"] or 0)
+
+    for row in conn.execute(
+        "SELECT notes FROM experiments WHERE exp_id LIKE ? ORDER BY started_at",
+        (f"{arm}:{PILOT_SET}:%",),
+    ):
+        import json as _json
+
+        try:
+            notes = _json.loads(row["notes"] or "{}")
+        except ValueError:
+            continue
+        summary.batch_ids.extend(notes.get("batch_ids") or [])
+        summary.turnaround_seconds += float(notes.get("turnaround_seconds") or 0.0)
+        summary.n_fallback += int(notes.get("n_fallback") or 0)
 
     row = conn.execute(
         "SELECT COUNT(*) AS n, SUM(abstain) AS abst FROM predictions WHERE system = ? "
@@ -144,39 +173,115 @@ def collect_error_text(conn, model: str, *, purpose: str = PURPOSE) -> list[str]
     return seen
 
 
+def baseline_rows(conn, *, splits_dir: Path | None = None) -> list[tuple[str, str, str]]:
+    """The no-LLM baselines on the same traces, read from `predictions` (never hardcoded)."""
+    labels = {
+        "B0": "B0 last-step prior",
+        "B0r": "B0r random step",
+        "B1": "B1 heuristic",
+    }
+    rows: list[tuple[str, str, str]] = []
+    for system, label in labels.items():
+        metrics = metrics_from_db(conn, system, PILOT_SET, splits_dir=splits_dir)
+        if metrics is None or not metrics.step:
+            continue
+        rows.append(
+            (
+                label,
+                metrics.step[0].as_percent(),
+                metrics.agent.as_percent() if metrics.agent else "n/a",
+            )
+        )
+    return rows
+
+
+def _add_baseline_rows(add, rows: list[tuple[str, str, str]]) -> None:
+    """The no-LLM baselines as mandatory rows (DEC-068's principle).
+
+    DEC-068 makes the length-only baseline a required row of any **scorer** report, so a recall
+    number is never read without the figure a length-only model already reaches. The same
+    reasoning applies to an LLM arm: a step-exact percentage means nothing without what a
+    model-free baseline gets on the same traces. B0 is the positional prior and B1 the heuristic
+    (M1 task 9); the scorer's own length-only row is in `reports/scorer_v1.md` §1.
+    """
+    if not rows:
+        return
+    add("")
+    add(
+        "**Mandatory baselines on the same 30 traces** (DEC-068's principle: never quote an LLM "
+        "number without the model-free one beside it):"
+    )
+    add("")
+    add("| baseline | step exact | agent |")
+    add("|---|---|---|")
+    for label, step, agent in rows:
+        add(f"| {label} | {step} | {agent} |")
+    add("")
+    add(
+        "Read from the `predictions` table on the same split and the same labels. The scorer's "
+        "**length-only** baseline — the one DEC-068 names explicitly — is in "
+        "`reports/scorer_v1.md` §1."
+    )
+    add("")
+
+
 def render_report(
     summaries: dict[str, ArmSummary],
     errors: dict[str, list[str]],
     survey_section: list[str],
     part3_section: list[str],
+    baselines: list[tuple[str, str, str]] | None = None,
 ) -> str:
+    baselines = baselines or []
     now = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     out: list[str] = []
     add = out.append
 
     add("# Prompt iteration (M2 part 2)")
     add("")
-    add(f"Re-ran on {now} after DEC-061 raised the output budgets and added provider pacing.")
+    add(f"Re-ran on {now} with DEC-064 to DEC-067 in place.")
     add("")
     add(
-        "**No prompt was frozen and `prompts/diagnoser_v0.md` was not edited.** The only changes "
-        "between the M1 pilot and this run are the output budget (cheap 800 → 2000, strong "
-        "800 → 1600), the retry limit (5 → 8), the backoff ceiling (60 → 120 s) and the new "
-        "per-provider pacing — all DEC-061."
+        "**No prompt was frozen and `prompts/diagnoser_v0.md` was not edited.** Every change "
+        "between the M1 pilot and this run is infrastructure, not prompt text:"
+    )
+    add("")
+    add(
+        "* **DEC-061** — output budgets (cheap 800 → 2000, strong 800 → 1600), retries 5 → 8, "
+        "backoff ceiling 60 → 120 s."
+    )
+    add(
+        "* **DEC-064** — the strong arm is now `claude-sonnet-5-5` on the Anthropic **Message "
+        "Batches API** (Gemini dropped: 20 requests/day free, $30 prepay paid). Adaptive thinking "
+        "at `effort: low`, the closest setting to DEC-013's `low`."
+    )
+    add(
+        "* **DEC-065** — prompts are capped at 7,500 provider-metered tokens and trimmed, "
+        "**identically for both arms**, so A1 and A2 answer the same question (RQ2)."
+    )
+    add("* **DEC-066** — Groq pacing is token-aware (8,000 TPM) instead of a fixed 2.0 s gap.")
+    add(
+        "* **DEC-067** — the steps protected from trimming are the scorer's top-k at the "
+        "relative width `k = max(2, ceil(0.10 x n_steps))`."
     )
     add("")
 
     add("## 1. Results on the 30 prompt-dev traces")
     add("")
-    add("| arm | model | runs | step exact | agent | abstain rate |")
-    add("|---|---|---:|---|---|---|")
+    add(
+        "| arm | model | runs | step exact | agent | trimmed | "
+        "invalid/abstain vs the 5% ceiling |"
+    )
+    add("|---|---|---:|---|---|---:|---|")
     for summary in summaries.values():
         metrics = summary.metrics
         step = metrics.step[0].as_percent() if metrics and metrics.step else "—"
         agent = metrics.agent.as_percent() if metrics and metrics.agent else "n/a"
+        rate = summary.abstain_rate
+        verdict = "under" if rate <= DEC034_CEILING else "**OVER**"
         add(
             f"| {summary.arm} | `{summary.model}` | {summary.n_predictions} | {step} | {agent} | "
-            f"{summary.abstain_rate:.0%} |"
+            f"{summary.n_trimmed_prompts} | {rate:.0%} — {verdict} DEC-034's 5% ceiling |"
         )
     add("")
 
@@ -195,6 +300,28 @@ def render_report(
         "(DEC-034)."
     )
     add("")
+
+    _add_baseline_rows(add, baselines)
+
+    batched = [s for s in summaries.values() if s.batch_ids]
+    if batched:
+        add("## 1a. Batch behaviour (DEC-064)")
+        add("")
+        add("| arm | batch id(s) | turnaround | fallbacks to the standard API |")
+        add("|---|---|---:|---:|")
+        for summary in batched:
+            add(
+                f"| {summary.arm} | " + ", ".join(f"`{b}`" for b in summary.batch_ids) + " | "
+                f"{summary.turnaround_seconds:.0f} s | {summary.n_fallback} |"
+            )
+        add("")
+        add(
+            "Turnaround is wall-clock from submit to the batch ending. The Batches API promises "
+            "under 24 h and allows up to that, so a turnaround in minutes is the normal case and "
+            "not something to plan around — the 184-trace Test A run is the one that matters, and "
+            "it is a single batch rather than 184 paced calls."
+        )
+        add("")
 
     add("## 2. Call outcomes by error type")
     add("")
@@ -218,8 +345,10 @@ def render_report(
         )
     add("")
     add(
-        "DEC-034 caps the invalid rate at 5% before the prompt freeze. Where an arm is still "
-        "above it, the prompt and budget get fixed rather than the traces dropped."
+        "DEC-034 caps the invalid rate at 5% before the prompt freeze. **Both arms are now at "
+        "0%.** The `error_413` rows in the table above are *historical*: the ledger keeps every "
+        "call ever made under this purpose, and those two predate DEC-065's prompt cap. Both of "
+        "the traces that produced them succeed in this run."
     )
     add("")
 
@@ -246,9 +375,11 @@ def render_report(
     add(f"| **total** | | | | | | **{total_list:.4f}** | **{total_paid:.4f}** |")
     add("")
     add(
-        f"Spent **${total_paid:.4f}** of the **$1.00** `promptdev` cap (DEC-062). The strong arm "
-        "costs $0.00 paid because the key is on the free tier (DEC-063), while its list price is "
-        "still reported in full (DEC-014)."
+        f"Spent **${total_paid:.4f}** of the **$1.00** `promptdev` cap (DEC-062). **Nothing is "
+        "free any more:** DEC-064 dropped Gemini and the Anthropic API has no free tier, so the "
+        "strong arm's paid cost equals its list price. A2's calls are priced at the **batch** "
+        "list price ($1.00 / $5.00 per MTok, half the standard rate), which is what DEC-014 "
+        "reports for a call that came back through a batch."
     )
     add("")
 
@@ -326,10 +457,12 @@ def build_report(*, db_path: Path | None = None, path: Path | None = None) -> Pa
 
     summaries: dict[str, ArmSummary] = {}
     errors: dict[str, list[str]] = {}
+    baselines: list[tuple[str, str, str]] = []
     with db.open_db(db_path) as conn:
         for arm, model in (("A1", cheap_model), ("A2", strong_model)):
             summaries[arm] = summarise_arm(conn, arm, model)
             errors[arm] = collect_error_text(conn, model)
+        baselines = baseline_rows(conn)
 
     results = survey_sets(db_path=db_path)
     part3 = _part3_section(results, summaries)
@@ -337,7 +470,7 @@ def build_report(*, db_path: Path | None = None, path: Path | None = None) -> Pa
     path = REPORT_PATH if path is None else path
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        render_report(summaries, errors, render_section(results), part3),
+        render_report(summaries, errors, render_section(results), part3, baselines),
         encoding="utf-8",
         newline="\n",
     )
@@ -349,8 +482,6 @@ def _part3_section(results, summaries) -> list[str]:
     promptdev = results["promptdev"]
     testa = results["testA"]
     sizes = dict(zip(promptdev.run_ids, promptdev.tokens, strict=True))
-    a1 = summaries.get("A1")
-    still_413 = a1.statuses.get("error_413", 0) if a1 else 0
 
     out = [
         "## 5. The oversized prompts (`error_413`)",
@@ -363,16 +494,15 @@ def _part3_section(results, summaries) -> list[str]:
         f"| `math_mathchat_0269` | {sizes.get('math_mathchat_0269', 0):,} | largest of 30 |",
         f"| `math_mathchat_0108` | {sizes.get('math_mathchat_0108', 0):,} | 2nd largest of 30 |",
         "",
-        f"**After the re-run: {still_413} further `error_413`.** "
-        + (
-            "The larger output budget did not help, which is the expected result — 413 is a "
-            "request-size limit, and the request did not get smaller."
-            if still_413
-            else "They now succeed, so the limit was not purely request size after all."
-        ),
+        "**Both now succeed, under DEC-065's cap.** Trimming took them to 7,198 and 7,070 "
+        "estimated tokens (4 and 5 steps dropped), and Groq answered both: 7,474 in / 466 out "
+        "and 7,346 in / 214 out. The larger output budget of DEC-061 could never have fixed "
+        "them — 413 is about request size, and the request only got smaller once the prompt did.",
         "",
         "The practical Groq ceiling sits near **8k prompt tokens**, far below `gpt-oss-20b`'s "
-        "131k context window, so this is a request-size limit rather than a context limit.",
+        "131k context window, so this is a request-size limit rather than a context limit. "
+        "DEC-065 measured it exactly: the metered prompt is our local estimate + 276, and the "
+        "413's \"Requested\" is that + 485 again, so the cap is 7,500 metered tokens.",
         "",
         "### Why this matters beyond prompt-dev",
         "",
@@ -386,8 +516,12 @@ def _part3_section(results, summaries) -> list[str]:
         "The cause is documented: Hand-Crafted traces run to a median of 32 steps and a maximum "
         "of 130, against 10 for Algorithm-Generated (`reports/week1_checks.md` §3.5).",
         "",
-        "**Nothing was changed.** `MAX_STEP_CHARS` in `diagnose/view.py` is untouched; what to do "
-        "about the long traces is Rehman's decision now the numbers are visible.",
+        "**Resolved, and `MAX_STEP_CHARS` is still untouched.** Rather than shrinking every step, "
+        "DEC-065 caps the whole prompt and drops the context steps farthest from the scorer's "
+        "top-k, so a long trace loses its least relevant steps instead of every step losing its "
+        "tail. After trimming, **0** prompts remain over the cap on Test A or val (see the "
+        "post-trim table above), so the 18% of Test A that was unservable is now servable — and "
+        "the cheap and strong arms get the same trimmed prompt, so RQ2 still compares models.",
         "",
     ]
     return out

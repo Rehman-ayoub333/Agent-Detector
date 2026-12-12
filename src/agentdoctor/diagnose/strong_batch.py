@@ -90,6 +90,7 @@ def build_items(
     prompt: Any = None,
     fewshot: list[dict[str, str]] | None = None,
     view: str = "full",
+    seed: int = 0,
 ) -> tuple[list[BatchItem], dict[str, Any]]:
     """One batch item per run, carrying exactly the prompt `diagnose_run` would have sent.
 
@@ -113,6 +114,10 @@ def build_items(
                 custom_id=run.run_id,
                 messages=messages,
                 run_id=run.run_id,
+                # `seed` is meaningless to the Anthropic API, which has none, but it is part of
+                # the cache key — so it has to match what the non-batch arms pass, or an item
+                # answered by one transport would never be served to the other.
+                seed=seed,
                 trimmed=trim.trimmed,
                 n_trimmed=trim.n_trimmed,
             )
@@ -127,6 +132,7 @@ def run_strong_batch(
     purpose: str = "arm",
     view: str = "full",
     role: str = "strong",
+    seed: int = 0,
     with_fallback: bool = True,
     runner: AnthropicBatchRunner | None = None,
     fallback_client: Any = None,
@@ -137,7 +143,9 @@ def run_strong_batch(
     model, provider, params = model_for_role(role)
     prompt = load_prompt()
     fewshot = load_fewshot()
-    items, trims = build_items(runs, conn=conn, prompt=prompt, fewshot=fewshot, view=view)
+    items, trims = build_items(
+        runs, conn=conn, prompt=prompt, fewshot=fewshot, view=view, seed=seed
+    )
 
     runner = runner or AnthropicBatchRunner(conn)
     arguments: dict[str, Any] = {

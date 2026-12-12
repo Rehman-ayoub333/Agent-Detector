@@ -17,6 +17,7 @@ import json
 import sqlite3
 import uuid
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 from agentdoctor.baselines.run_baselines import load_runs_for_set
@@ -115,6 +116,11 @@ class ArmResult:
     thinking_tokens: list[int] = field(default_factory=list)
     latencies_ms: list[int] = field(default_factory=list)
     prompt_hash: str = ""
+    # DEC-065 / DEC-064: how many prompts were trimmed, and how the batch behaved.
+    n_trimmed_prompts: int = 0
+    turnaround_seconds: float = 0.0
+    batch_ids: list[str] = field(default_factory=list)
+    n_fallback: int = 0
     predictions: list[tuple[str, int, int | None, str | None, str, float, bool]] = field(
         default_factory=list
     )
@@ -122,6 +128,18 @@ class ArmResult:
 
 def _token_estimates(runs: list[Run], messages_for) -> list[int]:
     return [LlmClient.estimate_input_tokens(messages_for(run)) for run in runs]
+
+
+def _role_config(role: str) -> dict:
+    """The raw `configs/models.yaml` entry for a role, for flags like DEC-064's `batch`."""
+    from agentdoctor.llm.pricing import load_models
+
+    return dict((load_models().get("roles") or {}).get(role) or {})
+
+
+def uses_batch(role: str) -> bool:
+    """Whether this role's calls go through the Message Batches API (DEC-064)."""
+    return bool(_role_config(role).get("batch", False))
 
 
 def dry_run_arm(
@@ -147,14 +165,19 @@ def dry_run_arm(
 
     prompt = load_prompt()
     fewshot = load_fewshot()
-    from agentdoctor.diagnose.diagnoser import build_messages
+    from agentdoctor.diagnose.diagnoser import capped_messages
 
     def messages_for(run: Run) -> list[dict[str, str]]:
-        return build_messages(run, prompt=prompt, fewshot=fewshot, view=view)
+        # The capped prompt (DEC-065) is what gets sent, so it is what gets priced and what the
+        # cache key is computed from.
+        messages, _ = capped_messages(conn, run, prompt=prompt, fewshot=fewshot, view=view)
+        return messages
 
     tokens = _token_estimates(runs, messages_for)
     max_output = int(params.get("max_output_tokens", 800))
     free_tier = is_free_tier(provider)
+    # DEC-064: a role with `batch: true` is priced at the Batch API's list price.
+    batched = uses_batch(role)
 
     # Count the calls the cache would already serve, so the projection is not inflated.
     from agentdoctor.llm import cache as cache_mod
@@ -184,6 +207,7 @@ def dry_run_arm(
         input_tokens_per_call=mean_input,
         max_output_tokens=max_output,
         free_tier=free_tier,
+        batch=batched,
     )
 
     return DryRun(
@@ -248,6 +272,25 @@ def run_arm(
         prompt_hash=prompt.short_hash,
     )
 
+    if uses_batch(role):
+        # DEC-064: the strong arm goes through the Message Batches API. One batch per seed, with
+        # the standard API picking up whatever the batch failed, expired or garbled.
+        _run_batched_arm(
+            conn, result, runs, role=role, seeds=seeds, view=view, purpose=purpose
+        )
+        _store_arm_predictions(conn, result)
+        log.info(
+            "arm %s on %s (batch): %d calls, %d abstain, list $%.4f, paid $%.4f",
+            arm,
+            dataset,
+            result.n_calls,
+            result.n_abstain,
+            result.list_usd,
+            result.paid_usd,
+            extra={"event": "arm_done"},
+        )
+        return result
+
     for seed in seeds:
         for run in runs:
             outcome = diagnose_run(
@@ -273,6 +316,8 @@ def run_arm(
                 result.paid_usd += record.billed_usd
             if record.status == "invalid_json":
                 result.n_invalid_json += 1
+            if record.trimmed:  # DEC-065
+                result.n_trimmed_prompts += 1
             if outcome.abstained:
                 result.n_abstain += 1
 
@@ -301,6 +346,89 @@ def run_arm(
         extra={"event": "arm_done"},
     )
     return result
+
+
+def _run_batched_arm(
+    conn: sqlite3.Connection,
+    result: ArmResult,
+    runs: list[Run],
+    *,
+    role: str,
+    seeds: tuple[int, ...],
+    view: str,
+    purpose: str,
+) -> None:
+    """Fill `result` from one batch per seed (DEC-064).
+
+    The per-call bookkeeping is deliberately identical to the sequential path, so an A1 row and an
+    A2 row in `reports/prompt_dev.md` mean the same thing. Two batch-only numbers are added:
+    `turnaround_seconds` and `n_trimmed_prompts`.
+    """
+    from agentdoctor.diagnose.strong_batch import run_strong_batch
+
+    for seed in seeds:
+        outcome = run_strong_batch(
+            conn, runs, purpose=purpose, view=view, role=role, seed=seed
+        )
+        result.prompt_hash = outcome.prompt_hash
+        result.turnaround_seconds += outcome.turnaround_seconds
+        result.batch_ids.append(outcome.batch_id or "")
+        result.n_fallback += outcome.n_fallback
+
+        # `experiments` is where a run's own metadata belongs (06 §4). Without this the batch
+        # id and turnaround would live only in a log line, and `reports/prompt_dev.md` could no
+        # longer be rebuilt from the database alone.
+        conn.execute(
+            "INSERT OR REPLACE INTO experiments (exp_id, config_yaml, started_at, finished_at, "
+            "paid_usd, notes) VALUES (?,?,?,?,?,?)",
+            (
+                f"{result.arm}:{result.dataset}:seed{seed}",
+                f"role={role} view={view} prompt={outcome.prompt_hash}",
+                datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                outcome.paid_usd,
+                json.dumps(
+                    {
+                        "batch_ids": [outcome.batch_id] if outcome.batch_id else [],
+                        "turnaround_seconds": outcome.turnaround_seconds,
+                        "n_fallback": outcome.n_fallback,
+                        "n_trimmed_prompts": outcome.n_trimmed_prompts,
+                        "served_from_cache": outcome.served_from_cache,
+                    }
+                ),
+            ),
+        )
+        conn.commit()
+
+        for item in outcome.results:
+            result.n_calls += 1
+            if item.input_tokens == 0 and item.status == "ok" and item.list_usd == 0.0:
+                result.n_cached += 1
+            else:
+                result.input_tokens.append(item.input_tokens)
+                result.output_tokens.append(item.output_tokens)
+                result.thinking_tokens.append(0)
+                result.list_usd += item.list_usd
+                result.paid_usd += item.paid_usd
+            if item.trimmed:
+                result.n_trimmed_prompts += 1
+            if item.status in {"invalid_json", "invalid_schema", "step_out_of_range"}:
+                result.n_invalid_json += 1
+            if item.abstained:
+                result.n_abstain += 1
+
+            diagnosis = item.diagnosis
+            result.predictions.append(
+                (
+                    item.run_id,
+                    seed,
+                    diagnosis.step,
+                    diagnosis.agent,
+                    diagnosis.failure_type,
+                    diagnosis.confidence,
+                    diagnosis.abstain,
+                )
+            )
 
 
 def _store_arm_predictions(conn: sqlite3.Connection, result: ArmResult) -> None:

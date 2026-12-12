@@ -19,6 +19,17 @@ log = get_logger("llm.providers")
 
 SCHEMA_NAME = "diagnosis"
 
+# How Groq's own token counts relate to our local `o200k` estimate of the messages. Both measured
+# from the ledger, not assumed (DEC-065):
+#
+# * on all 28 successful calls, Groq's `prompt_tokens` = our estimate + 276, with zero variance
+#   (the chat template plus the strict JSON schema, which the request carries and our estimate of
+#   the messages does not);
+# * on both stored 413s, the error's "Requested" = our estimate + 761, i.e. the metered prompt
+#   plus a fixed 485-token allowance.
+GROQ_TEMPLATE_OVERHEAD_TOKENS = 276
+GROQ_REQUEST_ALLOWANCE_TOKENS = 485
+
 
 class MissingApiKey(RuntimeError):
     """The provider's key is not in the environment. `.env` holds keys; nothing else does."""

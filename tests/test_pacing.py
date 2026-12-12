@@ -194,9 +194,14 @@ def test_the_call_path_paces_on_input_plus_output_budget(conn: sqlite3.Connectio
         pacing={"groq_tpm": TPM},
     )
 
-    seen: list[int] = []
+    seen: list[tuple[int, int | None]] = []
     original = client.pace
-    client.pace = lambda provider, requested=0: seen.append(requested) or 0.0  # type: ignore[assignment]
+
+    def spy(provider: str, requested: int = 0, metered_tokens: int | None = None) -> float:
+        seen.append((requested, metered_tokens))
+        return 0.0
+
+    client.pace = spy  # type: ignore[assignment]
 
     messages = [{"role": "user", "content": "x" * 400}]
     client.complete(
@@ -211,4 +216,31 @@ def test_the_call_path_paces_on_input_plus_output_budget(conn: sqlite3.Connectio
 
     assert len(seen) == 1
     estimated = LlmClient.estimate_input_tokens(messages)
-    assert seen[0] == estimated + 2000
+    requested, metered = seen[0]
+    # The window is budgeted conservatively: input + the whole output budget.
+    assert requested == estimated + 2000
+    # Unservability is judged on what Groq will really meter: input + 276 + 485 (DEC-065).
+    from agentdoctor.llm.client import GROQ_METERED_OVERHEAD
+
+    assert GROQ_METERED_OVERHEAD == 761
+    assert metered == estimated + GROQ_METERED_OVERHEAD
+
+
+def test_a_prompt_at_the_cap_is_not_called_unservable(conn: sqlite3.Connection) -> None:
+    """The false alarm DEC-065's measurement exposed: a 7,198-token prompt does fit 8,000 TPM.
+
+    Budgeted as input + max_output it looks like 9,198 and used to be reported as unservable, but
+    Groq meters it at 7,198 + 761 = 7,959, and the real call succeeded.
+    """
+    from agentdoctor.llm.client import GROQ_METERED_OVERHEAD
+
+    client, clock = make_client(conn)
+    at_cap = 7198
+    waited = client.pace(
+        "groq", at_cap + 2000, metered_tokens=at_cap + GROQ_METERED_OVERHEAD
+    )
+
+    assert at_cap + GROQ_METERED_OVERHEAD <= TPM
+    assert waited == 0.0
+    # The conservative figure is still what occupies the window.
+    assert client._token_window["groq"][-1][1] == at_cap + 2000
