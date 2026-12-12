@@ -45,7 +45,12 @@
 > Dates, model names and prices inside `03`, `04`, `06` are from 6 Nov. Where they differ, `decisions.md` (DEC-045…050) wins.
 
 ## 3. Current status (12 Dec 2026)
-- ⛔ **BLOCKED on one decision: the Gemini free tier is 20 requests per day.** The provider's own error text (now stored, see `reports/prompt_dev.md` §6) says: *"limit: 20, model: gemini-4-hydrogen, Generate content requests per day limit exceeded on Free Tier"*. **That fires the fallback rule in ADR-4 / DEC-046 explicitly** (switch if the strong model's free quota is under 50/day). The plan needs **808 strong calls** (A2 and A4 over routerfit + testA + testB) — at 20/day that is **~40 days**, which does not fit the 18–31 Jan final runs or the 7 Feb freeze. **DEC-058 says stop and ask, so no model was switched.** Options and a recommendation are in §7.
+- ✅ **UNBLOCKED — Rehman's decision of 12 Dec (DEC-064): the strong model is `claude-sonnet-5-5` on the Anthropic Message Batches API, and Gemini is dropped.** The Gemini free tier is 20 requests/day (its own error text) and paid needs a $30 prepay, over the whole project budget. The Batches API removes the throughput problem outright — the queue is server-side, so there is nothing to pace — at **half** the token price. **Verified against the API before switching, not assumed:** the Models API reports `claude-sonnet-5-5` (created 2026-09-28, batch supported, 1M context) and reports `thinking.types.disabled.supported = false`, so **thinking cannot be turned off on this model**; the closest setting to DEC-013's "low" is adaptive thinking at `effort: low`, which is what runs. `temperature` is kept in `models.yaml` as specified but **not sent**, because this model 400s on a non-default sampling parameter. Prices from docs.claude.com, checked 12 Dec: **$2/$10 standard, $1/$5 batch**.
+- 🎉 **BOTH ARMS NOW PASS DEC-034's 5% INVALID CEILING — at 0%.** On all 30 prompt-dev traces (`reports/prompt_dev.md`): **A1 step-exact 66.7% [50.0, 83.3]**, agent 73.3% [56.7, 90.0]; **A2 step-exact 80.0% [63.3, 93.3]**, agent 86.7% [73.3, 96.7]. A1 came 20% → 7% → **0%** invalid and A2 50% → **0%**. The baselines on the same traces are B0 23.3%, B0r 10.0%, B1 26.7%, so both arms are well clear of them. A2's batch returned in **199 s** for 30 requests with **0** fallbacks to the standard API. Cost: A1 $0.0251, A2 $0.2040, **$0.2291 of promptdev's $1.00 cap**.
+- ✅ **The 18% of Test A that was unservable is now servable (DEC-065).** Groq's 8,000 TPM limit is now measured rather than guessed: on all 28 successful calls its own `prompt_tokens` = our local `o200k` estimate **+ 276 exactly, zero variance**, and on both stored 413s the error's `Requested` = that estimate **+ 761**. Since `max_output_tokens` was 2,000 at the time, **"Requested" is not input + output budget** — so the cap is `8,000 - 500 = 7,500` metered tokens (7,224 as we estimate it), and the 500 margin is exactly what covers the measured 485-token allowance. After trimming (top-k steps protected, farthest-from-top-k dropped first, `[trimmed N steps]` markers in place, original step numbers kept): **0 prompts over the cap on Test A and val**, 37 of 184 Test A prompts trimmed (20%). **The same capped prompt goes to both arms**, so RQ2 still compares models and not prompts. The two traces that had been permanently unservable now answer correctly.
+- ✅ **Groq pacing is token-aware (DEC-066).** The pacer waits until (tokens requested in the last 60 s + this request) ≤ 8,000, which is the quantity Groq actually meters. The old fixed 2.0 s gap allowed roughly **ten times** the permitted rate; the M1 run only stayed legal because the model's own ~25 s latency paced it by accident.
+- ✅ **The filter width is relative now (DEC-067): `k = max(2, ceil(0.10 × n_steps))`.** Provenance checked as asked — **no DEC ever set `k = 2`**; DEC-011 fixes the view's shape and leaves `k` open, and 2 was a *measurement* on the 6-step validation median. On validation the adopted width gives **recall@k_rel 94.7% [93.2, 96.2]** keeping **38.6%** of a trace (median k = 2, mean 2.11). It gives **k = 4** at Who&When Hand-Crafted's median (32 steps) and **k = 13** at its p90 (123), lifting what is kept on Hand-Crafted from 8.3% to 13.3%. No test metric computed (DEC-060).
+- ⚠️ **The length-only baseline is now a mandatory row in every scorer report (DEC-068) — and at the production width the gap is *bigger* than S1 suggested.** Length-only reaches **81.7%** at `k_rel` against the ranker's **94.7%**, a **13.0-point** gap, where at fixed k = 3 it was only 8.5 points (88.5% vs 97.0%). So the semantic features earn more at the width we will actually use. The S1 warning still stands as an upper-bound caution, but it reads less damningly than it did.
 - ✅ **M2 Part 2 done (A1) — `reports/prompt_dev.md`.** DEC-061's bigger output budget **worked**: A1's invalid/abstain rate fell from **20% → 7%**, and all four `error_400` (empty-generation) failures are gone. A1 on 30 traces: step-exact **63.3% [46.7, 80.0]**, agent **70.0% [53.3, 86.7]** (up from 63.3%). Note the honest reading: step accuracy did not move, because the four recovered traces were answered *wrongly* — only agent accuracy improved. The remaining 2 invalids are the oversized prompts, which cannot be fixed by budget (see below). ⚠️ A2's re-run never stored anything: the daily quota stopped it, so its row is pilot-era and **not comparable**.
 - 🔴 **Groq's 413 is a tokens-per-minute limit, not a payload limit** — the stored error says *"tokens per minute (TPM): Limit 8000, Requested 8809"*. Two consequences: **(1)** any single prompt above 8,000 tokens is **permanently unservable** on the free tier, which is **33 of 184 Test A runs (18%)**; **(2)** `pacing_seconds.groq = 2.0` is far too fast for 8,000 TPM — about 23 s would be needed at ~3,000 tokens/prompt. This run only survived because the model's own ~25 s latency paced it by accident. Flagged, not changed, because 2.0 came from DEC-061.
 - ⚠️ **M2 Part 5 — the shift checks found a warning sign.** **S1: three length features alone reach recall@3 88.5%, only 8.5 points behind the full model's 97.0%.** So most of what the scorer knows is step length — exactly the regularity fault injection creates. This **overrides** the more optimistic reading from feature-importance gain in the earlier report: ranking high by gain is not the same as being necessary, and the length-only model shows the semantic features add little. **Treat the 97% as an upper bound.** **S2:** smallest relative window is **r = 0.10** at 94.7% recall (k = 2 on the 6-step val median, but k = 6 on a 60-step Who&When trace). **S3:** Who&When Hand-Crafted has a median of 32 steps and a p90 of 123, so a fixed k = 2 keeps only **8.3%** of a trace against **38.2%** on WWP val — the filter width was tuned on traces an order of magnitude shorter than the ones it will be used on.
@@ -77,19 +82,18 @@
 
 ## 4. Next step (do these in order)
 
-**✅ M1 is complete.** All 9 tasks accepted; $0.1189 spent of the $0.50 M1 allowance.
+**✅ M1 is complete.** All 9 tasks accepted. **M2 is at 65%**: the scorer, the shift checks, the strong-model switch, the prompt cap, the pacer and the relative width are all done, and both arms are inside DEC-034's ceiling.
 
-1. **Rehman, when convenient:** check AI Studio / Cloud billing to see whether the Gemini calls actually cost money. It does not block anything — the plan fits either way — but the paper should state the strong arm's real cost basis.
-2. ~~M2 Part 1 — step scorer v1~~ ✅ **done 12 Dec**, gate passed.
-3. **Next: M2 Part 2 — prompt iteration before the 8 Jan freeze.** Fix the two pilot failures first: raise the cheap arm's output budget above 800 tokens (4 traces returned `error_400` with an empty generation), and handle the oversized requests that returned `error_413`. Re-running prompt-dev afterwards is nearly free, because the 24 successful calls are cached. **Both arms currently breach DEC-034's 5% invalid ceiling (A1 20%, A2 50%), so this is required, not optional.**
-4. **Then M2 Part 3 — the filtered view and A1/A2 on Tests A+B**, which can only happen once the prompt is frozen (DEC-024). The scorer's k = 2 is the filter width the view builder will use (DEC-011).
+1. **⛔ Rehman's call, and the only thing blocking M2: freeze the all-at-once prompt?** Both arms are at 0% invalid on prompt-dev, which is the condition DEC-034 set for the freeze, and the ⚡ target date was 28 Dec (deadline 8 Jan). **Nothing has been frozen — DEC-024 makes the freeze a gate, not a step, so it waits for you.** Say the word and the next session freezes `prompts/diagnoser_v0.md` with its hash plus the budget and pacing settings (DEC-061 freezes them together).
+2. **Then M2 Part 3 — the filtered view and A1/A2 on Tests A+B**, which DEC-024 only allows after the freeze. The relative `k` from DEC-067 is the width the view builder will use (DEC-011). Projected cost for the whole remaining plan is **$5.60**, so Test A and B are affordable several times over.
+3. **Optional, cheap, and worth it before the freeze:** re-check the output budget. A2's measured output is only **148 tokens** against its 1,600 budget, and A1's 412 against 2,000. Trimming the strong arm's budget would not save money (we are charged for what is generated, not for the cap) but it *would* loosen the Groq pacer, which reserves `max_output_tokens` in its window.
 
 ## 5. Milestones (re-dated 11 Dec, DEC-045)
 | Milestone | Dates | Status |
 |---|---|---|
 | M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ✅ **done 11 Dec**, 5 days ahead of the fast-track target |
 | Slack | 25–27 Dec | — |
-| M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze 8 Jan; ⚡ target 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | ⏳ **scorer v1 done (35%)**, prompt iteration next |
+| M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze 8 Jan; ⚡ target 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | ⏳ **65%** — scorer, shift checks, strong-model switch, prompt cap, pacer and relative k all done; **both arms at 0% invalid**. Waiting on Rehman for the prompt freeze |
 | M3 Router (🔒 freeze 7 Feb; ⚡ target 17 Jan) | 18 Jan–7 Feb (⚡ target 4–17 Jan) | — |
 | M4 Final runs + results (🔒 novelty re-check 1 Feb; 🔒 frozen 28 Feb; ⚡ target 7 Feb) | 8–28 Feb (⚡ target 18 Jan–7 Feb) | — |
 | M5 Paper draft (🔒 26 Mar 2027, fixed; ⚡ v1 to supervisor 28 Feb) | 1–26 Mar (⚡ from 8 Feb) | — |
@@ -99,7 +103,7 @@
 
 ## 5a. % complete (DEC-059 rule 3)
 
-**Overall: 16.8%** · **Paper track (M1–M5): 24.0%**
+**Overall: 19.8%** · **Paper track (M1–M5): 28.2%**
 
 Weights: M1 10 · M2 15 · M3 15 · M4 15 · M5 15 · M6 10 · M7 10 · M8 10 = 100.
 Overall % = Σ(weight × that milestone's share done). Paper track = M1–M5 out of 70.
@@ -107,55 +111,53 @@ Overall % = Σ(weight × that milestone's share done). Paper track = M1–M5 out
 | Milestone | Weight | Share done | Contribution |
 |---|---:|---:|---:|
 | M1 Data foundation + baselines | 10 | **100%** | **10.0** |
-| M2 Scorer + frozen baselines | 15 | **45%** | **6.8** |
+| M2 Scorer + frozen baselines | 15 | **65%** | **9.8** |
 | M3 Router | 15 | 0% | 0.0 |
 | M4 Final runs + results | 15 | 0% | 0.0 |
 | M5 Paper draft | 15 | 0% | 0.0 |
 | M6 RQ3 / ResearchDesk | 10 | 0% | 0.0 |
 | M7 Dashboard | 10 | 0% | 0.0 |
 | M8 Final submission | 10 | 0% | 0.0 |
-| **total** | **100** | | **16.8** |
+| **total** | **100** | | **19.8** |
 
 M1 is at 100%: all 9 tasks accepted, three reports committed, splits hashed and reproducible,
 and $0.1189 spent of the $0.50 allowance.
 
-M2 is at 45%: scorer v1 trained, gated and stored; the shift-risk checks done; the cheap arm's
-call failures fixed and re-measured. What remains is the strong arm (blocked on §7 Q-A), the
-filtered view, and the frozen all-at-once baselines, with the prompt freeze on 8 Jan.
+M2 is at 65%: scorer v1 trained, gated and stored; the shift-risk checks done; **the strong-arm
+blocker resolved and the model switched (DEC-064)**; **both arms inside DEC-034's 5% invalid
+ceiling, at 0%**; the prompt cap and trim built and verified (DEC-065); the Groq pacer corrected
+(DEC-066); the filter width made relative (DEC-067). What remains is the **prompt freeze** (yours
+to call), the filtered view, and A1/A2 on Tests A+B.
 
 ## 6. Budget ledger summary
 
-From `agentdoctor budget` on 11 Dec 2026:
+From `agentdoctor budget` on 12 Dec 2026, after the DEC-064 switch and the prompt-dev re-run:
 
-- Paid: **$0.1189** of $20 · list price: **$0.1189** (DEC-014) · 56 calls · **$19.88 left**.
-- By purpose: `pilot` $0.1160 (54 calls) · `smoke` $0.0029 (2 calls).
-- By model: `gemini-4-hydrogen` $0.1003 (14 calls) · `openai/gpt-oss-20b` $0.0186 (32 calls).
-- **M1 allowance $0.50 — not breached** ($0.1189 used, and the whole M1 is now finished).
-- Full remaining plan projects **$9.41 paid**, so about $10 of head-room stays unused.
-- Failed calls are logged at $0, which is why the call count exceeds the number of answers.
+- Paid: **$0.3729** of $20 · list price: **$0.3729** (DEC-014) · 128 calls · **$19.63 left**.
+- By purpose: `promptdev` $0.2291 of its $1.00 cap (69 calls) · `pilot` $0.1160 (54) · `smoke` $0.0279 (5).
+- By model: `claude-sonnet-5-5` $0.2289 (33 calls, batch price) · `gemini-4-hydrogen` $0.1003 (31, retired) · `openai/gpt-oss-20b` $0.0437 (64).
+- **Nothing is free any more.** DEC-064 dropped Gemini and the Anthropic API has no free tier, so paid = list price everywhere. That is the honest basis the paper wanted (§7 Q1 of the old list is now moot).
+- **Full remaining plan projects $5.60 paid, $5.77 including what is spent — of $20.** Measured from the ledger, not estimated: per-call tokens from `llm_calls`, per-set prompt sizes from the token survey **after trimming**, and a tokenizer calibration of **1.648** taken from the strong model's own billed rows against our local estimate. No per-experiment cap is breached (routerfit $1.28 of $3.00, tests $4.31 of $8.00). Rebuild it any time with `agentdoctor strong project` — it makes no calls.
+- Worst case, if every strong call hit its full 1,600-token output budget instead of the measured 148, the plan would be about **$11.70** — still inside $20.
 
 ## 7. Open questions for Rehman
 
-**⛔ Q-A — BLOCKING: the strong model cannot run on 20 requests/day. Which way?** ADR-4 / DEC-046's trigger has fired (quota < 50/day), and DEC-058 says this is yours, not mine.
+**⛔ Q-D — the one gate: freeze the all-at-once prompt?** DEC-034's condition is met (both arms 0% invalid on prompt-dev, against the 5% ceiling), and DEC-024 says the prompt freezes before any arm sees a test set. The ⚡ target was 28 Dec, the deadline 8 Jan. **I have frozen nothing.** If you say go, the next session writes the prompt hash plus the DEC-061 budget and pacing settings into `configs/frozen.yaml` and then runs A1/A2 on Tests A+B.
 
-- **(a) Enable billing on the Gemini key (paid Tier 1). My recommendation.** It keeps `gemini-4-hydrogen`, which is what makes the cheap-vs-strong gap big enough for RQ2 to mean anything, and it removes the throughput problem outright. **It fits the budget**: the full plan projects **$9.41 paid of $20** even with every strong call charged, leaving about $10 spare. Downside: you have to attach a card.
-- **(b) Switch to the DEC-046 fallback `gemini-3.5-flash-lite`.** Free, and Flash-Lite tiers are usually far more generous than 20/day — but **I have not verified its quota**, and it is a weaker model, which shrinks the very gap RQ2 measures. If you pick this, I should check its real free quota first rather than assume.
-- **(c) Stay on the free tier and spread the calls.** 808 strong calls at 20/day is ~40 days. This misses the 18–31 Jan window and the 7 Feb freeze, so I do not recommend it.
+**Q-E — not blocking: is the length-only reading now acceptable?** S1's warning was that three length features alone reach recall@3 88.5% against the full model's 97.0% (8.5 points). At the width we will actually use it is **81.7% vs 94.7%, a 13.0-point gap**, so the semantic features look better than S1 suggested — but the headline is still an in-domain number and the honest caveat stands. DEC-068 now forces the baseline row into every scorer report, so this cannot be quietly dropped from the paper.
 
-**Q-B — not blocking, but needed before Test A: Groq's free tier is 8,000 TPM.** 33 of 184 Test A runs (18%) exceed that in a single prompt and can never be served. Choices: upgrade to Groq Dev Tier, or cut prompt size (`MAX_STEP_CHARS`, or rely on the filtered view). I have changed nothing — §3 has the numbers.
+**Q-F — not blocking: the mandatory baseline in the prompt-dev report.** You asked for "the length-only baseline row" in the scorer **and** prompt-dev reports. The scorer report has exactly that row. A diagnosis report has no length-only equivalent, so there I added the **no-LLM baselines on the same 30 traces** (B0 23.3%, B0r 10.0%, B1 26.7%, read from the `predictions` table) under DEC-068's principle — never quote an LLM number without the model-free one beside it. Say if you meant something different.
 
-**Q-C — `pacing_seconds.groq = 2.0` is wrong given 8,000 TPM.** About 23 s is the right order. It is a DEC-061 value, so I have left it; say the word and I will change it.
+**Answered 12 Dec by your decision + measurement:** ~~Q-A Gemini's 20/day quota~~ → DEC-064, model switched. ~~Q-B Groq's 8,000 TPM~~ → DEC-065, prompt capped and trimmed, 0 over cap. ~~Q-C `pacing_seconds.groq = 2.0`~~ → DEC-066, token-aware. The old Q1 (whether the Gemini calls really cost money) is moot: Gemini is retired and the new strong arm is plainly paid.
 
-**Still open (none of them blocks M1):**
+**Still open (none blocks M2):**
 
 1. Exact semester exam dates (mid/late Jan) — to move that week's targets.
 2. Supervisor's preferred format for the methodology document (Word or PDF) and any GCUF template.
-3. Free disk space on your PC (optional; the bundle route is retired anyway).
-4. **For the record, not a blocker:** which Gemini tier your key lands on. DEC-058 now tells me how to act either way — try the free tier, and stop and ask if Hydrogen is refused — so this is only useful context. The full plan projects **$10.62 paid**, which fits $20 even with no free tier at all.
-
-**Answered 11 Dec:** DEC-046 approved · supervisor said start building + wants a methodology document · 5 Jan note skipped · semester ends mid/late Jan · full time (~10–12 focused h/day) · **DEC-054** A2 pilot approved at $0.127 · **DEC-055** push after every commit · **DEC-056** families map by code prefix, so `V.1` → verification · **DEC-057** the 11 borderline overlap pairs stay excluded · **DEC-058** Gemini tier rule · `03` amended with a pointer to DEC-051…053 instead of a rewrite · `08 §3` and `06 §1` uv version corrected to the installed **0.7.13**.
+3. **For the record:** `GEMINI_API_KEY` is still in `.env` and still reported by `agentdoctor keys`. Nothing can call it (every Gemini model is `forbidden`), but you may want to delete it.
 
 ## 8. Session log (newest first, one line each)
+- **2026-12-12** — Claude Code: advisor parts 1–5, **DEC-064…068**. **Strong model switched to `claude-sonnet-5-5` on the Anthropic Batch API; Gemini dropped** — verified against the Models API first (thinking cannot be disabled on this model, so `effort: low` is the closest setting to DEC-013; `temperature` 400s and is deliberately not sent). Live smoke 3/3, then **both arms re-run on all 30 prompt-dev traces: A1 66.7% [50.0, 83.3] step-exact, A2 80.0% [63.3, 93.3], and invalid rates of 0% against DEC-034's 5% ceiling** (A1 20→7→0, A2 50→0). **Groq's 8,000 TPM measured rather than guessed** (metered = estimate + 276 exactly over 28 calls; 413's "Requested" = estimate + 761, so *not* input + output budget) → **cap 7,500 metered, 0 prompts over cap on Test A and val**, same prompt both arms. Pacer now token-aware; relative `k = max(2, ceil(0.10·n))` adopted (val recall@k_rel 94.7%, k = 4 at HC median 32, k = 13 at p90 123); length-only baseline made mandatory and the gap at the real width is **13.0 points**, wider than S1's 8.5. Spend **$0.3729** of $20; plan re-projects to **$5.77** from measured tokens. **No prompt frozen — that gate is Rehman's.**
 - **2026-12-12** — Claude Code: advisor parts 1–5. DEC-061/062/063 recorded; budgets raised and per-provider pacing added; prompt-size survey done. **A1 re-run: invalid 20% → 7%, step-exact 63.3%, agent 70.0%.** Both provider limits now diagnosed from their own error text: **Groq 8,000 TPM** (18% of Test A unservable) and **Gemini free tier 20 requests/day** — the latter fires ADR-4's fallback trigger, so **BLOCKED on §7 Q-A** per DEC-058. Shift checks: **S1 length-only recall@3 88.5% vs 97.0%, a warning sign**; S2 r = 0.10; S3 fixed k=2 keeps 8.3% of a Hand-Crafted trace. No prompt frozen. Spend $0.1412 of $20.
 - **2026-12-12** — Claude Code: **M2 Part 1 done — scorer v1, gate PASSED.** LGBMRanker on val: **recall@1 84.6%, recall@3 97.0%** vs B0 37.1% / 75.8%; margin **+21.2 pts** (needs +10); **chosen k = 2** (budget 2.4). 44 features, train-only PCA/scaler, 8-point grid (best 31 leaves / 0.05 / 30). Scores stored for all splits + Who&When. Encouraging detail: the top features are semantic and text-shape, not positional, so the ranker is not merely relearning B0's prior. Report states the in-domain caveat plainly. Next: M2 Part 2 prompt iteration (must fix the A1/A2 call failures first).
 - **2026-12-11** — Claude Code: **M1 COMPLETE (Part D)**. Live smoke tests pass both providers after fixing 3 real defects (Gemini schema dialect, gpt-oss output budget, live tests bypassing the ledger). Pilot ran: **A1 63.3% step-exact on prompt-dev** vs B1 26.7%; A2 on 10 traces. **Full plan now projects $9.41 of $20** on measured tokens. Spent **$0.1189** of the $0.50 M1 allowance. Found two call-level failures to fix before 8 Jan (A1 20% / A2 50% invalid vs DEC-034's 5%). DEC-012 recommendation: keep Hydrogen. Next: M2 scorer v1.
