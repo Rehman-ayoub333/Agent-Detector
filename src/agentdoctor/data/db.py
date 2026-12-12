@@ -91,7 +91,9 @@ CREATE TABLE IF NOT EXISTS llm_calls (
     latency_ms      INTEGER,
     status          TEXT,
     created_at      TEXT,
-    response_json   TEXT
+    response_json   TEXT,
+    trimmed         INTEGER DEFAULT 0,
+    n_trimmed       INTEGER DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS predictions (
@@ -152,9 +154,43 @@ def open_db(path: Path | None = None, *, create: bool = True) -> Iterator[sqlite
         conn.close()
 
 
+#: Columns added after the first database was created, so an existing file gains them in place
+#: rather than being rebuilt (the ledger is the one table that must never be recreated: it is the
+#: record of money spent). `(table, column, definition)`.
+ADDED_COLUMNS: tuple[tuple[str, str, str], ...] = (
+    # DEC-065: whether this call's prompt was trimmed to the token cap, and by how many steps.
+    ("llm_calls", "trimmed", "INTEGER DEFAULT 0"),
+    ("llm_calls", "n_trimmed", "INTEGER DEFAULT 0"),
+)
+
+
+def add_missing_columns(conn: sqlite3.Connection) -> list[str]:
+    """Add any `ADDED_COLUMNS` the database does not have yet. Returns what was added."""
+    added: list[str] = []
+    for table, column, definition in ADDED_COLUMNS:
+        existing = {
+            row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()
+        }
+        if not existing:  # the table itself does not exist yet; SCHEMA will create it
+            continue
+        if column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+            added.append(f"{table}.{column}")
+    if added:
+        conn.commit()
+        log.info(
+            "added %d column(s): %s",
+            len(added),
+            ", ".join(added),
+            extra={"event": "schema_migrated"},
+        )
+    return added
+
+
 def create_tables(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
     conn.commit()
+    add_missing_columns(conn)
 
 
 def run_hash(run: Run) -> str:

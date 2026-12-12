@@ -16,7 +16,8 @@ from agentdoctor.logging_setup import get_logger
 log = get_logger("diagnose.token_survey")
 
 THRESHOLDS = (6_000, 8_000, 16_000, 32_000)
-SURVEY_SETS = ("promptdev", "routerfit", "testB", "testA")
+# `val` is in the list because DEC-065's acceptance check is "zero over-cap on Test A and val".
+SURVEY_SETS = ("promptdev", "routerfit", "testB", "testA", "val")
 
 
 @dataclass
@@ -26,6 +27,22 @@ class SetTokens:
     name: str
     tokens: list[int] = field(default_factory=list)
     run_ids: list[str] = field(default_factory=list)
+    # DEC-065: the same prompts after the cap and trim.
+    trimmed_tokens: list[int] = field(default_factory=list)
+    n_trimmed_prompts: int = 0
+    steps_dropped: int = 0
+
+    def over_cap(self, cap: int) -> int:
+        """How many prompts are still over `cap` after trimming. DEC-065 requires 0."""
+        return sum(1 for value in self.trimmed_tokens if value > cap)
+
+    @property
+    def trimmed_max(self) -> int:
+        return max(self.trimmed_tokens) if self.trimmed_tokens else 0
+    # DEC-065: the same prompts after the cap and trim are applied.
+    trimmed_tokens: list[int] = field(default_factory=list)
+    n_trimmed_prompts: int = 0
+    steps_dropped: int = 0
 
     @property
     def n(self) -> int:
@@ -63,17 +80,26 @@ def survey_sets(
     sets: tuple[str, ...] = SURVEY_SETS,
     db_path: Path | None = None,
     splits_dir: Path | None = None,
+    with_trim: bool = True,
 ) -> dict[str, SetTokens]:
-    """Count prompt tokens for every run in each set."""
+    """Count prompt tokens for every run in each set, before and after the DEC-065 trim."""
     import tiktoken
 
     from agentdoctor.baselines.run_baselines import load_runs_for_set
     from agentdoctor.data import db
-    from agentdoctor.diagnose.diagnoser import build_messages, load_fewshot, load_prompt
+    from agentdoctor.diagnose.diagnoser import (
+        build_messages,
+        capped_messages,
+        load_fewshot,
+        load_prompt,
+    )
 
     encoder = tiktoken.get_encoding("o200k_base")
     prompt = load_prompt()
     fewshot = load_fewshot()
+
+    def count(messages: list[dict[str, str]]) -> int:
+        return len(encoder.encode_ordinary("\n".join(str(m["content"]) for m in messages)))
 
     results: dict[str, SetTokens] = {}
     with db.open_db(db_path) as conn:
@@ -81,9 +107,13 @@ def survey_sets(
             bucket = SetTokens(name=name)
             for run in load_runs_for_set(conn, name, splits_dir=splits_dir):
                 messages = build_messages(run, prompt=prompt, fewshot=fewshot)
-                text = "\n".join(str(message["content"]) for message in messages)
-                bucket.tokens.append(len(encoder.encode_ordinary(text)))
+                bucket.tokens.append(count(messages))
                 bucket.run_ids.append(run.run_id)
+                if with_trim:
+                    capped, trim = capped_messages(conn, run, prompt=prompt, fewshot=fewshot)
+                    bucket.trimmed_tokens.append(count(capped))
+                    bucket.n_trimmed_prompts += int(trim.trimmed)
+                    bucket.steps_dropped += trim.n_trimmed
             results[name] = bucket
             log.info(
                 "%s: %d runs, median %.0f, p90 %.0f tokens",
@@ -121,6 +151,30 @@ def render_section(results: dict[str, SetTokens]) -> list[str]:
         add(
             f"| {bucket.name} | {bucket.n} | {bucket.median:,.0f} | {bucket.p90:,.0f} | "
             f"{bucket.maximum:,} | {counts} |"
+        )
+    add("")
+
+    from agentdoctor.diagnose.trim import CAP_ESTIMATED_TOKENS, CAP_METERED_TOKENS
+
+    add(f"### After the DEC-065 trim (cap {CAP_ESTIMATED_TOKENS:,} estimated / "
+        f"{CAP_METERED_TOKENS:,} metered tokens)")
+    add("")
+    add(
+        "The same prompts, rebuilt through the cap. **The acceptance check is that `over cap` is "
+        "0 on Test A and val**: a prompt still over the cap would be refused by Groq however "
+        "long we waited. Steps are dropped farthest-from-the-top-k first, and the scorer's top-k "
+        "steps are never dropped."
+    )
+    add("")
+    add("| set | runs | trimmed prompts | steps dropped | max after | over cap |")
+    add("|---|---:|---:|---:|---:|---:|")
+    for bucket in results.values():
+        if not bucket.trimmed_tokens:
+            continue
+        add(
+            f"| {bucket.name} | {bucket.n} | {bucket.n_trimmed_prompts} "
+            f"({bucket.n_trimmed_prompts / max(bucket.n, 1):.0%}) | {bucket.steps_dropped:,} | "
+            f"{bucket.trimmed_max:,} | **{bucket.over_cap(CAP_ESTIMATED_TOKENS)}** |"
         )
     add("")
 

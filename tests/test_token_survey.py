@@ -22,7 +22,8 @@ def bucket(values: list[int], name: str = "promptdev") -> SetTokens:
 
 def test_thresholds_and_sets_match_the_brief() -> None:
     assert THRESHOLDS == (6_000, 8_000, 16_000, 32_000)
-    assert SURVEY_SETS == ("promptdev", "routerfit", "testB", "testA")
+    # `val` joined the list for DEC-065's acceptance check ("0 over-cap on Test A and val").
+    assert SURVEY_SETS == ("promptdev", "routerfit", "testB", "testA", "val")
 
 
 def test_counts_above_each_threshold() -> None:

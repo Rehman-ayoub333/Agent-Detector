@@ -32,6 +32,13 @@ log = get_logger("eval.strong_plan")
 SURVEY_FOR_PLAN = ("promptdev", "routerfit", "testA", "testB")
 
 
+def _median(values: list[int]) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    return float(ordered[len(ordered) // 2])
+
+
 @dataclass
 class Measured:
     """Per-call token usage measured from the ledger for one model."""
@@ -150,9 +157,16 @@ def build_profiles(
     buckets = survey if survey is not None else survey_sets(
         sets=SURVEY_FOR_PLAN, splits_dir=splits_dir
     )
-    # The median is the right centre here: the survey's own distribution is right-skewed by a
-    # handful of very long traces, and the mean would price every call as if it were one of them.
-    estimated_by_set = {name: float(bucket.median) for name, bucket in buckets.items()}
+    # Two choices here, both deliberate:
+    #
+    # * the **median**, because the survey's distribution is right-skewed by a handful of very
+    #   long traces and the mean would price every call as if it were one of them;
+    # * the **post-trim** size where the survey measured one, because after DEC-065 that is the
+    #   prompt actually sent — pricing the untrimmed size would overstate Test A in particular.
+    estimated_by_set = {
+        name: float(_median(bucket.trimmed_tokens) if bucket.trimmed_tokens else bucket.median)
+        for name, bucket in buckets.items()
+    }
 
     cheap = measure(conn, cheap_model)
     strong = measure(conn, strong_model)
@@ -240,7 +254,10 @@ def format_projection(
         )
     lines.append("")
 
-    lines.append("Median prompt tokens per set (local estimate, before calibration):")
+    lines.append(
+        "Median prompt tokens per set (local estimate after the DEC-065 trim, "
+        "before calibration):"
+    )
     for name in SURVEY_FOR_PLAN:
         if name in estimated_by_set:
             lines.append(f"  {name:<10} {estimated_by_set[name]:>8,.0f}")

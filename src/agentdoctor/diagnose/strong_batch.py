@@ -34,6 +34,8 @@ class StrongResult:
     output_tokens: int = 0
     list_usd: float = 0.0
     paid_usd: float = 0.0
+    trimmed: bool = False
+    n_trimmed: int = 0
     error: str | None = None
 
     @property
@@ -58,6 +60,10 @@ class StrongBatchOutcome:
         return sum(1 for result in self.results if result.abstained)
 
     @property
+    def n_trimmed_prompts(self) -> int:
+        return sum(1 for result in self.results if result.trimmed)
+
+    @property
     def n_fallback(self) -> int:
         return sum(1 for result in self.results if result.transport == "standard")
 
@@ -80,23 +86,38 @@ class StrongBatchOutcome:
 def build_items(
     runs: list[Run],
     *,
+    conn: sqlite3.Connection | None = None,
     prompt: Any = None,
     fewshot: list[dict[str, str]] | None = None,
     view: str = "full",
-) -> list[BatchItem]:
-    """One batch item per run, carrying the prompt `diagnose_run` would have sent."""
-    from agentdoctor.diagnose.diagnoser import build_messages, load_fewshot, load_prompt
+) -> tuple[list[BatchItem], dict[str, Any]]:
+    """One batch item per run, carrying exactly the prompt `diagnose_run` would have sent.
+
+    That includes the DEC-065 cap and trim: the strong arm is capped identically to the cheap one,
+    because otherwise A1 and A2 would not be answering the same question (RQ2).
+    """
+    from agentdoctor.diagnose.diagnoser import capped_messages, load_fewshot, load_prompt
 
     prompt = load_prompt() if prompt is None else prompt
     fewshot = load_fewshot() if fewshot is None else fewshot
-    return [
-        BatchItem(
-            custom_id=run.run_id,
-            messages=build_messages(run, prompt=prompt, fewshot=fewshot, view=view),
-            run_id=run.run_id,
+
+    items: list[BatchItem] = []
+    trims: dict[str, Any] = {}
+    for run in runs:
+        messages, trim = capped_messages(
+            conn, run, prompt=prompt, fewshot=fewshot, view=view
         )
-        for run in runs
-    ]
+        trims[run.run_id] = trim
+        items.append(
+            BatchItem(
+                custom_id=run.run_id,
+                messages=messages,
+                run_id=run.run_id,
+                trimmed=trim.trimmed,
+                n_trimmed=trim.n_trimmed,
+            )
+        )
+    return items, trims
 
 
 def run_strong_batch(
@@ -116,7 +137,7 @@ def run_strong_batch(
     model, provider, params = model_for_role(role)
     prompt = load_prompt()
     fewshot = load_fewshot()
-    items = build_items(runs, prompt=prompt, fewshot=fewshot, view=view)
+    items, trims = build_items(runs, conn=conn, prompt=prompt, fewshot=fewshot, view=view)
 
     runner = runner or AnthropicBatchRunner(conn)
     arguments: dict[str, Any] = {
@@ -179,6 +200,8 @@ def run_strong_batch(
                 output_tokens=record.output_tokens if record else 0,
                 list_usd=record.list_price_usd if record and not item_outcome.cached else 0.0,
                 paid_usd=record.billed_usd if record and not item_outcome.cached else 0.0,
+                trimmed=trims[item_run.run_id].trimmed,
+                n_trimmed=trims[item_run.run_id].n_trimmed,
                 error=item_outcome.error,
             )
         )
@@ -219,6 +242,7 @@ def format_smoke(outcome: StrongBatchOutcome) -> str:
         f"({outcome.served_from_cache} from cache)",
         f"statuses:   {outcome.counts}",
         f"fallbacks:  {outcome.n_fallback}",
+        f"trimmed:    {outcome.n_trimmed_prompts} prompt(s) (DEC-065)",
         f"cost:       list ${outcome.list_usd:.6f}, paid ${outcome.paid_usd:.6f}",
         "",
     ]

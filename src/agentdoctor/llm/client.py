@@ -77,6 +77,9 @@ class CallRecord:
     attempts: int = 1
     error: str | None = None
     repairs: int = 0
+    # DEC-065: was this call's prompt trimmed to the token cap, and by how many steps?
+    trimmed: bool = False
+    n_trimmed: int = 0
 
     @property
     def ok(self) -> bool:
@@ -260,6 +263,7 @@ class LlmClient:
         params: dict[str, Any] | None = None,
         provider: str | None = None,
         free_tier: bool | None = None,
+        trim: Any = None,
     ) -> tuple[Any, CallRecord]:
         """Run one completion. Returns `(parsed_json_or_None, CallRecord)`.
 
@@ -330,6 +334,7 @@ class LlmClient:
             run_id=run_id,
             free_tier=free_tier,
             key=key,
+            trim=trim,
         )
 
     def _call_with_retries(
@@ -345,8 +350,13 @@ class LlmClient:
         run_id: str | None,
         free_tier: bool,
         key: str,
+        trim: Any = None,
     ) -> tuple[Any, CallRecord]:
         impl = self.provider(provider)
+        # DEC-065: carried onto every row this call writes, so the ledger says which answers were
+        # produced from a trimmed prompt.
+        trimmed = bool(getattr(trim, "trimmed", False))
+        n_trimmed = int(getattr(trim, "n_trimmed", 0))
         attempt = 0
         repairs = 0
         current = list(messages)
@@ -436,6 +446,8 @@ class LlmClient:
                         repairs,
                         error=str(exc),
                         response_json=response.text[:4000],
+                        trimmed=trimmed,
+                        n_trimmed=n_trimmed,
                     )
                 )
                 if repairs < MAX_JSON_REPAIRS:
@@ -463,6 +475,8 @@ class LlmClient:
                     repairs,
                     error=str(exc),
                     response_json=response.text[:4000],
+                    trimmed=trimmed,
+                    n_trimmed=n_trimmed,
                 )
                 return None, record
 
@@ -482,6 +496,8 @@ class LlmClient:
                 response_json=json.dumps(parsed, ensure_ascii=False)
                 if schema is not None
                 else str(parsed),
+                trimmed=trimmed,
+                n_trimmed=n_trimmed,
             )
             self._store(record)
             log.info(
@@ -515,6 +531,8 @@ class LlmClient:
             attempt,
             repairs,
             error=str(last_error) if last_error else "exhausted retries",
+            trimmed=trimmed,
+            n_trimmed=n_trimmed,
         )
         return None, record
 
@@ -537,6 +555,8 @@ class LlmClient:
         *,
         error: str | None = None,
         response_json: str = "",
+        trimmed: bool = False,
+        n_trimmed: int = 0,
     ) -> CallRecord:
         return CallRecord(
             call_id=uuid.uuid4().hex,
@@ -559,6 +579,8 @@ class LlmClient:
             attempts=attempt,
             repairs=repairs,
             error=error,
+            trimmed=trimmed,
+            n_trimmed=n_trimmed,
         )
 
     def _log_failure(

@@ -13,9 +13,11 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 
+from agentdoctor.diagnose.trim import CAP_ESTIMATED_TOKENS, TrimInfo, plan_trim
 from agentdoctor.diagnose.view import build_diagnoser_input
 from agentdoctor.llm.client import CallRecord, LlmClient
 from agentdoctor.logging_setup import get_logger
@@ -102,11 +104,12 @@ def build_messages(
     prompt: PromptTemplate | None = None,
     fewshot: list[dict[str, str]] | None = None,
     view: str = "full",
+    drop: Collection[int] = (),
 ) -> list[dict[str, str]]:
-    """Assemble the chat messages for one run."""
+    """Assemble the chat messages for one run. `drop` applies a DEC-065 trim."""
     prompt = load_prompt() if prompt is None else prompt
     fewshot = load_fewshot() if fewshot is None else fewshot
-    fields = build_diagnoser_input(run, view=view)
+    fields = build_diagnoser_input(run, view=view, drop=drop)
 
     def fill(template: str) -> str:
         return (
@@ -122,6 +125,140 @@ def build_messages(
         {"role": "system", "content": fill(prompt.system)},
         {"role": "user", "content": fill(prompt.user)},
     ]
+
+
+def build_messages_capped(
+    run: Run,
+    *,
+    prompt: PromptTemplate | None = None,
+    fewshot: list[dict[str, str]] | None = None,
+    view: str = "full",
+    cap_tokens: int = CAP_ESTIMATED_TOKENS,
+    protected: Collection[int] = (),
+) -> tuple[list[dict[str, str]], TrimInfo]:
+    """Build the prompt and trim it to `cap_tokens` if it is over (DEC-065).
+
+    The cap is measured in the same unit as the pacer and the size survey — our local `o200k`
+    estimate of the messages — so the three cannot disagree about whether a prompt fits.
+
+    The planner works from per-step token costs measured **once**, then the result is verified by
+    one exact measurement of the assembled prompt; tokenization is not quite additive, so if the
+    estimate was optimistic the loop drops further steps until the real figure fits. That keeps
+    the common case (no trim) at one measurement and the worst case still exact.
+    """
+    prompt = load_prompt() if prompt is None else prompt
+    fewshot = load_fewshot() if fewshot is None else fewshot
+
+    messages = build_messages(run, prompt=prompt, fewshot=fewshot, view=view)
+    before = LlmClient.estimate_input_tokens(messages)
+    info = TrimInfo(tokens_before=before, tokens_after=before, cap=cap_tokens)
+    info.kept_protected = sorted(set(protected))
+    if before <= cap_tokens:
+        return messages, info
+
+    from agentdoctor.diagnose.view import render_step
+
+    # Everything that is not a step: the template, the few-shot block, the task, the agents.
+    every_step = [step.idx for step in run.steps]
+    empty = build_messages(run, prompt=prompt, fewshot=fewshot, view=view, drop=every_step)
+    overhead = LlmClient.estimate_input_tokens(empty)
+    step_tokens = {
+        step.idx: LlmClient.estimate_input_tokens(
+            [{"role": "user", "content": render_step(step)}]
+        )
+        for step in run.steps
+    }
+    indices = [step.idx for step in run.steps]
+
+    dropped = plan_trim(
+        step_indices=indices,
+        step_tokens=step_tokens,
+        protected=set(info.kept_protected),
+        overhead_tokens=overhead,
+        cap_tokens=cap_tokens,
+    )
+    messages = build_messages(run, prompt=prompt, fewshot=fewshot, view=view, drop=dropped)
+    after = LlmClient.estimate_input_tokens(messages)
+
+    # Exact check: keep dropping, farthest-first, until the real measurement fits.
+    remaining = [
+        idx
+        for idx in sorted(
+            (i for i in indices if i not in set(dropped) and i not in set(info.kept_protected)),
+            key=lambda i: (
+                -min((abs(i - a) for a in info.kept_protected), default=0),
+                -i,
+            ),
+        )
+    ]
+    while after > cap_tokens and remaining:
+        dropped.append(remaining.pop(0))
+        dropped.sort()
+        messages = build_messages(run, prompt=prompt, fewshot=fewshot, view=view, drop=dropped)
+        after = LlmClient.estimate_input_tokens(messages)
+
+    info.dropped = sorted(dropped)
+    info.n_trimmed = len(info.dropped)
+    info.trimmed = info.n_trimmed > 0
+    info.tokens_after = after
+
+    if after > cap_tokens:
+        # Only reachable when the protected steps alone exceed the cap. Said out loud rather
+        # than silently sending a prompt that will 413.
+        log.warning(
+            "run %s is still %d tokens over the %d cap with only its protected steps left",
+            run.run_id,
+            after - cap_tokens,
+            cap_tokens,
+            extra={"event": "trim_insufficient", "run_id": run.run_id},
+        )
+    else:
+        log.info(
+            "trimmed %s: %d -> %d tokens, %d step(s) dropped",
+            run.run_id,
+            before,
+            after,
+            info.n_trimmed,
+            extra={"event": "trimmed", "run_id": run.run_id},
+        )
+    return messages, info
+
+
+def capped_messages(
+    conn: sqlite3.Connection | None,
+    run: Run,
+    *,
+    prompt: PromptTemplate | None = None,
+    fewshot: list[dict[str, str]] | None = None,
+    view: str = "full",
+    cap_tokens: int = CAP_ESTIMATED_TOKENS,
+    scorer_version: str = "v1",
+) -> tuple[list[dict[str, str]], TrimInfo]:
+    """The prompt every arm sends: built, then trimmed to the cap if it is over (DEC-065).
+
+    **One function for both arms on purpose.** The cap exists because of Groq's 8,000 TPM limit,
+    but applying it to the cheap arm only would mean A1 and A2 were answering different questions,
+    and RQ2's cheap-vs-strong comparison would measure the prompt difference instead of the models.
+
+    The steps protected from trimming are the scorer's top-k, with `k` relative to the trace
+    length (DEC-067). Without a database connection, or for a run the scorer has not scored, there
+    are no protected steps and `plan_trim` falls back to anchoring on the end of the trace.
+    """
+    from agentdoctor.diagnose.trim import relative_k_for, top_k_steps
+
+    protected: list[int] = []
+    if conn is not None:
+        protected = top_k_steps(
+            conn, run.run_id, relative_k_for(run), scorer_version=scorer_version
+        )
+    return build_messages_capped(
+        run,
+        prompt=prompt,
+        fewshot=fewshot,
+        view=view,
+        cap_tokens=cap_tokens,
+        protected=protected,
+    )
 
 
 @dataclass
@@ -148,10 +285,22 @@ def diagnose_run(
     prompt: PromptTemplate | None = None,
     fewshot: list[dict[str, str]] | None = None,
     view: str = "full",
+    conn: sqlite3.Connection | None = None,
 ) -> DiagnosisResult:
-    """One Diagnoser call. An unusable answer becomes an abstain, which scores as wrong."""
+    """One Diagnoser call. An unusable answer becomes an abstain, which scores as wrong.
+
+    `conn` lets the prompt be capped and trimmed per DEC-065, using the scorer's top-k steps as
+    the protected set. It defaults to the client's own connection, so every arm is capped
+    identically without the caller having to remember to ask for it.
+    """
     prompt = load_prompt() if prompt is None else prompt
-    messages = build_messages(run, prompt=prompt, fewshot=fewshot, view=view)
+    messages, trim = capped_messages(
+        conn if conn is not None else getattr(client, "conn", None),
+        run,
+        prompt=prompt,
+        fewshot=fewshot,
+        view=view,
+    )
 
     parsed, record = client.complete(
         role=role,
@@ -160,6 +309,7 @@ def diagnose_run(
         seed=seed,
         purpose=purpose,
         run_id=run.run_id,
+        trim=trim,
     )
 
     diagnosis = Diagnosis(abstain=True)

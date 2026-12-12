@@ -138,8 +138,9 @@ def store(conn: sqlite3.Connection, record: Any) -> None:
         INSERT OR IGNORE INTO llm_calls (
             call_id, cache_key, provider, model, purpose, run_id, seed,
             input_tokens, output_tokens, thinking_tokens,
-            list_price_usd, billed_usd, free_tier, latency_ms, status, created_at, response_json
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            list_price_usd, billed_usd, free_tier, latency_ms, status, created_at, response_json,
+            trimmed, n_trimmed
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """,
         (
             record.call_id,
@@ -159,6 +160,8 @@ def store(conn: sqlite3.Connection, record: Any) -> None:
             record.status,
             record.created_at,
             payload,
+            int(getattr(record, "trimmed", False)),  # DEC-065
+            int(getattr(record, "n_trimmed", 0)),
         ),
     )
     conn.commit()

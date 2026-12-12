@@ -61,6 +61,9 @@ class BatchItem:
     messages: list[dict[str, Any]]
     run_id: str | None = None
     seed: int | None = None
+    # DEC-065: set when this item's prompt was trimmed to the token cap.
+    trimmed: bool = False
+    n_trimmed: int = 0
 
 
 @dataclass
@@ -511,6 +514,8 @@ class AnthropicBatchRunner:
             created_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             response_json=response_json,
             error=error,
+            trimmed=item.trimmed,  # DEC-065
+            n_trimmed=item.n_trimmed,
         )
 
     def _cached_record(
@@ -535,6 +540,8 @@ class AnthropicBatchRunner:
             created_at=hit.created_at,
             response_json=hit.response_json,
             cached=True,
+            trimmed=item.trimmed,
+            n_trimmed=item.n_trimmed,
         )
 
     def _store(self, record: CallRecord) -> None:
