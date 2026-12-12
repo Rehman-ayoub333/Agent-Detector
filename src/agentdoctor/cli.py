@@ -109,6 +109,13 @@ def _cmd_build_fewshot(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_promptdev_report(_args: argparse.Namespace) -> int:
+    from agentdoctor.eval.prompt_dev import build_report
+
+    print(f"report: {build_report()}")
+    return 0
+
+
 def _cmd_pilot(args: argparse.Namespace) -> int:
     from agentdoctor.eval.cost_pilot import main_pilot
 
@@ -212,6 +219,11 @@ def build_parser() -> argparse.ArgumentParser:
         "fewshot", help="build prompts/fewshot_wwp_train.json from the train split"
     )
     p.set_defaults(func=_cmd_build_fewshot)
+
+    p = arms_sub.add_parser(
+        "report", help="rebuild reports/prompt_dev.md from the ledger; makes no calls"
+    )
+    p.set_defaults(func=_cmd_promptdev_report)
 
     p = sub.add_parser("pilot", help="token/cost pilot on prompt-dev + reports/cost_pilot.md")
     p.add_argument("--dry-run", action="store_true", help="print projected cost, call nothing")

@@ -73,7 +73,22 @@ def load_runs_for_set(conn: sqlite3.Connection, name: str, *, splits_dir: Path |
         run_ids = read_split(name, splits_dir)
         if not run_ids and name == "testA":
             run_ids = db.run_ids(conn, split="testA")
-    return [db.read_run(conn, run_id) for run_id in run_ids]
+
+    # A split file is the record of membership, but the database may hold a subset of it — after
+    # a `--limit` build, or in a test using a temporary database. Skip what is absent and say how
+    # much, rather than dying on a KeyError part-way through a report.
+    present = set(db.run_ids(conn))
+    missing = [run_id for run_id in run_ids if run_id not in present]
+    if missing:
+        log.warning(
+            "%s: %d of %d run ids from the split file are not in the database (e.g. %s)",
+            name,
+            len(missing),
+            len(run_ids),
+            missing[0],
+            extra={"event": "split_ids_missing"},
+        )
+    return [db.read_run(conn, run_id) for run_id in run_ids if run_id in present]
 
 
 def to_prediction(
