@@ -290,11 +290,12 @@ def _rate_limit_section() -> list[str]:
         "",
         "1. The two oversized prompt-dev traces (8,048 and 8,310 tokens) are **permanently "
         "unservable** on this tier, which is why the bigger output budget did not rescue them.",
-        "2. **`pacing_seconds.groq = 2.0` is too fast for this limit.** At ~3,000 tokens per "
-        "prompt, 8,000 TPM allows about 2.6 calls per minute, i.e. roughly 23 s apart. This run "
-        "survived only because the model's own ~25 s latency paced it by accident. A "
-        "token-aware pacer, or a larger interval, is the real fix — flagged rather than changed, "
-        "because the 2.0 came from DEC-061.",
+        "2. **`pacing_seconds.groq = 2.0` was far too fast for this limit — now fixed by "
+        "DEC-066.** At ~3,000 tokens per prompt, 8,000 TPM allows about 2.6 calls per minute, "
+        "i.e. roughly 23 s apart. This run survived only because the model's own ~25 s latency "
+        "paced it by accident. The pacer is now **token-aware**: it waits until the tokens "
+        "requested in the last 60 s plus this request fit the budget, which is the quantity "
+        "Groq actually meters.",
         "",
         "### Gemini's free tier is 20 requests per day",
         "",

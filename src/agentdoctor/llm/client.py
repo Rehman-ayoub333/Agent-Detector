@@ -19,6 +19,7 @@ import re
 import sqlite3
 import time
 import uuid
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -41,6 +42,7 @@ MAX_ATTEMPTS = 8  # 429 / 5xx attempts (DEC-061, raised from the 5 in 04 §4.1 p
 MAX_JSON_REPAIRS = 1  # DEC-034
 BACKOFF_BASE_SECONDS = 2.0
 MAX_BACKOFF_SECONDS = 120.0  # DEC-061, raised from 60
+TPM_WINDOW_SECONDS = 60.0  # DEC-066: the window a tokens-per-minute budget is measured over
 
 REPAIR_REMINDER = (
     "Your previous reply was not valid JSON matching the required schema. "
@@ -114,6 +116,10 @@ class LlmClient:
     use_cache: bool = True
     pacing: dict[str, float] | None = None
     _last_call_at: dict[str, float] = field(default_factory=dict, repr=False)
+    # provider -> (timestamp, tokens requested) for the last TPM_WINDOW_SECONDS (DEC-066)
+    _token_window: dict[str, deque[tuple[float, int]]] = field(
+        default_factory=dict, repr=False
+    )
 
     def __post_init__(self) -> None:
         if self.guard is None:
@@ -126,17 +132,29 @@ class LlmClient:
             self.providers[name] = provider_for(name)
         return self.providers[name]
 
-    def pace(self, provider: str) -> float:
-        """Wait so consecutive calls to one provider are at least `pacing_seconds` apart.
+    def pace(self, provider: str, requested_tokens: int = 0) -> float:
+        """Wait, if needed, before calling `provider`. Returns the seconds actually slept.
 
-        DEC-061. Gemini's free tier throttles per minute, and the M1 pilot burned its retry
-        budget on 429s that were entirely predictable. Spacing the calls out front is cheaper
-        than backing off after the fact.
+        Two mechanisms, chosen by what `configs/models.yaml` defines for the provider:
 
-        `clock` and `sleep` are injected, so tests exercise the arithmetic without waiting.
-        Returns the seconds actually slept, which is what the test asserts on.
+        * **`<provider>_tpm`** — a **tokens-per-minute budget** (DEC-066, replacing DEC-061's
+          fixed `groq: 2.0`). The call waits until `tokens requested in the last 60 s +
+          this request <= tpm`, where *requested* = input tokens + `max_output_tokens`. That is
+          the quantity Groq actually meters: its own 413 says "tokens per minute (TPM): Limit
+          8000, Requested 8809". A fixed gap is the wrong unit — at ~3,000 tokens a prompt, 2.0 s
+          permits roughly ten times the allowed rate, and the M1 run only stayed under the limit
+          because the model's own ~25 s latency paced it by accident.
+        * **`<provider>`** — a plain minimum gap in seconds, kept for any provider that
+          rate-limits by request count rather than tokens.
+
+        `clock` and `sleep` are injected, so the tests exercise the arithmetic without waiting.
         """
-        interval = (self.pacing or {}).get(provider, 0.0)
+        pacing = self.pacing or {}
+        tpm = pacing.get(f"{provider}_tpm", 0.0)
+        if tpm > 0:
+            return self._pace_by_tokens(provider, requested_tokens, tpm)
+
+        interval = pacing.get(provider, 0.0)
         if interval <= 0:
             return 0.0
 
@@ -150,6 +168,64 @@ class LlmClient:
                 waited = remaining
                 now = now + remaining
         self._last_call_at[provider] = now
+        return waited
+
+    def _pace_by_tokens(self, provider: str, requested: int, tpm: float) -> float:
+        """Hold the last 60 s of requested tokens at or under `tpm` (DEC-066)."""
+        requested = max(0, int(requested))
+        window = self._token_window.setdefault(provider, deque())
+        now = self.clock()
+
+        def prune(at: float) -> None:
+            while window and window[0][0] <= at - TPM_WINDOW_SECONDS:
+                window.popleft()
+
+        prune(now)
+        used = sum(tokens for _, tokens in window)
+
+        waited = 0.0
+        if requested > tpm:
+            # One request alone cannot fit the budget, so no amount of waiting makes it legal.
+            # Draining the window is the most it is possible to do; the call then fails at the
+            # provider and is logged. DEC-065's prompt cap is what actually prevents this.
+            if window:
+                delay = window[0][0] + TPM_WINDOW_SECONDS - now
+                if delay > 0:
+                    self.sleep(delay)
+                    waited = delay
+                    now += delay
+                window.clear()
+            log.warning(
+                "one request asks for %d tokens, over the %.0f TPM budget: it cannot be paced "
+                "into the limit and will fail at the provider",
+                requested,
+                tpm,
+                extra={"event": "tpm_unservable", "provider": provider},
+            )
+        else:
+            # Wait only as long as the oldest entries need to age out of the window.
+            while window and used + requested > tpm:
+                oldest_at, oldest_tokens = window[0]
+                delay = oldest_at + TPM_WINDOW_SECONDS - now
+                if delay > 0:
+                    self.sleep(delay)
+                    waited += delay
+                    now += delay
+                window.popleft()
+                used -= oldest_tokens
+                prune(now)
+                used = sum(tokens for _, tokens in window)
+
+        window.append((now, requested))
+        self._last_call_at[provider] = now
+        if waited:
+            log.info(
+                "paced %.1fs to stay inside %.0f tokens/min (requested %d)",
+                waited,
+                tpm,
+                requested,
+                extra={"event": "tpm_paced", "provider": provider},
+            )
         return waited
 
     # ------------------------------------------------------------------ helpers
@@ -276,9 +352,14 @@ class LlmClient:
         current = list(messages)
         last_error: Exception | None = None
 
+        max_output = int(params.get("max_output_tokens", 800))
+
         while attempt < MAX_ATTEMPTS:
             attempt += 1
-            self.pace(provider)  # DEC-061: space calls out before the provider throttles us
+            # DEC-066: *requested* is what the provider meters — input plus the output budget it
+            # has to reserve — and it is recomputed per attempt, because a repair retry appends a
+            # reminder message and so asks for more than the first attempt did.
+            self.pace(provider, self.estimate_input_tokens(current) + max_output)
             started = time.perf_counter()
             try:
                 response = impl.complete(
