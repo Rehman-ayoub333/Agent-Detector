@@ -264,6 +264,63 @@ def train_ranker(
     )
 
 
+def train_ranker_on_features(
+    train: pd.DataFrame,
+    val: pd.DataFrame,
+    point: GridPoint,
+    features: tuple[str, ...],
+    *,
+    version: str = "v1",
+    seed: int = SEED,
+    n_estimators: int = MAX_ESTIMATORS,
+) -> TrainedScorer:
+    """Same ranker, restricted to a subset of the features (M2 S1).
+
+    Used for the shift-risk check: a model given only the length features shows how much of the
+    full model's score is explained by trace shape rather than by what the steps say.
+    """
+    import lightgbm as lgb
+
+    train_rows = trainable(train)
+    val_rows = trainable(val)
+    columns = list(features)
+
+    model = lgb.LGBMRanker(
+        objective="lambdarank",
+        metric="ndcg",
+        n_estimators=n_estimators,
+        random_state=seed,
+        verbose=-1,
+        **point.as_params(),
+    )
+    started = time.perf_counter()
+    model.fit(
+        train_rows[columns].to_numpy(),
+        train_rows["y"].to_numpy(),
+        group=_group_sizes(train_rows),
+        eval_X=val_rows[columns].to_numpy(),
+        eval_y=val_rows["y"].to_numpy(),
+        eval_group=[_group_sizes(val_rows)],
+        eval_at=[NDCG_AT],
+        callbacks=[lgb.early_stopping(50, verbose=False), lgb.log_evaluation(0)],
+    )
+    elapsed = time.perf_counter() - started
+
+    score = model.best_score_.get("valid_0", {}).get(f"ndcg@{NDCG_AT}")
+    return TrainedScorer(
+        kind="lgbm",
+        model=model,
+        params={**point.as_params(), "objective": "lambdarank", "features": columns},
+        best_iteration=model.best_iteration_,
+        val_ndcg=float(score) if score is not None else None,
+        train_seconds=elapsed,
+        n_train_runs=int(train_rows["run_id"].nunique()),
+        n_train_rows=len(train_rows),
+        feature_names=features,
+        version=version,
+    )
+
+
 @dataclass
 class GridResult:
     """The whole sweep, so the report can show what was tried, not just what won."""

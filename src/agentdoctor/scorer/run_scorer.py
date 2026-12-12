@@ -19,6 +19,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -69,6 +70,7 @@ class ScorerRun:
     total_seconds: float = 0.0
     peak_rss_mb: float = 0.0
     n_excluded_unscoreable: int = 0
+    shift: Any = None  # ShiftChecks, when --shift-checks is passed
 
 
 # --------------------------------------------------------------------------- baselines as rankings
@@ -126,6 +128,7 @@ def run_scorer_v1(
     db_path: Path | None = None,
     splits_dir: Path | None = None,
     limit: int | None = None,
+    shift_checks: bool = False,
 ) -> ScorerRun:
     """Train, evaluate, gate, score and report."""
     started = time.perf_counter()
@@ -206,6 +209,10 @@ def run_scorer_v1(
 
     save_scorer(result.logreg)
     save_scorer(result.best)
+
+    if shift_checks:
+        result.shift = run_shift_checks(result, train, val, db_path=db_path)
+
     result.total_seconds = time.perf_counter() - started
     return result
 
@@ -248,6 +255,201 @@ def _rankings_for(result: ScorerRun, name: str, val: pd.DataFrame, builder) -> l
         else scorer.predict(val)
     )
     return rank_runs(val, scores)
+
+
+# --------------------------------------------------------------------------- shift-risk checks
+
+
+@dataclass
+class ShiftChecks:
+    """S1-S3: how much of the scorer's success might be injection artefact (M2 part 5)."""
+
+    length_only: ScorerMetrics | None = None
+    full: ScorerMetrics | None = None
+    length_only_features: tuple[str, ...] = ()
+    relative_k: Any = None  # RelativeK
+    lengths: dict[str, Any] = field(default_factory=dict)  # name -> RunLengths
+
+    @property
+    def length_gap_at_3(self) -> float | None:
+        """Full recall@3 minus length-only recall@3, in points."""
+        if self.length_only is None or self.full is None:
+            return None
+        return (self.full.recall[3].point - self.length_only.recall[3].point) * 100
+
+
+def who_when_lengths(conn, subset: str) -> list[int]:
+    """Run lengths for one Who&When subset, from `runs.n_steps` only — no labels touched."""
+    rows = conn.execute(
+        "SELECT n_steps FROM runs WHERE source = 'who_when' AND subset = ?", (subset,)
+    )
+    return [int(row["n_steps"]) for row in rows]
+
+
+def run_shift_checks(
+    result: ScorerRun,
+    train: pd.DataFrame,
+    val: pd.DataFrame,
+    *,
+    db_path: Path | None = None,
+) -> ShiftChecks:
+    """S1 length-only model, S2 relative k, S3 Who&When run lengths. Val only, $0."""
+    from agentdoctor.scorer.evaluate import (
+        LENGTH_ONLY_FEATURES,
+        find_relative_k,
+        run_length_shape,
+    )
+    from agentdoctor.scorer.train import GridPoint, train_ranker_on_features
+
+    checks = ShiftChecks(length_only_features=LENGTH_ONLY_FEATURES)
+    guard_against_test_sets(val)
+
+    # ---- S1: the same ranker, length features only
+    best = result.best
+    point = GridPoint(
+        num_leaves=int(best.params["num_leaves"]),
+        learning_rate=float(best.params["learning_rate"]),
+        min_child_samples=int(best.params["min_child_samples"]),
+    )
+    length_model = train_ranker_on_features(train, val, point, LENGTH_ONLY_FEATURES)
+    length_scores = np.asarray(
+        length_model.model.predict(val[list(LENGTH_ONLY_FEATURES)].to_numpy()), dtype=np.float64
+    )
+    length_rankings = rank_runs(val, length_scores)
+    checks.length_only = evaluate_ranking(
+        length_rankings, system="lgbm-length-only", dataset="val"
+    )
+    checks.full = result.metrics.get("lgbm")
+
+    # ---- S2: relative k
+    full_rankings = rank_runs(val, best.predict(val))
+    checks.relative_k = find_relative_k(full_rankings)
+
+    # ---- S3: Who&When run lengths (no labels)
+    with db.open_db(db_path) as conn:
+        for subset in ("Algorithm-Generated", "Hand-Crafted"):
+            checks.lengths[subset] = run_length_shape(
+                who_when_lengths(conn, subset), subset, relative=checks.relative_k
+            )
+        wwp_val = val.groupby("run_id")["n_steps_run"].first().astype(int).tolist()
+        checks.lengths["WWP val (for comparison)"] = run_length_shape(
+            wwp_val, "WWP val (for comparison)", relative=checks.relative_k
+        )
+    return checks
+
+
+def render_shift_section(checks: ShiftChecks) -> list[str]:
+    """The "Shift-risk checks" section appended to `reports/scorer_v1.md`."""
+    out: list[str] = []
+    add = out.append
+
+    add("## 7. Shift-risk checks")
+    add("")
+    add(
+        "Three checks on how much of the scorer's validation success could be an artefact of how "
+        "Who&When Pro's faults were injected, rather than a signal that will survive on natural "
+        "failures. **Validation only, no API calls, and no test-set metric** (DEC-060)."
+    )
+    add("")
+
+    add("### S1 — how far do the length features alone get?")
+    add("")
+    if checks.length_only and checks.full:
+        named = "`, `".join(checks.length_only_features)
+        add(f"Same ranker and same hyper-parameters, restricted to `{named}`.")
+        add("")
+        add("| model | recall@1 | recall@3 |")
+        add("|---|---|---|")
+        add(
+            f"| length features only | {checks.length_only.recall[1].as_percent()} | "
+            f"{checks.length_only.recall[3].as_percent()} |"
+        )
+        add(
+            f"| **all 44 features** | {checks.full.recall[1].as_percent()} | "
+            f"{checks.full.recall[3].as_percent()} |"
+        )
+        add("")
+        gap = checks.length_gap_at_3
+        length_r3 = checks.length_only.recall[3].point
+        full_r3 = checks.full.recall[3].point
+        if gap is not None and gap < 10:
+            add(
+                f"**Plainly: this is a warning sign.** Three length features reach "
+                f"{length_r3:.1%} at recall@3, only {gap:.1f} points behind the full model's "
+                f"{full_r3:.1%}. Most of what the scorer knows is how long a step is, which is "
+                "exactly the kind of regularity fault injection creates and natural failures need "
+                "not share. Treat the headline numbers as an upper bound."
+            )
+        else:
+            add(
+                f"**The length features do not explain the result.** They reach {length_r3:.1%} "
+                f"at recall@3, {gap:.1f} points behind the full model's {full_r3:.1%}, so most of "
+                "the scorer's advantage comes from elsewhere — the semantic and rule features. "
+                "That is the better outcome of this check, though still not proof of transfer."
+            )
+    else:
+        add("Not computed.")
+    add("")
+
+    add("### S2 — a relative k instead of a fixed one")
+    add("")
+    relative = checks.relative_k
+    if relative is not None and relative.per_fraction:
+        add(
+            f"Smallest fraction r whose window `max(2, ceil(r x n))` still covers "
+            f"{relative.coverage_required:.0%} of the failures on validation:"
+        )
+        add("")
+        add("| r | recall |")
+        add("|---:|---|")
+        for fraction, recall in sorted(relative.per_fraction.items()):
+            marker = " ←" if relative.fraction == fraction else ""
+            add(f"| {fraction:.2f} | {recall:.1%}{marker} |")
+        add("")
+        if relative.found:
+            add(
+                f"**Chosen r = {relative.fraction:.2f}** at {relative.recall:.1%} recall. On the "
+                f"{relative.median_run_length:.0f}-step validation median that is a window of "
+                f"{relative.k_for(int(relative.median_run_length))} steps — but on a 60-step "
+                f"Who&When trace it becomes {relative.k_for(60)}, which a fixed k = 2 would never "
+                "widen to."
+            )
+        else:
+            add("**No fraction in the grid reached the coverage target.**")
+    else:
+        add("Not computed.")
+    add("")
+
+    add("### S3 — Who&When run lengths and what each filter width would keep")
+    add("")
+    if checks.lengths:
+        add("| subset | runs | median steps | p90 | max | kept at k=2 | kept at relative k |")
+        add("|---|---:|---:|---:|---:|---:|---:|")
+        for shape in checks.lengths.values():
+            add(
+                f"| {shape.name} | {shape.n_runs} | {shape.median:.0f} | {shape.p90:.0f} | "
+                f"{shape.maximum} | {shape.kept_fixed_k:.1%} | {shape.kept_relative_k:.1%} |"
+            )
+        add("")
+        add(
+            "Read from `runs.n_steps` only — no labels were touched. \"Kept\" is the share of a "
+            "trace the filtered view would retain, averaged over runs."
+        )
+        add("")
+        hand = checks.lengths.get("Hand-Crafted")
+        if hand is not None and hand.n_runs:
+            add(
+                f"**The mismatch is concrete.** A fixed k = 2 keeps {hand.kept_fixed_k:.1%} of a "
+                f"Hand-Crafted trace, whose median is {hand.median:.0f} steps and whose longest is "
+                f"{hand.maximum}. The validation median is 6 steps, so k = 2 was tuned on traces "
+                "an order of magnitude shorter than the ones it will be applied to. This is the "
+                "same train/test shift that put B0 below random on Who&When, arriving now as a "
+                "filter-width problem rather than an accuracy one."
+            )
+    else:
+        add("Not computed.")
+    add("")
+    return out
 
 
 # --------------------------------------------------------------------------- report
@@ -473,6 +675,10 @@ def render_report(result: ScorerRun) -> str:
             "route. Storing a score is not measuring accuracy, so this does not breach DEC-060."
         )
     add("")
+
+    if result.shift is not None:
+        out.extend(render_shift_section(result.shift))
+
     return "\n".join(out) + "\n"
 
 
@@ -489,10 +695,15 @@ def main_scorer(
     rebuild_features: bool = True,
     limit: int | None = None,
     db_path: Path | None = None,
+    shift_checks: bool = False,
 ) -> ScorerRun:
     """`agentdoctor scorer run`."""
     result = run_scorer_v1(
-        version=version, rebuild_features=rebuild_features, limit=limit, db_path=db_path
+        version=version,
+        rebuild_features=rebuild_features,
+        limit=limit,
+        db_path=db_path,
+        shift_checks=shift_checks,
     )
 
     print("\n=== SCORER v1 (no LLM, $0) ===")
@@ -506,6 +717,15 @@ def main_scorer(
         )
     if result.gate:
         print(f"\ngate: {result.gate.summary()}")
+    if result.shift is not None:
+        checks = result.shift
+        if checks.length_only:
+            print(
+                f"S1 length-only recall@3 {checks.length_only.recall[3].point:.1%} "
+                f"(gap {checks.length_gap_at_3:+.1f} pts)"
+            )
+        if checks.relative_k is not None and checks.relative_k.found:
+            print(f"S2 relative k: r = {checks.relative_k.fraction:.2f}")
     path = write_report(result)
     print(f"report: {path}")
     return result

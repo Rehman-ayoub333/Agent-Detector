@@ -184,6 +184,103 @@ def recall_at_every_k(rankings: list[RunRanking], max_k: int = 20) -> dict[int, 
     }
 
 
+# --------------------------------------------------------------------------- shift-risk checks
+
+# S1: the three length features. If a model using only these gets close to the full one, the
+# scorer is mostly reading injection artefacts rather than the content of the failure.
+LENGTH_ONLY_FEATURES = ("n_chars", "n_lines", "chars_over_run_median")
+
+# S2: relative k is searched over this grid.
+RELATIVE_K_GRID = (0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50)
+
+
+@dataclass
+class RelativeK:
+    """S2: the smallest fraction of a run that still covers `coverage` of the failures."""
+
+    fraction: float | None = None
+    recall: float = 0.0
+    coverage_required: float = 0.90
+    per_fraction: dict[float, float] = field(default_factory=dict)
+    median_run_length: float = 0.0
+
+    @property
+    def found(self) -> bool:
+        return self.fraction is not None
+
+    def k_for(self, n_steps: int) -> int:
+        """`max(2, ceil(r x n))` — the width the filtered view would use for a run of `n_steps`."""
+        if self.fraction is None:
+            return 2
+        return max(2, math.ceil(self.fraction * n_steps))
+
+
+def find_relative_k(
+    rankings: list[RunRanking],
+    *,
+    coverage: float = 0.90,
+    grid: tuple[float, ...] = RELATIVE_K_GRID,
+) -> RelativeK:
+    """S2: smallest r in the grid with recall@max(2, ceil(r x n)) >= coverage.
+
+    A *relative* k adapts to run length, where a fixed k does not. That matters because Who&When's
+    traces are far longer than Who&When Pro's, so a k tuned on one is the wrong width on the other.
+    """
+    result = RelativeK(coverage_required=coverage)
+    if not rankings:
+        return result
+
+    result.median_run_length = float(np.median([r.n_steps for r in rankings]))
+    for fraction in grid:
+        hits = [
+            float(ranking.hit_at(max(2, math.ceil(fraction * ranking.n_steps))))
+            for ranking in rankings
+        ]
+        recall = float(np.mean(hits))
+        result.per_fraction[fraction] = recall
+        if result.fraction is None and recall >= coverage:
+            result.fraction = fraction
+            result.recall = recall
+    return result
+
+
+@dataclass
+class RunLengths:
+    """S3: run-length shape for one subset, read from `runs.n_steps` with no labels involved."""
+
+    name: str
+    n_runs: int = 0
+    median: float = 0.0
+    p90: float = 0.0
+    maximum: int = 0
+    kept_fixed_k: float = 0.0
+    kept_relative_k: float = 0.0
+
+
+def run_length_shape(
+    lengths: list[int], name: str, *, fixed_k: int = 2, relative: RelativeK | None = None
+) -> RunLengths:
+    """Describe run lengths and how much of a trace each filter width would keep.
+
+    "Kept" is the share of steps a filtered view would retain, averaged over runs. A fixed k keeps
+    a smaller and smaller share as traces get longer, which is exactly the mismatch S3 looks for.
+    """
+    shape = RunLengths(name=name, n_runs=len(lengths))
+    if not lengths:
+        return shape
+
+    ordered = sorted(lengths)
+    shape.median = float(np.median(ordered))
+    shape.p90 = float(ordered[min(len(ordered) - 1, int(0.9 * (len(ordered) - 1)))])
+    shape.maximum = int(ordered[-1])
+    shape.kept_fixed_k = float(np.mean([min(fixed_k, n) / n for n in lengths if n > 0]))
+    if relative is not None:
+        shape.kept_relative_k = float(
+            np.mean([min(relative.k_for(n), n) / n for n in lengths if n > 0])
+        )
+    return shape
+
+
 # --------------------------------------------------------------------------- the gate
 
 
