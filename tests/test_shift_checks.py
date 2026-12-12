@@ -189,3 +189,41 @@ def test_shift_section_includes_the_run_length_table() -> None:
     assert "Hand-Crafted" in text
     assert "kept at k=2" in text
     assert "no labels were touched" in text
+
+
+# --------------------------------------------------------------------------- DEC-067 / DEC-068
+
+
+def test_relative_k_is_the_decided_formula() -> None:
+    """DEC-067: k = max(2, ceil(0.10 * n_steps))."""
+    from agentdoctor.scorer.width import K_FLOOR, K_RATIO, relative_k
+
+    assert (K_RATIO, K_FLOOR) == (0.10, 2)
+    assert relative_k(6) == 2, "the floor keeps short traces identical to the old fixed width"
+    assert relative_k(10) == 2
+    assert relative_k(20) == 2
+    assert relative_k(21) == 3
+    assert relative_k(32) == 4, "Who&When Hand-Crafted median (S3)"
+    assert relative_k(123) == 13, "Who&When Hand-Crafted p90 (S3)"
+    assert relative_k(130) == 13
+
+
+def test_relative_k_never_exceeds_the_trace() -> None:
+    from agentdoctor.scorer.width import relative_k
+
+    assert relative_k(1) == 1
+    assert relative_k(2) == 2
+    assert relative_k(0) == 0
+
+
+def test_the_s2_search_and_the_production_width_cannot_drift() -> None:
+    """`RelativeK.k_for` must delegate to the adopted width, not re-implement it."""
+    from agentdoctor.scorer.evaluate import RelativeK
+    from agentdoctor.scorer.width import K_RATIO, relative_k
+
+    found = RelativeK(fraction=K_RATIO)
+    for n_steps in (1, 6, 10, 32, 60, 123):
+        assert found.k_for(n_steps) == relative_k(n_steps)
+
+    # A search that found nothing falls back to the floor rather than inventing a width.
+    assert RelativeK(fraction=None).k_for(123) == 2

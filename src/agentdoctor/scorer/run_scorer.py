@@ -338,7 +338,9 @@ def run_shift_checks(
     return checks
 
 
-def render_shift_section(checks: ShiftChecks) -> list[str]:
+def render_shift_section(
+    checks: ShiftChecks, lgbm: ScorerMetrics | None = None
+) -> list[str]:
     """The "Shift-risk checks" section appended to `reports/scorer_v1.md`."""
     out: list[str] = []
     add = out.append
@@ -416,6 +418,48 @@ def render_shift_section(checks: ShiftChecks) -> list[str]:
             )
         else:
             add("**No fraction in the grid reached the coverage target.**")
+        add("")
+
+        # DEC-067 adopts this as the production width, so the report states what it actually
+        # evaluates to at the lengths S3 found, not just at the validation median.
+        from agentdoctor.scorer.width import K_FLOOR, K_RATIO, relative_k
+
+        add(
+            f"### The adopted width (DEC-067): `k = max({K_FLOOR}, ceil({K_RATIO:.2f} x n_steps))`"
+        )
+        add("")
+        add("| trace length | where it comes from | k |")
+        add("|---:|---|---:|")
+        landmarks = [
+            (6, "WWP validation median — the length k = 2 was tuned on"),
+            (32, "Who&When Hand-Crafted **median** (S3)"),
+            (123, "Who&When Hand-Crafted **p90** (S3)"),
+        ]
+        for n_steps, where in landmarks:
+            add(f"| {n_steps} | {where} | **{relative_k(n_steps)}** |")
+        add("")
+        if lgbm is not None and lgbm.recall_at_relative_k is not None:
+            fixed_at_3 = lgbm.recall.get(3)
+            add(
+                f"On validation the adopted width gives **recall@k_rel "
+                f"{lgbm.recall_at_relative_k.as_percent()}** while keeping "
+                f"**{lgbm.mean_steps_kept:.1%}** of a trace on average (median k = "
+                f"{lgbm.median_relative_k:.0f}, mean {lgbm.mean_relative_k:.2f}). "
+                + (
+                    f"Fixed k = 3 reached {fixed_at_3.as_percent()} on the same runs, so the "
+                    "floor of 2 keeps short-trace behaviour unchanged while long traces finally "
+                    "get a window proportional to their length."
+                    if fixed_at_3
+                    else ""
+                )
+            )
+            add("")
+            add(
+                "The floor matters as much as the ratio: on a 6-step validation trace "
+                f"`ceil(0.10 x 6) = 1`, so without `max({K_FLOOR}, ...)` the relative rule would "
+                "have been *narrower* than the fixed width it replaces. **No test-set number "
+                "appears here (DEC-060).**"
+            )
     else:
         add("Not computed.")
     add("")
@@ -479,23 +523,46 @@ def render_report(result: ScorerRun) -> str:
 
     add("## 1. Validation results")
     add("")
-    add("| system | recall@1 | recall@3 | recall@5 | recall@20% | MRR | agent recall@1 |")
-    add("|---|---|---|---|---|---|---|")
-    for name in ("B0r", "B0", "logreg", "lgbm"):
-        metrics = result.metrics.get(name) or result.baselines.get(name)
+    add(
+        "| system | recall@1 | recall@3 | recall@5 | recall@k_rel | recall@20% | MRR | "
+        "agent recall@1 |"
+    )
+    add("|---|---|---|---|---|---|---|---|")
+    # DEC-068 makes `length-only` a **mandatory** row, not an optional diagnostic: it is the RQ1
+    # baseline that stops a scorer number being read as evidence of semantic understanding.
+    rows = ("B0r", "B0", "length-only", "logreg", "lgbm")
+    for name in rows:
+        if name == "length-only":
+            metrics = result.shift.length_only if result.shift else None
+        else:
+            metrics = result.metrics.get(name) or result.baselines.get(name)
         if metrics is None:
+            if name == "length-only":
+                # DEC-068 makes this row mandatory, so its absence is stated loudly rather than
+                # left as a silently missing line.
+                add(
+                    "| length-only (RQ1 baseline, DEC-068) | **NOT COMPUTED — re-run with "
+                    "`--shift-checks`; DEC-068 requires this row** | | | | | | |"
+                )
             continue
         fraction = (
             metrics.recall_at_fraction.as_percent() if metrics.recall_at_fraction else "—"
+        )
+        relative = (
+            metrics.recall_at_relative_k.as_percent() if metrics.recall_at_relative_k else "—"
         )
         mrr = f"{metrics.mrr.point:.3f}" if metrics.mrr else "—"
         agent = (
             metrics.agent_recall_at_1.as_percent() if metrics.agent_recall_at_1 else "n/a"
         )
-        label = {"logreg": "LogReg", "lgbm": "**LGBMRanker**"}.get(name, name)
+        label = {
+            "logreg": "LogReg",
+            "lgbm": "**LGBMRanker**",
+            "length-only": "length-only (RQ1 baseline, DEC-068)",
+        }.get(name, name)
         add(
             f"| {label} | {_interval(metrics, 1)} | {_interval(metrics, 3)} | "
-            f"{_interval(metrics, 5)} | {fraction} | {mrr} | {agent} |"
+            f"{_interval(metrics, 5)} | {relative} | {fraction} | {mrr} | {agent} |"
         )
     add("")
     add(
@@ -503,6 +570,15 @@ def render_report(result: ScorerRun) -> str:
         "(DEC-025). `recall@k` is \"the labelled step is in the top k\"; with one positive per run "
         "that is also hit-rate@k. `recall@20%` gives each run a budget of `ceil(0.2 x n)` of its "
         "own length."
+    )
+    add("")
+    add(
+        "**`recall@k_rel` is the production width (DEC-067): `k = max(2, ceil(0.10 x n_steps))`, "
+        "computed per run** — how much of a trace that width keeps is a property of the width "
+        "rather than of any one system, so it is reported once in S2 below. The "
+        "**length-only** row is mandatory "
+        "(DEC-068): three length features alone, so any gap between it and the ranker is what the "
+        "semantic features actually add."
     )
     if result.metrics.get("lgbm") and result.baselines.get("B0"):
         lgbm = result.metrics["lgbm"].recall[3].point
@@ -677,7 +753,7 @@ def render_report(result: ScorerRun) -> str:
     add("")
 
     if result.shift is not None:
-        out.extend(render_shift_section(result.shift))
+        out.extend(render_shift_section(result.shift, result.metrics.get("lgbm")))
 
     return "\n".join(out) + "\n"
 

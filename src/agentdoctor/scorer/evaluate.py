@@ -127,6 +127,12 @@ class ScorerMetrics:
     mrr: Interval | None = None
     agent_recall_at_1: Interval | None = None
     n_multi_agent: int = 0
+    # DEC-067: the production width, k = max(2, ceil(0.10 x n_steps)), per run.
+    recall_at_relative_k: Interval | None = None
+    relative_k_ratio: float = 0.0
+    median_relative_k: float = 0.0
+    mean_relative_k: float = 0.0
+    mean_steps_kept: float = 0.0
 
     def recall_curve(self, max_k: int = 10) -> dict[int, float]:
         return {k: interval.point for k, interval in sorted(self.recall.items()) if k <= max_k}
@@ -157,6 +163,31 @@ def evaluate_ranking(
     metrics.recall_at_fraction = bootstrap_ci(fraction_hits, resamples=resamples, seed=seed)
     metrics.median_k_for_fraction = float(
         np.median([ranking.k_for_fraction(fraction) for ranking in rankings])
+    )
+
+    # DEC-067's relative width, evaluated per run rather than as one fixed k.
+    from agentdoctor.scorer.width import K_RATIO, relative_k
+
+    metrics.relative_k_ratio = K_RATIO
+    widths = [relative_k(ranking.n_steps) for ranking in rankings]
+    metrics.recall_at_relative_k = bootstrap_ci(
+        [
+            float(ranking.hit_at(width))
+            for ranking, width in zip(rankings, widths, strict=True)
+        ],
+        resamples=resamples,
+        seed=seed,
+    )
+    metrics.median_relative_k = float(np.median(widths))
+    metrics.mean_relative_k = float(np.mean(widths))
+    metrics.mean_steps_kept = float(
+        np.mean(
+            [
+                min(width, ranking.n_steps) / ranking.n_steps
+                for ranking, width in zip(rankings, widths, strict=True)
+                if ranking.n_steps > 0
+            ]
+        )
     )
 
     metrics.mrr = bootstrap_ci(
@@ -209,10 +240,17 @@ class RelativeK:
         return self.fraction is not None
 
     def k_for(self, n_steps: int) -> int:
-        """`max(2, ceil(r x n))` — the width the filtered view would use for a run of `n_steps`."""
+        """The width the filtered view would use for a run of `n_steps`.
+
+        Delegates to `scorer.width.relative_k` — the production width adopted by DEC-067 — so the
+        S2 search and the width actually used can never drift apart. `fraction=None` means the
+        search found nothing, and the old fixed width is the honest fallback.
+        """
+        from agentdoctor.scorer.width import K_FLOOR, relative_k
+
         if self.fraction is None:
-            return 2
-        return max(2, math.ceil(self.fraction * n_steps))
+            return K_FLOOR
+        return relative_k(n_steps, ratio=self.fraction)
 
 
 def find_relative_k(
