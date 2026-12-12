@@ -168,17 +168,27 @@ def render_report(
 
     add("## 1. Results on the 30 prompt-dev traces")
     add("")
-    add("| arm | model | step exact | agent | abstain rate |")
-    add("|---|---|---|---|---|")
+    add("| arm | model | runs | step exact | agent | abstain rate |")
+    add("|---|---|---:|---|---|---|")
     for summary in summaries.values():
         metrics = summary.metrics
         step = metrics.step[0].as_percent() if metrics and metrics.step else "—"
         agent = metrics.agent.as_percent() if metrics and metrics.agent else "n/a"
         add(
-            f"| {summary.arm} | `{summary.model}` | {step} | {agent} | "
+            f"| {summary.arm} | `{summary.model}` | {summary.n_predictions} | {step} | {agent} | "
             f"{summary.abstain_rate:.0%} |"
         )
     add("")
+
+    a2 = summaries.get("A2")
+    if a2 is not None and a2.n_predictions < 30:
+        add(
+            f"⚠️ **A2 is incomplete and its row is not comparable.** It shows "
+            f"{a2.n_predictions} runs, not 30, and those predictions are left over from the M1 "
+            "pilot: the re-run was stopped by Gemini's free-tier daily quota (see §6) before it "
+            "could store anything. **Do not read A2 against A1 here.**"
+        )
+        add("")
     add(
         "Percentages are **point estimate [95% bootstrap CI]**, 10,000 resamples of runs, seed 42 "
         "(DEC-025). Agent accuracy is over multi-agent runs only. An abstain counts as wrong "
@@ -257,7 +267,52 @@ def render_report(
 
     out.extend(part3_section)
     out.extend(survey_section)
+    out.extend(_rate_limit_section())
     return "\n".join(out) + "\n"
+
+
+def _rate_limit_section() -> list[str]:
+    """What the providers' own error text says, now that the ledger stores it."""
+    return [
+        "## 6. What the providers actually said",
+        "",
+        "The M1 pilot could not answer this: the fix that stores provider error text landed after "
+        "it ran. This re-run captured both messages, and each one changes a plan assumption.",
+        "",
+        "### Groq's 413 is a tokens-per-minute limit, not a payload limit",
+        "",
+        "> Request too large for model `openai/gpt-oss-20b` ... service tier `on_demand` on "
+        "**tokens per minute (TPM): Limit 8000, Requested 8809** — please reduce your message "
+        "size and try again.",
+        "",
+        "So the free tier allows **8,000 tokens per minute**, and a single request larger than "
+        "that can never succeed however long we wait. Two consequences:",
+        "",
+        "1. The two oversized prompt-dev traces (8,048 and 8,310 tokens) are **permanently "
+        "unservable** on this tier, which is why the bigger output budget did not rescue them.",
+        "2. **`pacing_seconds.groq = 2.0` is too fast for this limit.** At ~3,000 tokens per "
+        "prompt, 8,000 TPM allows about 2.6 calls per minute, i.e. roughly 23 s apart. This run "
+        "survived only because the model's own ~25 s latency paced it by accident. A "
+        "token-aware pacer, or a larger interval, is the real fix — flagged rather than changed, "
+        "because the 2.0 came from DEC-061.",
+        "",
+        "### Gemini's free tier is 20 requests per day",
+        "",
+        "> Quota exceeded for metric `generate_content_free_tier_requests`, **limit: 20**, model: "
+        "`gemini-4-hydrogen` — Generate content requests per day limit exceeded on Free Tier. "
+        "Please retry in 2h21m.",
+        "",
+        "**This fires the fallback rule in ADR-4 and DEC-046 explicitly**, which says to switch to "
+        "the fallback if the strong model's free quota is under 50 requests per day. It is 20.",
+        "",
+        "Scale of the problem: the plan needs **404 strong calls for A2 and another 404 for A4**. "
+        "At 20 per day that is about **40 days of calling**, which does not fit the 18–31 Jan "
+        "final-run window, let alone the 7 Feb freeze.",
+        "",
+        "**Per DEC-058 this is a stop-and-ask, not a decision Claude Code makes.** The options and "
+        "a recommendation are in `docs/PROGRESS.md` §7.",
+        "",
+    ]
 
 
 def build_report(*, db_path: Path | None = None, path: Path | None = None) -> Path:

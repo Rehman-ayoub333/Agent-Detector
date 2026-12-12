@@ -10,7 +10,7 @@
 > 4. Commit the update: `docs: update progress`. Use real timestamps; never squash or rebase.
 > 5. **Advisor loop (DEC-050):** Claude Code is the only one that commits here. It ends each session with a HANDOFF block; Rehman pastes it to the planning chat (advisor), which sends back doc changes + the next prompt.
 
-**Last updated:** 12 Dec 2026 · by: Claude Code (M1 complete + M2 scorer v1)
+**Last updated:** 12 Dec 2026 · by: Claude Code (M2 parts 1–5; ⛔ blocked on §7 Q-A)
 
 ---
 
@@ -45,6 +45,10 @@
 > Dates, model names and prices inside `03`, `04`, `06` are from 6 Nov. Where they differ, `decisions.md` (DEC-045…050) wins.
 
 ## 3. Current status (12 Dec 2026)
+- ⛔ **BLOCKED on one decision: the Gemini free tier is 20 requests per day.** The provider's own error text (now stored, see `reports/prompt_dev.md` §6) says: *"limit: 20, model: gemini-4-hydrogen, Generate content requests per day limit exceeded on Free Tier"*. **That fires the fallback rule in ADR-4 / DEC-046 explicitly** (switch if the strong model's free quota is under 50/day). The plan needs **808 strong calls** (A2 and A4 over routerfit + testA + testB) — at 20/day that is **~40 days**, which does not fit the 18–31 Jan final runs or the 7 Feb freeze. **DEC-058 says stop and ask, so no model was switched.** Options and a recommendation are in §7.
+- ✅ **M2 Part 2 done (A1) — `reports/prompt_dev.md`.** DEC-061's bigger output budget **worked**: A1's invalid/abstain rate fell from **20% → 7%**, and all four `error_400` (empty-generation) failures are gone. A1 on 30 traces: step-exact **63.3% [46.7, 80.0]**, agent **70.0% [53.3, 86.7]** (up from 63.3%). Note the honest reading: step accuracy did not move, because the four recovered traces were answered *wrongly* — only agent accuracy improved. The remaining 2 invalids are the oversized prompts, which cannot be fixed by budget (see below). ⚠️ A2's re-run never stored anything: the daily quota stopped it, so its row is pilot-era and **not comparable**.
+- 🔴 **Groq's 413 is a tokens-per-minute limit, not a payload limit** — the stored error says *"tokens per minute (TPM): Limit 8000, Requested 8809"*. Two consequences: **(1)** any single prompt above 8,000 tokens is **permanently unservable** on the free tier, which is **33 of 184 Test A runs (18%)**; **(2)** `pacing_seconds.groq = 2.0` is far too fast for 8,000 TPM — about 23 s would be needed at ~3,000 tokens/prompt. This run only survived because the model's own ~25 s latency paced it by accident. Flagged, not changed, because 2.0 came from DEC-061.
+- ⚠️ **M2 Part 5 — the shift checks found a warning sign.** **S1: three length features alone reach recall@3 88.5%, only 8.5 points behind the full model's 97.0%.** So most of what the scorer knows is step length — exactly the regularity fault injection creates. This **overrides** the more optimistic reading from feature-importance gain in the earlier report: ranking high by gain is not the same as being necessary, and the length-only model shows the semantic features add little. **Treat the 97% as an upper bound.** **S2:** smallest relative window is **r = 0.10** at 94.7% recall (k = 2 on the 6-step val median, but k = 6 on a 60-step Who&When trace). **S3:** Who&When Hand-Crafted has a median of 32 steps and a p90 of 123, so a fixed k = 2 keeps only **8.3%** of a trace against **38.2%** on WWP val — the filter width was tuned on traces an order of magnitude shorter than the ones it will be used on.
 - ✅ **M2 Part 1 done — step scorer v1** (`reports/scorer_v1.md`, no API calls, $0). **The 04 §2.6 "good enough" gate PASSES.** On validation, the LGBMRanker reaches **recall@1 84.6% [82.2, 86.9]** and **recall@3 97.0% [95.8, 98.1]**, against B0's 37.1% / 75.8% and B0r's 20.4% / 59.4%; LogReg lands between at 62.9% / 89.6%. Margin over B0 at recall@3 is **+21.2 points** (needs +10), and the **smallest k reaching 90% recall is k = 2** against a budget of 2.4 steps (40% of the 6-step median). 44 features per step with **PCA and scaler fit on train only**; grid of 8 settings, best = 31 leaves / lr 0.05 / min_child 30, stopping at iteration 178. Scores for every split plus Who&When are in `step_scores` (`scorer_version = v1`). **Caveat stated in the report: these are in-domain numbers.** M1 already measured B0 collapsing from 36.9% on val to 2.7% on Who&When, so the out-of-domain figure will be far lower — which is exactly why DEC-060 holds the test numbers back until after the router freeze.
 - ✅ Planning done and frozen (6 Nov); re-dated (DEC-045); **⚡ fast-track mode on (DEC-049)** — DEC-045 dates are deadlines, earlier targets in `07`.
 - ✅ **DEC-046 approved:** strong = `gemini-4-hydrogen`, fallback = `gemini-3.5-flash-lite`.
@@ -95,7 +99,7 @@
 
 ## 5a. % complete (DEC-059 rule 3)
 
-**Overall: 15.3%** · **Paper track (M1–M5): 21.8%**
+**Overall: 16.8%** · **Paper track (M1–M5): 24.0%**
 
 Weights: M1 10 · M2 15 · M3 15 · M4 15 · M5 15 · M6 10 · M7 10 · M8 10 = 100.
 Overall % = Σ(weight × that milestone's share done). Paper track = M1–M5 out of 70.
@@ -103,20 +107,21 @@ Overall % = Σ(weight × that milestone's share done). Paper track = M1–M5 out
 | Milestone | Weight | Share done | Contribution |
 |---|---:|---:|---:|
 | M1 Data foundation + baselines | 10 | **100%** | **10.0** |
-| M2 Scorer + frozen baselines | 15 | **35%** | **5.3** |
+| M2 Scorer + frozen baselines | 15 | **45%** | **6.8** |
 | M3 Router | 15 | 0% | 0.0 |
 | M4 Final runs + results | 15 | 0% | 0.0 |
 | M5 Paper draft | 15 | 0% | 0.0 |
 | M6 RQ3 / ResearchDesk | 10 | 0% | 0.0 |
 | M7 Dashboard | 10 | 0% | 0.0 |
 | M8 Final submission | 10 | 0% | 0.0 |
-| **total** | **100** | | **15.3** |
+| **total** | **100** | | **16.8** |
 
 M1 is at 100%: all 9 tasks accepted, three reports committed, splits hashed and reproducible,
 and $0.1189 spent of the $0.50 allowance.
 
-M2 is at 35%: scorer v1 is trained, gated and stored (part 1 of the milestone). What remains is
-prompt iteration and the frozen all-at-once baselines, with the prompt freeze on 8 Jan.
+M2 is at 45%: scorer v1 trained, gated and stored; the shift-risk checks done; the cheap arm's
+call failures fixed and re-measured. What remains is the strong arm (blocked on §7 Q-A), the
+filtered view, and the frozen all-at-once baselines, with the prompt freeze on 8 Jan.
 
 ## 6. Budget ledger summary
 
@@ -131,6 +136,16 @@ From `agentdoctor budget` on 11 Dec 2026:
 
 ## 7. Open questions for Rehman
 
+**⛔ Q-A — BLOCKING: the strong model cannot run on 20 requests/day. Which way?** ADR-4 / DEC-046's trigger has fired (quota < 50/day), and DEC-058 says this is yours, not mine.
+
+- **(a) Enable billing on the Gemini key (paid Tier 1). My recommendation.** It keeps `gemini-4-hydrogen`, which is what makes the cheap-vs-strong gap big enough for RQ2 to mean anything, and it removes the throughput problem outright. **It fits the budget**: the full plan projects **$9.41 paid of $20** even with every strong call charged, leaving about $10 spare. Downside: you have to attach a card.
+- **(b) Switch to the DEC-046 fallback `gemini-3.5-flash-lite`.** Free, and Flash-Lite tiers are usually far more generous than 20/day — but **I have not verified its quota**, and it is a weaker model, which shrinks the very gap RQ2 measures. If you pick this, I should check its real free quota first rather than assume.
+- **(c) Stay on the free tier and spread the calls.** 808 strong calls at 20/day is ~40 days. This misses the 18–31 Jan window and the 7 Feb freeze, so I do not recommend it.
+
+**Q-B — not blocking, but needed before Test A: Groq's free tier is 8,000 TPM.** 33 of 184 Test A runs (18%) exceed that in a single prompt and can never be served. Choices: upgrade to Groq Dev Tier, or cut prompt size (`MAX_STEP_CHARS`, or rely on the filtered view). I have changed nothing — §3 has the numbers.
+
+**Q-C — `pacing_seconds.groq = 2.0` is wrong given 8,000 TPM.** About 23 s is the right order. It is a DEC-061 value, so I have left it; say the word and I will change it.
+
 **Still open (none of them blocks M1):**
 
 1. Exact semester exam dates (mid/late Jan) — to move that week's targets.
@@ -141,6 +156,7 @@ From `agentdoctor budget` on 11 Dec 2026:
 **Answered 11 Dec:** DEC-046 approved · supervisor said start building + wants a methodology document · 5 Jan note skipped · semester ends mid/late Jan · full time (~10–12 focused h/day) · **DEC-054** A2 pilot approved at $0.127 · **DEC-055** push after every commit · **DEC-056** families map by code prefix, so `V.1` → verification · **DEC-057** the 11 borderline overlap pairs stay excluded · **DEC-058** Gemini tier rule · `03` amended with a pointer to DEC-051…053 instead of a rewrite · `08 §3` and `06 §1` uv version corrected to the installed **0.7.13**.
 
 ## 8. Session log (newest first, one line each)
+- **2026-12-12** — Claude Code: advisor parts 1–5. DEC-061/062/063 recorded; budgets raised and per-provider pacing added; prompt-size survey done. **A1 re-run: invalid 20% → 7%, step-exact 63.3%, agent 70.0%.** Both provider limits now diagnosed from their own error text: **Groq 8,000 TPM** (18% of Test A unservable) and **Gemini free tier 20 requests/day** — the latter fires ADR-4's fallback trigger, so **BLOCKED on §7 Q-A** per DEC-058. Shift checks: **S1 length-only recall@3 88.5% vs 97.0%, a warning sign**; S2 r = 0.10; S3 fixed k=2 keeps 8.3% of a Hand-Crafted trace. No prompt frozen. Spend $0.1412 of $20.
 - **2026-12-12** — Claude Code: **M2 Part 1 done — scorer v1, gate PASSED.** LGBMRanker on val: **recall@1 84.6%, recall@3 97.0%** vs B0 37.1% / 75.8%; margin **+21.2 pts** (needs +10); **chosen k = 2** (budget 2.4). 44 features, train-only PCA/scaler, 8-point grid (best 31 leaves / 0.05 / 30). Scores stored for all splits + Who&When. Encouraging detail: the top features are semantic and text-shape, not positional, so the ranker is not merely relearning B0's prior. Report states the in-domain caveat plainly. Next: M2 Part 2 prompt iteration (must fix the A1/A2 call failures first).
 - **2026-12-11** — Claude Code: **M1 COMPLETE (Part D)**. Live smoke tests pass both providers after fixing 3 real defects (Gemini schema dialect, gpt-oss output budget, live tests bypassing the ledger). Pilot ran: **A1 63.3% step-exact on prompt-dev** vs B1 26.7%; A2 on 10 traces. **Full plan now projects $9.41 of $20** on measured tokens. Spent **$0.1189** of the $0.50 M1 allowance. Found two call-level failures to fix before 8 Jan (A1 20% / A2 50% invalid vs DEC-034's 5%). DEC-012 recommendation: keep Hydrogen. Next: M2 scorer v1.
 - **2026-12-11** — Claude Code: advisor parts A–C done. **DEC-055…058** recorded; `03` pointer line + uv version corrected in `08`/`06`; `.env` created and proven ignored; **repo published to GitHub with README + MIT licence, 45 commits pushed, in sync at `984d6b7`**. Fixed `uv sync` not installing pytest (the README's quickstart would have failed) and tightened the secret scan instead of loosening it for the new `.env.example`. Next: Rehman pastes the keys, then I finish M1 in one pass.

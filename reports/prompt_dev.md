@@ -1,27 +1,80 @@
 # Prompt iteration (M2 part 2)
 
-No prompt was frozen and `prompts/diagnoser_v0.md` was not edited in this work.
+Re-ran on 2026-12-12 05:50 UTC after DEC-061 raised the output budgets and added provider pacing.
 
-## The `error_413` calls from the M1 pilot
+**No prompt was frozen and `prompts/diagnoser_v0.md` was not edited.** The only changes between the M1 pilot and this run are the output budget (cheap 800 → 2000, strong 800 → 1600), the retry limit (5 → 8), the backoff ceiling (60 → 120 s) and the new per-provider pacing — all DEC-061.
 
-Two of the 30 prompt-dev traces returned HTTP 413 (request too large) from Groq:
+## 1. Results on the 30 prompt-dev traces
+
+| arm | model | runs | step exact | agent | abstain rate |
+|---|---|---:|---|---|---|
+| A1 | `openai/gpt-oss-20b` | 30 | 63.3 [46.7, 80.0] | 70.0 [53.3, 86.7] | 7% |
+| A2 | `gemini-4-hydrogen` | 10 | 40.0 [10.0, 70.0] | 40.0 [10.0, 70.0] | 50% |
+
+⚠️ **A2 is incomplete and its row is not comparable.** It shows 10 runs, not 30, and those predictions are left over from the M1 pilot: the re-run was stopped by Gemini's free-tier daily quota (see §6) before it could store anything. **Do not read A2 against A1 here.**
+
+Percentages are **point estimate [95% bootstrap CI]**, 10,000 resamples of runs, seed 42 (DEC-025). Agent accuracy is over multi-agent runs only. An abstain counts as wrong (DEC-034).
+
+## 2. Call outcomes by error type
+
+| arm | calls | `error_413` | `error_429` | `ok` |
+|---|---:|---:|---:|---:|
+| A1 | 30 | 2 | 0 | 28 |
+| A2 | 7 | 0 | 7 | 0 |
+
+### Compared with the M1 pilot
+
+| arm | pilot invalid/abstain | now |
+|---|---|---|
+| A1 | 6/30 = 20% | 2/30 = 7% |
+| A2 | 5/10 = 50% | 5/10 = 50% |
+
+DEC-034 caps the invalid rate at 5% before the prompt freeze. Where an arm is still above it, the prompt and budget get fixed rather than the traces dropped.
+
+## 3. Tokens, latency and cost
+
+| arm | ok calls | input (median/mean) | output (median/mean) | thinking | latency ms (median) | list $ | paid $ |
+|---|---:|---|---|---:|---:|---:|---:|
+| A1 | 28 | 3,278 / 3,807 | 356 / 417 | 0 | 27,263 | 0.0223 | 0.0223 |
+| A2 | 0 | 0 / 0 | 0 / 0 | 0 | 0 | 0.0000 | 0.0000 |
+| **total** | | | | | | **0.0223** | **0.0223** |
+
+Spent **$0.0223** of the **$1.00** `promptdev` cap (DEC-062). The strong arm costs $0.00 paid because the key is on the free tier (DEC-063), while its list price is still reported in full (DEC-014).
+
+## 4. Failure analysis
+
+- **A1: 2x `error_413`.** Error code: 413 - {'error': {'message': 'Request too large for model `openai/gpt-oss-20b` in organization `org_01m9jsapmce0brk5zrnjnz0afz` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 8809, please reduce your message size and try again. Need more tokens? Upgrade to Dev 
+- **A2: 7x `error_429`.** 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Q
+
+Provider error text seen for A1:
+
+- `Error code: 413 - {'error': {'message': 'Request too large for model `openai/gpt-oss-20b` in organization `org_01m9jsapmce0brk5zrnjnz0afz` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 8809, please reduce your message size and try again. Need more tokens? Upgrade to Dev `
+- `Error code: 413 - {'error': {'message': 'Request too large for model `openai/gpt-oss-20b` in organization `org_01m9jsapmce0brk5zrnjnz0afz` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 9071, please reduce your message size and try again. Need more tokens? Upgrade to Dev `
+
+Provider error text seen for A2:
+
+- `429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Q`
+
+## 5. The oversized prompts (`error_413`)
+
+Two prompt-dev traces returned HTTP 413 from Groq in the M1 pilot. They are the two largest prompts in the set, and the only two above 8,000 tokens:
 
 | run | prompt tokens | rank in prompt-dev |
 |---|---:|---|
 | `math_mathchat_0269` | 8,310 | largest of 30 |
 | `math_mathchat_0108` | 8,048 | 2nd largest of 30 |
 
-**The provider's own error text is not available for these two calls.** The fix that stores error text in the ledger (`llm/cache.py`) landed *after* the pilot ran, so those rows carry a status and nothing else. The Part 4 re-run will capture the text if it recurs — that gap is the reason the fix exists.
+**After the re-run: 2 further `error_413`.** The larger output budget did not help, which is the expected result — 413 is a request-size limit, and the request did not get smaller.
 
-What the numbers say without it: **the two failures are exactly the two largest prompts in the set**, and they are the only two above 8,000 tokens. Everything at 6,396 tokens and below succeeded. So the practical Groq limit sits near **8k prompt tokens** — far below `gpt-oss-20b`'s 131k context window, which means this is a request-size limit, not a context limit, and a bigger output budget (DEC-061) will not fix it on its own.
+The practical Groq ceiling sits near **8k prompt tokens**, far below `gpt-oss-20b`'s 131k context window, so this is a request-size limit rather than a context limit.
 
-### Why this matters well beyond prompt-dev
+### Why this matters beyond prompt-dev
 
-**Test A is the exposure.** Its prompts have a median of 3,885 tokens but a p90 of 13,410 and a maximum of 31,808. **33 of its 184 runs (18%) are above 8k tokens**, and 15 are above 16k. If the ~8k limit holds, roughly a fifth of the headline benchmark would fail the cheap arm outright and be scored as abstains — which DEC-034 counts as wrong. Who&When Pro is not affected in the same way: its `routerfit` and `testB` prompts sit at 1% above 8k.
+**Test A is the exposure.** Median 3,885 tokens, p90 13,410, max 31,808. **33 of 184 runs (18%) exceed 8k tokens** and 15 exceed 16k. If the ceiling holds, roughly a fifth of the headline benchmark would fail the cheap arm outright and score as abstains, i.e. as wrong. Who&When Pro is barely affected: `routerfit` and `testB` sit at 1% above 8k.
 
-The cause is already documented: Who&When Hand-Crafted traces run to a median of 32 steps and a maximum of 130, against 10 for Algorithm-Generated (`reports/week1_checks.md` §3.5). The long tail is Magentic-One orchestrator chatter.
+The cause is documented: Hand-Crafted traces run to a median of 32 steps and a maximum of 130, against 10 for Algorithm-Generated (`reports/week1_checks.md` §3.5).
 
-**No change has been made.** `MAX_STEP_CHARS` in `diagnose/view.py` is untouched; what to do about the long traces is Rehman's call now that the numbers are visible.
+**Nothing was changed.** `MAX_STEP_CHARS` in `diagnose/view.py` is untouched; what to do about the long traces is Rehman's decision now the numbers are visible.
 
 ## Prompt size across the evaluation sets
 
@@ -50,4 +103,27 @@ Largest runs per set:
 | testA | `ww_hc_08cae58d-4084-46` | 31,808 |
 | testA | `ww_hc_16d825ff-1623-41` | 29,407 |
 | testA | `ww_hc_efc0f3a47e9ed2ec` | 28,983 |
+
+## 6. What the providers actually said
+
+The M1 pilot could not answer this: the fix that stores provider error text landed after it ran. This re-run captured both messages, and each one changes a plan assumption.
+
+### Groq's 413 is a tokens-per-minute limit, not a payload limit
+
+> Request too large for model `openai/gpt-oss-20b` ... service tier `on_demand` on **tokens per minute (TPM): Limit 8000, Requested 8809** — please reduce your message size and try again.
+
+So the free tier allows **8,000 tokens per minute**, and a single request larger than that can never succeed however long we wait. Two consequences:
+
+1. The two oversized prompt-dev traces (8,048 and 8,310 tokens) are **permanently unservable** on this tier, which is why the bigger output budget did not rescue them.
+2. **`pacing_seconds.groq = 2.0` is too fast for this limit.** At ~3,000 tokens per prompt, 8,000 TPM allows about 2.6 calls per minute, i.e. roughly 23 s apart. This run survived only because the model's own ~25 s latency paced it by accident. A token-aware pacer, or a larger interval, is the real fix — flagged rather than changed, because the 2.0 came from DEC-061.
+
+### Gemini's free tier is 20 requests per day
+
+> Quota exceeded for metric `generate_content_free_tier_requests`, **limit: 20**, model: `gemini-4-hydrogen` — Generate content requests per day limit exceeded on Free Tier. Please retry in 2h21m.
+
+**This fires the fallback rule in ADR-4 and DEC-046 explicitly**, which says to switch to the fallback if the strong model's free quota is under 50 requests per day. It is 20.
+
+Scale of the problem: the plan needs **404 strong calls for A2 and another 404 for A4**. At 20 per day that is about **40 days of calling**, which does not fit the 18–31 Jan final-run window, let alone the 7 Feb freeze.
+
+**Per DEC-058 this is a stop-and-ask, not a decision Claude Code makes.** The options and a recommendation are in `docs/PROGRESS.md` §7.
 
