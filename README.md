@@ -52,12 +52,12 @@ parser ──► step scorer (LightGBM ranker, no LLM) ──► top-k steps + c
 Splits are grouped by seed task, so no task appears in two splits. GAIA questions shared with Who&When are removed. Split files are SHA-256 hashed and committed. Raw data is downloaded, never committed.
 
 ## Status
-**Overall progress: 10%** · paper track (M1–M5): 14%
+**Overall progress: 15%** · paper track (M1–M5): 22%
 
 | Milestone | Status |
 |---|---|
 | M1 Data foundation + baselines | ✅ done (11 Dec 2026) |
-| M2 Step scorer + frozen prompt baselines | 🟡 in progress |
+| M2 Step scorer + frozen prompt baselines | 🟡 scorer v1 done, prompts next |
 | M3 Router | ⬜ planned |
 | M4 Final runs + results | ⬜ planned |
 | M5 Paper draft (Mar 2027) | ⬜ planned |
@@ -73,6 +73,17 @@ Splits are grouped by seed task, so no task appears in two splits. GAIA question
 | A1 — cheap LLM, full log | — | — | **63.3** |
 
 Two things to read from this. First, a position prior learned from injected faults falls **below random** on natural failures — that is the train/test shift this project sets out to measure. Second, the cheap LLM is already far ahead of every free baseline, which is what makes "when is a cheap model enough?" the right question. A1 is reported on prompt-dev only: the test sets stay untouched until the prompt is frozen.
+
+**Step scorer v1, validation split, recall@k** (full tables in `reports/scorer_v1.md`):
+
+| System | recall@1 | recall@3 | MRR |
+|---|---|---|---|
+| B0r — random order | 20.4 | 59.4 | 0.44 |
+| B0 — position prior | 37.1 | 75.8 | 0.59 |
+| Logistic regression | 62.9 | 89.6 | 0.77 |
+| **LightGBM ranker** | **84.6** | **97.0** | **0.91** |
+
+The ranker clears the pre-registered "good enough" bar: +21 points over the position prior at recall@3, and a top-**2** shortlist already covers 90% of failures. These are **in-domain** numbers; the test sets are deliberately not scored until the router is frozen, because the B0 result above shows how far in-domain performance can overstate the out-of-domain case.
 
 ## Quickstart
 Needs Python 3.12 and [uv](https://docs.astral.sh/uv/). Runs on a laptop CPU: no GPU, no Docker.
