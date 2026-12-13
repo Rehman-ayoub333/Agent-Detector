@@ -105,8 +105,11 @@ def verify(
         expected = str(entry.get("sha256", ""))
         if actual != expected:
             report.violations.append(
-                f"{relative} has changed since the freeze: expected sha256 {expected[:12]}…, "
-                f"found {actual[:12]}… ({target.stat().st_size} bytes). DEC-024 does not allow "
+                # Plain ASCII on purpose: this message is read on a console that may not be
+                # UTF-8, and a mangled character in a failure message costs trust exactly when
+                # something has already gone wrong.
+                f"{relative} has changed since the freeze: expected sha256 {expected[:12]}..., "
+                f"found {actual[:12]}... ({target.stat().st_size} bytes). DEC-024 does not allow "
                 "editing a frozen prompt; add a new version instead."
             )
 
