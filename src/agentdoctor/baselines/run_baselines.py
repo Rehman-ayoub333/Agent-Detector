@@ -170,12 +170,16 @@ def metrics_from_db(
     *,
     seed: int | None = 0,
     splits_dir: Path | None = None,
+    only_runs: set[str] | None = None,
 ) -> Metrics | None:
     """Re-compute a system's metrics from the stored `predictions` rows.
 
     Used for the LLM arms: the pilot stores A1's answers, and the baselines report then scores
     them with the same metric code as B0/B0r/B1, so the table is apples to apples. Returns None
     when that system has no predictions for the set.
+
+    `only_runs` restricts the scoring to a subset of run ids, which is how the trimmed and
+    untrimmed breakdowns are produced (DEC-065) without a second metric implementation.
     """
     rows = conn.execute(
         "SELECT run_id, step, agent, abstain FROM predictions WHERE system = ? "
@@ -194,7 +198,7 @@ def metrics_from_db(
             abstain=bool(row["abstain"]),
         )
         for row in rows
-        if row["run_id"] in runs
+        if row["run_id"] in runs and (only_runs is None or row["run_id"] in only_runs)
     ]
     if not predictions:
         return None

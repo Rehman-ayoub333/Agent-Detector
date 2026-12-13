@@ -1,6 +1,6 @@
 # Prompt iteration (M2 part 2)
 
-Re-ran on 2026-12-12 12:16 UTC with DEC-064 to DEC-067 in place.
+Re-ran on 2026-12-13 06:56 UTC with DEC-064 to DEC-067 in place.
 
 **No prompt was frozen and `prompts/diagnoser_v0.md` was not edited.** Every change between the M1 pilot and this run is infrastructure, not prompt text:
 
@@ -37,6 +37,24 @@ Read from the `predictions` table on the same split and the same labels. The sco
 | A2 | `msgbatch_012gp4yaCrmqwf1XQFnPddA9` | 199 s | 0 |
 
 Turnaround is wall-clock from submit to the batch ending. The Batches API promises under 24 h and allows up to that, so a turnaround in minutes is the normal case and not something to plan around — the 184-trace Test A run is the one that matters, and it is a single batch rather than 184 paced calls.
+
+## 1b. Trimmed against untrimmed prompts (DEC-065)
+
+The same metrics, split by whether that run's prompt had to be trimmed to the token cap. A trimmed prompt had context removed, so it is a different question from an untrimmed one; keeping the two apart is what makes it possible to see whether the trim costs accuracy. The split comes from the `trimmed` flag the ledger stored at call time.
+
+| arm | subset | runs | step exact | step +/-1 | step +/-3 | agent | abstain |
+|---|---|---:|---|---|---|---|---|
+| A1 | all | 30 | 66.7 [50.0, 83.3] | 80.0 [63.3, 93.3] | 86.7 [73.3, 96.7] | 73.3 [56.7, 90.0] | 0.0 [0.0, 0.0] |
+| A1 | trimmed | 2 | 50.0 [0.0, 100.0] | 50.0 [0.0, 100.0] | 50.0 [0.0, 100.0] | 50.0 [0.0, 100.0] | 0.0 [0.0, 0.0] |
+| A1 | not trimmed | 28 | 67.9 [50.0, 85.7] | 82.1 [67.9, 96.4] | 89.3 [78.6, 100.0] | 75.0 [57.1, 89.3] | 0.0 [0.0, 0.0] |
+| A2 | all | 30 | 80.0 [63.3, 93.3] | 90.0 [76.7, 100.0] | 96.7 [90.0, 100.0] | 86.7 [73.3, 96.7] | 0.0 [0.0, 0.0] |
+| A2 | trimmed | 2 | 50.0 [0.0, 100.0] | 50.0 [0.0, 100.0] | 100.0 [100.0, 100.0] | 100.0 [100.0, 100.0] | 0.0 [0.0, 0.0] |
+| A2 | not trimmed | 28 | 82.1 [67.9, 96.4] | 92.9 [82.1, 100.0] | 96.4 [89.3, 100.0] | 85.7 [71.4, 96.4] | 0.0 [0.0, 0.0] |
+
+- **A1:** 2 trimmed against 28 untrimmed; step-exact 50.0 [0.0, 100.0] against 67.9 [50.0, 85.7], a difference of -17.9 points. **2 runs cannot measure an effect of that size** — the confidence intervals overlap almost completely — so read this as a check that trimming did not break anything obvious, not as evidence that it is free.
+- **A2:** 2 trimmed against 28 untrimmed; step-exact 50.0 [0.0, 100.0] against 82.1 [67.9, 96.4], a difference of -32.1 points. **2 runs cannot measure an effect of that size** — the confidence intervals overlap almost completely — so read this as a check that trimming did not break anything obvious, not as evidence that it is free.
+
+The honest version of this question needs Test A, where 37 of 184 prompts (20%) are trimmed. That run is a test set, so under DEC-060 its metrics stay uncomputed until after the router freeze.
 
 ## 2. Call outcomes by error type
 

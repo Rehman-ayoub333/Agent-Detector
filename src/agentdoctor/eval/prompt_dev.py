@@ -48,6 +48,13 @@ class ArmSummary:
     batch_ids: list[str] = field(default_factory=list)
     turnaround_seconds: float = 0.0
     n_fallback: int = 0
+    # DEC-065: the same metrics split by whether the prompt had to be trimmed. A trimmed prompt
+    # is a *different question* asked of the model — context was removed — so a headline number
+    # that mixes the two hides whichever effect the trim has.
+    trimmed_run_ids: set[str] = field(default_factory=set)
+    untrimmed_run_ids: set[str] = field(default_factory=set)
+    metrics_trimmed: Metrics | None = None
+    metrics_untrimmed: Metrics | None = None
 
     @property
     def n_calls(self) -> int:
@@ -128,6 +135,25 @@ def summarise_arm(
     summary.n_abstain = int(row["abst"] or 0)
 
     summary.metrics = metrics_from_db(conn, arm, PILOT_SET, splits_dir=splits_dir)
+
+    # Partition by the ledger's own `trimmed` flag, so the split is the one that actually
+    # happened rather than a re-derivation of it.
+    for row in conn.execute(
+        "SELECT run_id, MAX(trimmed) AS trimmed FROM llm_calls WHERE purpose = ? AND model = ? "
+        "AND status = 'ok' AND run_id IS NOT NULL GROUP BY run_id",
+        (purpose, model),
+    ):
+        target = summary.trimmed_run_ids if row["trimmed"] else summary.untrimmed_run_ids
+        target.add(str(row["run_id"]))
+
+    if summary.trimmed_run_ids:
+        summary.metrics_trimmed = metrics_from_db(
+            conn, arm, PILOT_SET, splits_dir=splits_dir, only_runs=summary.trimmed_run_ids
+        )
+    if summary.untrimmed_run_ids:
+        summary.metrics_untrimmed = metrics_from_db(
+            conn, arm, PILOT_SET, splits_dir=splits_dir, only_runs=summary.untrimmed_run_ids
+        )
     return summary
 
 
@@ -223,6 +249,94 @@ def _add_baseline_rows(add, rows: list[tuple[str, str, str]]) -> None:
         "`reports/scorer_v1.md` §1."
     )
     add("")
+
+
+def trimmed_breakdown(summaries: dict[str, ArmSummary]) -> list[str]:
+    """Every metric split by whether the prompt was trimmed (DEC-065).
+
+    Why this is worth a section of its own: a trimmed prompt is not the same question. Context was
+    removed from it, so if trimming costs accuracy then a headline that mixes trimmed and
+    untrimmed runs hides that cost — and 20% of Test A gets trimmed, so the effect is not a corner
+    case. The split is taken from the ledger's own `trimmed` flag, not re-derived.
+
+    The counts here are small by construction (2 of 30 on prompt-dev), so the confidence intervals
+    on the trimmed side are very wide. That is stated rather than smoothed over: this section is a
+    check for a large effect, not a measurement of a small one.
+    """
+    out: list[str] = []
+    add = out.append
+
+    add("## 1b. Trimmed against untrimmed prompts (DEC-065)")
+    add("")
+    add(
+        "The same metrics, split by whether that run's prompt had to be trimmed to the token cap. "
+        "A trimmed prompt had context removed, so it is a different question from an untrimmed "
+        "one; keeping the two apart is what makes it possible to see whether the trim costs "
+        "accuracy. The split comes from the `trimmed` flag the ledger stored at call time."
+    )
+    add("")
+    add("| arm | subset | runs | step exact | step +/-1 | step +/-3 | agent | abstain |")
+    add("|---|---|---:|---|---|---|---|---|")
+
+    for arm, summary in summaries.items():
+        for label, metrics, n_runs in (
+            ("all", summary.metrics, summary.n_predictions),
+            ("trimmed", summary.metrics_trimmed, len(summary.trimmed_run_ids)),
+            ("not trimmed", summary.metrics_untrimmed, len(summary.untrimmed_run_ids)),
+        ):
+            if metrics is None or not n_runs:
+                add(f"| {arm} | {label} | {n_runs} | — | — | — | — | — |")
+                continue
+            add(
+                f"| {arm} | {label} | {n_runs} | "
+                f"{_interval_or_dash(metrics.step.get(0))} | "
+                f"{_interval_or_dash(metrics.step.get(1))} | "
+                f"{_interval_or_dash(metrics.step.get(3))} | "
+                f"{_interval_or_dash(metrics.agent)} | "
+                f"{_interval_or_dash(metrics.abstain_rate)} |"
+            )
+    add("")
+
+    notes = _trim_effect_notes(summaries)
+    out.extend(notes)
+    return out
+
+
+def _interval_or_dash(interval) -> str:
+    return interval.as_percent() if interval is not None else "—"
+
+
+def _trim_effect_notes(summaries: dict[str, ArmSummary]) -> list[str]:
+    """State what the split shows, including when it shows nothing usable."""
+    out: list[str] = []
+    for arm, summary in summaries.items():
+        n_trimmed = len(summary.trimmed_run_ids)
+        if not n_trimmed:
+            out.append(f"- **{arm}:** no prompt was trimmed, so there is nothing to compare.")
+            continue
+        trimmed = summary.metrics_trimmed
+        untrimmed = summary.metrics_untrimmed
+        if trimmed is None or untrimmed is None or not trimmed.step or not untrimmed.step:
+            out.append(f"- **{arm}:** one side of the split has no scored runs.")
+            continue
+        difference = (trimmed.step[0].point - untrimmed.step[0].point) * 100
+        out.append(
+            f"- **{arm}:** {n_trimmed} trimmed against "
+            f"{len(summary.untrimmed_run_ids)} untrimmed; step-exact "
+            f"{trimmed.step[0].as_percent()} against {untrimmed.step[0].as_percent()}, a "
+            f"difference of {difference:+.1f} points. **{n_trimmed} runs cannot measure an "
+            "effect of that size** — the confidence intervals overlap almost completely — so "
+            "read this as a check that trimming did not break anything obvious, not as evidence "
+            "that it is free."
+        )
+    out.append("")
+    out.append(
+        "The honest version of this question needs Test A, where 37 of 184 prompts (20%) are "
+        "trimmed. That run is a test set, so under DEC-060 its metrics stay uncomputed until "
+        "after the router freeze."
+    )
+    out.append("")
+    return out
 
 
 def render_report(
@@ -322,6 +436,8 @@ def render_report(
             "it is a single batch rather than 184 paced calls."
         )
         add("")
+
+    out.extend(trimmed_breakdown(summaries))
 
     add("## 2. Call outcomes by error type")
     add("")
