@@ -130,3 +130,50 @@ def test_nothing_frozen_reports_a_violation(tmp_path: Path) -> None:
     report = freeze.verify(tmp_path / "absent.yaml")
     assert not report.ok
     assert "nothing is frozen yet" in report.violations[0]
+
+
+# --------------------------------------------------------------------------- the run log
+
+
+def test_the_run_log_never_defaults_into_the_repository_during_a_test(tmp_path: Path) -> None:
+    """Regression: the suite wrote five fabricated rows into `results/arm_runs.md`.
+
+    `append_run_log` defaulted to the committed path, so any test touching `run_arm` left rows
+    there that looked like real runs. `run_arm` now takes `run_log=`, and this asserts the
+    redirect works, because a fabricated row in a committed results file is a provenance bug and
+    not a cosmetic one.
+    """
+    from agentdoctor.diagnose.arms import RUN_LOG_PATH, ArmResult, append_run_log
+
+    target = tmp_path / "runs.md"
+    result = ArmResult(
+        arm="A1",
+        dataset="val",
+        model="openai/gpt-oss-20b",
+        n_runs=3,
+        n_calls=3,
+        prompt_hash="deadbeef1234",
+    )
+    before = RUN_LOG_PATH.read_text(encoding="utf-8") if RUN_LOG_PATH.is_file() else ""
+
+    append_run_log(result, path=target)
+
+    assert target.is_file()
+    assert "| A1 | val |" in target.read_text(encoding="utf-8")
+    after = RUN_LOG_PATH.read_text(encoding="utf-8") if RUN_LOG_PATH.is_file() else ""
+    assert after == before, "the committed run log must not change during a test"
+
+
+def test_the_run_log_carries_no_accuracy_column() -> None:
+    """DEC-060: a committed file is exactly where a test metric would leak from."""
+    from agentdoctor.diagnose.arms import RUN_LOG_HEADER
+
+    # Only the table row defines the columns; the prose above it is free to *say* that no
+    # accuracy metric appears, which is the opposite of offering one.
+    columns = next(
+        line.lower() for line in RUN_LOG_HEADER.splitlines() if line.startswith("| finished")
+    )
+    for forbidden in ("accuracy", "step exact", "recall", "agent", "correct"):
+        assert forbidden not in columns, f"run log must not offer a {forbidden!r} column"
+    for expected in ("list $", "paid $", "trimmed", "invalid"):
+        assert expected in columns
