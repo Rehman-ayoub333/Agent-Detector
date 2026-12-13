@@ -337,7 +337,7 @@ def test_dry_run_rejects_the_filtered_arms(conn: sqlite3.Connection) -> None:
 
 
 def test_run_arm_refuses_a_batch_over_the_ask_first_limit(
-    conn: sqlite3.Connection, wwp_jsonl: Path, monkeypatch: pytest.MonkeyPatch
+    conn: sqlite3.Connection, wwp_jsonl: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """docs/09 rule 5: over $0.10 projected paid, stop and ask."""
     from agentdoctor.diagnose import arms as arms_mod
@@ -351,13 +351,13 @@ def test_run_arm_refuses_a_batch_over_the_ask_first_limit(
     client = LlmClient(conn=conn, providers={"groq": provider}, sleep=lambda _s: None)
 
     with pytest.raises(NeedsApproval, match="rule 5"):
-        run_arm(conn, arm="A1", dataset="val", client=client)
+        run_arm(conn, arm="A1", dataset="val", client=client, run_log=tmp_path / "runs.md")
 
     assert provider.calls == [], "nothing may be sent before approval"
 
 
 def test_run_arm_stores_predictions_and_tokens(
-    conn: sqlite3.Connection, wwp_jsonl: Path
+    conn: sqlite3.Connection, wwp_jsonl: Path, tmp_path: Path
 ) -> None:
     runs = list(parse_wwp(wwp_jsonl))
     db.write_runs(conn, runs)
@@ -366,7 +366,15 @@ def test_run_arm_stores_predictions_and_tokens(
     provider = FakeProvider(default=reply())
     client = LlmClient(conn=conn, providers={"groq": provider}, sleep=lambda _s: None)
 
-    result = run_arm(conn, arm="A1", dataset="val", client=client, purpose="pilot")
+    result = run_arm(
+        conn,
+        arm="A1",
+        dataset="val",
+        client=client,
+        purpose="pilot",
+        # Never the real results/arm_runs.md: a test row in a committed file reads as a real run.
+        run_log=tmp_path / "runs.md",
+    )
 
     assert result.n_calls == 3
     assert len(result.input_tokens) == 3
@@ -385,7 +393,7 @@ def test_run_arm_stores_predictions_and_tokens(
 
 
 def test_run_arm_second_pass_is_served_from_the_cache(
-    conn: sqlite3.Connection, wwp_jsonl: Path
+    conn: sqlite3.Connection, wwp_jsonl: Path, tmp_path: Path
 ) -> None:
     runs = list(parse_wwp(wwp_jsonl))
     db.write_runs(conn, runs)
@@ -394,9 +402,10 @@ def test_run_arm_second_pass_is_served_from_the_cache(
     provider = FakeProvider(default=reply())
     client = LlmClient(conn=conn, providers={"groq": provider}, sleep=lambda _s: None)
 
-    run_arm(conn, arm="A1", dataset="val", client=client)
+    log = tmp_path / "runs.md"  # never the committed results/arm_runs.md
+    run_arm(conn, arm="A1", dataset="val", client=client, run_log=log)
     sent = len(provider.calls)
-    second = run_arm(conn, arm="A1", dataset="val", client=client)
+    second = run_arm(conn, arm="A1", dataset="val", client=client, run_log=log)
 
     assert len(provider.calls) == sent, "no new provider calls"
     assert second.n_cached == 3

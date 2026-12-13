@@ -1,0 +1,19 @@
+# Arm runs
+
+Appended by `agentdoctor arms run`, one row per finished run. The database holds the predictions
+and the cost ledger but is not committed (it contains raw trace text), so without this file the
+repository would carry no record of which runs actually happened.
+
+**No accuracy metric appears here.** DEC-060 withholds every test-set metric until after the
+router freeze, and a file in git is exactly the place such a number would leak from. The columns
+are deliberately limited to what a run *cost* and how it behaved.
+
+| finished (UTC) | arm | set | prompt | runs | calls | cached | trimmed | invalid | list $ | paid $ | batch / turnaround |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+| (reconstructed) | A1 | promptdev | `71f39b0e3c38` | 30 | 32 | — | 2 | 2 | 0.0251 | 0.0251 | — |
+| (reconstructed) | A2 | promptdev | `71f39b0e3c38` | 30 | 30 | — | 2 | 0 | 0.2040 | 0.2040 | — |
+| (reconstructed) | A2 | routerfit | `71f39b0e3c38` | 100 | 100 | 0 | — | 0 | 0.6368 | 0.6368 | `msgbatch_0154QySoHEwGQjSGLZeYABKk` / 193 s |
+| (reconstructed) | A2 | testB | `71f39b0e3c38` | 120 | 120 | 0 | — | 0 | 0.7406 | 0.7406 | `msgbatch_018M7ym8NA1GCHYJ2wYvbWzS` / 184 s |
+| 2026-12-13 08:46 | A2 | testA | `71f39b0e3c38` | 184 | 184 | 0 | 37 | 0 | 1.4963 | 1.4963 | `msgbatch_01P47pV1srJse67BrJPwkhkM` / 1188 s |
+
+*Rows marked `(reconstructed)` were added from the database after the fact: the run log was written partway through the 13 December session, so earlier runs did not record themselves. The two batch rows are costed from their own `experiments` row rather than from the purpose total, because `test_arms` covers Test B and Test A together and a purpose total would count Test A twice. `—` marks a column the database cannot answer retrospectively.*

@@ -27,6 +27,7 @@ from agentdoctor.llm.budget import BudgetGuard
 from agentdoctor.llm.client import LlmClient
 from agentdoctor.llm.pricing import is_free_tier, model_for_role
 from agentdoctor.logging_setup import get_logger
+from agentdoctor.paths import RESULTS_DIR
 from agentdoctor.schema import Run
 
 log = get_logger("diagnose.arms")
@@ -240,6 +241,7 @@ def run_arm(
     purpose: str = "pilot",
     client: LlmClient | None = None,
     approve_over_limit: bool = False,
+    run_log: Path | None = None,
 ) -> ArmResult:
     """Run an arm for real. Refuses to start if the dry run needs Rehman's approval."""
     projection = dry_run_arm(
@@ -286,6 +288,7 @@ def run_arm(
             conn, result, runs, role=role, seeds=seeds, view=view, purpose=purpose
         )
         _store_arm_predictions(conn, result)
+        append_run_log(result, path=run_log)
         log.info(
             "arm %s on %s (batch): %d calls, %d abstain, list $%.4f, paid $%.4f",
             arm,
@@ -344,6 +347,7 @@ def run_arm(
             )
 
     _store_arm_predictions(conn, result)
+    append_run_log(result, path=run_log)
     log.info(
         "arm %s on %s: %d calls, %d abstain, list $%.4f, paid $%.4f",
         arm,
@@ -355,6 +359,48 @@ def run_arm(
         extra={"event": "arm_done"},
     )
     return result
+
+
+RUN_LOG_PATH = RESULTS_DIR / "arm_runs.md"
+
+RUN_LOG_HEADER = """# Arm runs
+
+Appended by `agentdoctor arms run`, one row per finished run. The database holds the predictions
+and the cost ledger but is not committed (it contains raw trace text), so without this file the
+repository would carry no record of which runs actually happened.
+
+**No accuracy metric appears here.** DEC-060 withholds every test-set metric until after the
+router freeze, and a file in git is exactly the place such a number would leak from. The columns
+are deliberately limited to what a run *cost* and how it behaved.
+
+| finished (UTC) | arm | set | prompt | runs | calls | cached | trimmed | invalid | list $ \
+| paid $ | batch / turnaround |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+"""
+
+
+def append_run_log(result: ArmResult, *, path: Path | None = None) -> Path:
+    """Record one finished run in `results/arm_runs.md`, creating the file if needed."""
+    path = RUN_LOG_PATH if path is None else path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.is_file():
+        path.write_text(RUN_LOG_HEADER, encoding="utf-8", newline="\n")
+
+    batch = ""
+    if result.batch_ids:
+        ids = ", ".join(f"`{b}`" for b in result.batch_ids if b)
+        batch = f"{ids} / {result.turnaround_seconds:.0f} s"
+        if result.n_fallback:
+            batch += f" / {result.n_fallback} fallback"
+    row = (
+        f"| {datetime.now(UTC).strftime('%Y-%m-%d %H:%M')} | {result.arm} | {result.dataset} | "
+        f"`{result.prompt_hash}` | {result.n_runs} | {result.n_calls} | {result.n_cached} | "
+        f"{result.n_trimmed_prompts} | {result.n_invalid_json} | {result.list_usd:.4f} | "
+        f"{result.paid_usd:.4f} | {batch or '—'} |\n"
+    )
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(row)
+    return path
 
 
 def _print_eta(role: str, projection: DryRun) -> None:
