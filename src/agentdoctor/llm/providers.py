@@ -53,7 +53,38 @@ class ProviderError(RuntimeError):
 
     @property
     def is_retryable(self) -> bool:
-        return self.status is not None and 500 <= self.status < 600
+        """5xx, or a transport failure that never reached the provider.
+
+        The transport case was found on the router-fit run: `Request timed out.` and
+        `Connection error.` arrive with **no HTTP status**, so the original `status is not None`
+        test classified them as permanent and abandoned the call after one attempt. They are the
+        most obviously transient failures there are, and the frozen `max_attempts: 8` already
+        describes the budget they should get, so this brings the behaviour in line with the
+        setting rather than changing it. They cost nothing: no tokens were billed.
+        """
+        if self.status is not None:
+            return 500 <= self.status < 600
+        text = str(self).lower()
+        return any(
+            marker in text
+            for marker in ("timed out", "timeout", "connection error", "connection reset")
+        )
+
+    @property
+    def is_schema_failure(self) -> bool:
+        """A 400 from a strict-schema mode that rejected the model's own generation.
+
+        Groq returns this when the reply does not validate against the JSON schema, carrying a
+        `failed_generation` field. It is the **same situation** DEC-034 already handles for a reply
+        that arrives as unparsable text — the provider simply reports it as a 400 instead — so it
+        earns the same single repair retry rather than being abandoned.
+        """
+        if self.status != 400:
+            return False
+        text = str(self).lower()
+        return "failed to validate json" in text or "failed_generation" in text or (
+            "json_validate_failed" in text
+        )
 
 
 @dataclass

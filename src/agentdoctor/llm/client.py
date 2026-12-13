@@ -435,6 +435,20 @@ class LlmClient:
                     )
                     self.sleep(delay)
                     continue
+
+                # A strict-schema 400 is DEC-034's invalid-reply case wearing a different hat: the
+                # model did generate something, the provider validated it against the schema and
+                # rejected it. It therefore gets the same **one** repair retry as a reply that
+                # arrives as unparsable text, instead of being abandoned on the first attempt.
+                if exc.is_schema_failure and repairs < MAX_JSON_REPAIRS:
+                    repairs += 1
+                    log.warning(
+                        "schema-validation 400, repair retry %d",
+                        repairs,
+                        extra={"event": "schema_repair", "run_id": run_id},
+                    )
+                    current = [*messages, {"role": "user", "content": REPAIR_REMINDER}]
+                    continue
                 return None, record
 
             latency_ms = int((time.perf_counter() - started) * 1000)

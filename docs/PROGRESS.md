@@ -32,7 +32,7 @@
 | Doc | What it is |
 |---|---|
 | `docs/08_spec_freeze.md` | **Master summary**: frozen scope, stack + versions, gates, ready-to-code checklist |
-| `docs/decisions.md` | All decisions (DEC-001…050, ADR-1…8). Newer entries override older docs. Changing one needs Rehman's OK |
+| `docs/decisions.md` | All decisions (DEC-001…069, ADR-1…8). Newer entries override older docs. Changing one needs Rehman's OK |
 | `docs/03_data_spec.md` | Data, splits, leakage rules, statistics (**§8 overrides earlier sections**) |
 | `docs/04_system_spec.md` | Scorer, router, Diagnoser/Fixer schemas, taxonomy, evaluation tables |
 | `docs/05_dashboard_design.md` | Streamlit pages + wireframes (May) |
@@ -42,7 +42,17 @@
 | `docs/00_proposal_v2.md` + `AgentDoctor_FYP_Proposal_v2.pdf` | Revised proposal for the supervisor |
 | `docs/01`, `02`, `02a` | Background: understanding, validation, novelty/overlap check |
 
-> Dates, model names and prices inside `03`, `04`, `06` are from 6 Nov. Where they differ, `decisions.md` (DEC-045…050) wins.
+**Files that bind rather than describe** — code reads these, so a change to one changes results:
+
+| File | What it binds |
+|---|---|
+| `configs/frozen.yaml` | **The prompt freeze (DEC-069).** sha256 of every prompt file, plus the budgets, pacing, prompt cap and filter width a frozen result was produced under. `src/agentdoctor/freeze.py` enforces it: `run_arm` refuses to spend if anything drifted, and `tests/test_freeze.py` fails if a frozen file is edited. Verify any time with `agentdoctor freeze` |
+| `configs/models.yaml` | Model ids, roles and per-experiment caps. The **only** place a model id may come from (09 rule 11) |
+| `configs/pricing.yaml` | Dated list prices with their source URL and check date, standard and batch (DEC-014, DEC-047, DEC-064) |
+| `prompts/diagnoser_v0.md`, `prompts/fewshot_wwp_train.json` | The frozen prompt and its train-split examples. **Do not edit**: a change needs a new version, a new DEC and a new freeze |
+| `results/arm_runs.md` | One row per finished arm run — cost, trimmed count, batch id, turnaround. Carries **no accuracy column** on purpose (DEC-060). The database holds the predictions but is not committed |
+
+> Dates, model names and prices inside `03`, `04`, `06` are from 6 Nov. Where they differ, `decisions.md` wins (DEC-045…069).
 
 ## 3. Current status (12 Dec 2026)
 - ✅ **UNBLOCKED — Rehman's decision of 12 Dec (DEC-064): the strong model is `claude-sonnet-5-5` on the Anthropic Message Batches API, and Gemini is dropped.** The Gemini free tier is 20 requests/day (its own error text) and paid needs a $30 prepay, over the whole project budget. The Batches API removes the throughput problem outright — the queue is server-side, so there is nothing to pace — at **half** the token price. **Verified against the API before switching, not assumed:** the Models API reports `claude-sonnet-5-5` (created 2026-09-28, batch supported, 1M context) and reports `thinking.types.disabled.supported = false`, so **thinking cannot be turned off on this model**; the closest setting to DEC-013's "low" is adaptive thinking at `effort: low`, which is what runs. `temperature` is kept in `models.yaml` as specified but **not sent**, because this model 400s on a non-default sampling parameter. Prices from docs.claude.com, checked 12 Dec: **$2/$10 standard, $1/$5 batch**.
@@ -93,7 +103,7 @@
 |---|---|---|
 | M1 Data foundation + first baseline | 11–24 Dec 2026 (⚡ target 16 Dec) | ✅ **done 11 Dec**, 5 days ahead of the fast-track target |
 | Slack | 25–27 Dec | — |
-| M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze 8 Jan; ⚡ target 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | ⏳ **65%** — scorer, shift checks, strong-model switch, prompt cap, pacer and relative k all done; **both arms at 0% invalid**. Waiting on Rehman for the prompt freeze |
+| M2 Scorer v1 + frozen all-at-once baselines (🔒 prompt freeze **done 13 Dec**, 26 days before the 8 Jan deadline; ⚡ target was 28 Dec) | 28 Dec–17 Jan (⚡ target 17 Dec–3 Jan) | ⏳ **65%** — scorer, shift checks, strong-model switch, prompt cap, pacer and relative k all done; **both arms at 0% invalid**. Waiting on Rehman for the prompt freeze |
 | M3 Router (🔒 freeze 7 Feb; ⚡ target 17 Jan) | 18 Jan–7 Feb (⚡ target 4–17 Jan) | — |
 | M4 Final runs + results (🔒 novelty re-check 1 Feb; 🔒 frozen 28 Feb; ⚡ target 7 Feb) | 8–28 Feb (⚡ target 18 Jan–7 Feb) | — |
 | M5 Paper draft (🔒 26 Mar 2027, fixed; ⚡ v1 to supervisor 28 Feb) | 1–26 Mar (⚡ from 8 Feb) | — |

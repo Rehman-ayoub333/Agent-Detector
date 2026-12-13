@@ -17,7 +17,12 @@ import pytest
 from agentdoctor.data import db
 from agentdoctor.llm import cache as cache_mod
 from agentdoctor.llm.budget import BudgetExceeded, BudgetGuard, format_budget_report, read_spend
-from agentdoctor.llm.client import LlmClient, backoff_seconds, extract_json
+from agentdoctor.llm.client import (
+    REPAIR_REMINDER,
+    LlmClient,
+    backoff_seconds,
+    extract_json,
+)
 from agentdoctor.llm.providers import ProviderError, ProviderResponse, RateLimited
 from agentdoctor.schema import DIAGNOSER_JSON_SCHEMA, Diagnosis
 
@@ -627,8 +632,15 @@ def test_5xx_is_retried_but_4xx_is_not(conn: sqlite3.Connection) -> None:
 
 
 def test_a_failed_call_records_the_provider_error_text(conn: sqlite3.Connection) -> None:
-    """Without this the ledger says only 'error_400' and the cause cannot be diagnosed later."""
-    provider = FakeProvider(replies=[ProviderError("json_validate_failed: empty", status=400)])
+    """Without this the ledger says only 'error_400' and the cause cannot be diagnosed later.
+
+    Two replies are queued, not one: a `json_validate_failed` 400 now earns DEC-034's single
+    repair retry (the provider rejected the model's own generation against the schema, which is
+    the invalid-reply case reported as a status code). Both attempts must still be logged with
+    their error text.
+    """
+    failure = ProviderError("json_validate_failed: empty", status=400)
+    provider = FakeProvider(replies=[failure, failure])
     client = make_client(conn, provider)
 
     call(client)
@@ -665,3 +677,91 @@ def test_every_failure_is_logged_in_llm_calls(conn: sqlite3.Connection) -> None:
     assert "error_429" in statuses
     assert "error_503" in statuses
     assert "ok" in statuses
+
+
+# ------------------------------------------------- transient and schema failures (13 Dec fixes)
+
+
+def test_a_timeout_is_retried(conn: sqlite3.Connection) -> None:
+    """Found on the router-fit run: `Request timed out.` carries no HTTP status.
+
+    The original `is_retryable` tested `status is not None`, so the most obviously transient
+    failure there is was treated as permanent and the call was abandoned after one attempt.
+    """
+    provider = FakeProvider(replies=[ProviderError("Request timed out."), ok_response()])
+    client = make_client(conn, provider)
+
+    parsed, record = client.complete(
+        model=MODEL, provider="groq", messages=MESSAGES, schema=DIAGNOSER_JSON_SCHEMA,
+        purpose="test",
+    )
+
+    assert parsed == GOOD_DIAGNOSIS
+    assert record.ok
+    assert record.attempts == 2
+    assert client.slept == [2.0], "one backoff before the retry"
+
+
+def test_a_connection_error_is_retried(conn: sqlite3.Connection) -> None:
+    provider = FakeProvider(replies=[ProviderError("Connection error."), ok_response()])
+    client = make_client(conn, provider)
+    parsed, record = client.complete(
+        model=MODEL, provider="groq", messages=MESSAGES, schema=DIAGNOSER_JSON_SCHEMA,
+        purpose="test",
+    )
+    assert record.ok and parsed == GOOD_DIAGNOSIS
+
+
+def test_a_plain_400_is_still_not_retried(conn: sqlite3.Connection) -> None:
+    """Only transport failures and schema rejections get another attempt."""
+    provider = FakeProvider(replies=[ProviderError("Bad request: model not found", status=400)])
+    client = make_client(conn, provider)
+
+    parsed, record = client.complete(
+        model=MODEL, provider="groq", messages=MESSAGES, schema=DIAGNOSER_JSON_SCHEMA,
+        purpose="test",
+    )
+
+    assert parsed is None
+    assert record.status == "error_400"
+    assert record.attempts == 1
+    assert len(provider.calls) == 1
+
+
+def test_a_strict_schema_400_gets_one_repair_retry(conn: sqlite3.Connection) -> None:
+    """DEC-034 allows one repair. Groq reports this case as a 400, not as unparsable text."""
+    failure = ProviderError(
+        "Error code: 400 - {'error': {'message': \"Failed to validate JSON. Please adjust your "
+        "prompt. See 'failed_generation'\", 'code': 'json_validate_failed'}}",
+        status=400,
+    )
+    provider = FakeProvider(replies=[failure, ok_response()])
+    client = make_client(conn, provider)
+
+    parsed, record = client.complete(
+        model=MODEL, provider="groq", messages=MESSAGES, schema=DIAGNOSER_JSON_SCHEMA,
+        purpose="test",
+    )
+
+    assert parsed == GOOD_DIAGNOSIS
+    assert record.repairs == 1
+    # The retry carries the reminder, exactly as the text-invalid path does.
+    assert provider.calls[1]["messages"][-1]["content"] == REPAIR_REMINDER
+
+
+def test_a_strict_schema_400_repairs_only_once(conn: sqlite3.Connection) -> None:
+    """One repair, then abstain: DEC-034 does not allow an unbounded loop."""
+    failure = ProviderError(
+        "Error code: 400 - Failed to validate JSON. See 'failed_generation'", status=400
+    )
+    provider = FakeProvider(replies=[failure, failure])
+    client = make_client(conn, provider)
+
+    parsed, record = client.complete(
+        model=MODEL, provider="groq", messages=MESSAGES, schema=DIAGNOSER_JSON_SCHEMA,
+        purpose="test",
+    )
+
+    assert parsed is None
+    assert record.status == "error_400"
+    assert len(provider.calls) == 2
