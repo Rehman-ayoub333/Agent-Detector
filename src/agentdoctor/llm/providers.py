@@ -62,6 +62,8 @@ class ProviderError(RuntimeError):
         describes the budget they should get, so this brings the behaviour in line with the
         setting rather than changing it. They cost nothing: no tokens were billed.
         """
+        if self.status == 413 and self.is_tpm_window_error:
+            return True
         if self.status is not None:
             return 500 <= self.status < 600
         text = str(self).lower()
@@ -69,6 +71,27 @@ class ProviderError(RuntimeError):
             marker in text
             for marker in ("timed out", "timeout", "connection error", "connection reset")
         )
+
+    @property
+    def is_tpm_window_error(self) -> bool:
+        """A 413 that is really rate limiting, so waiting fixes it.
+
+        Groq reports a tokens-per-minute breach as 413 "Request too large … on tokens per minute
+        (TPM): Limit 8000, Requested N". Measured on the router-fit run, that `Requested` is
+        **not** this request alone: two prompts whose own metered size was ~7,458 and ~7,085 were
+        refused with 8,301 and 8,111, and the excess over the request (843 and 1,026) was not
+        constant. So `Requested` includes usage still inside the rolling window, and the condition
+        clears by itself within the minute — which makes it the same family as a 429 and worth
+        retrying, not a permanent request-size error.
+
+        A request whose *own* size exceeds the limit is a different thing and stays permanent:
+        no amount of waiting shrinks it. DEC-065's prompt cap is what prevents that case, and
+        `_pace_by_tokens` already refuses to pretend it can pace one into the limit.
+        """
+        if self.status != 413:
+            return False
+        text = str(self).lower()
+        return "tokens per minute" in text or "tpm" in text
 
     @property
     def is_schema_failure(self) -> bool:

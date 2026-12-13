@@ -81,12 +81,25 @@ def test_cap_matches_the_evidence_in_the_ledger() -> None:
         assert requested - 2000 < estimate + MEASURED_SUCCESS_OVERHEAD
 
 
-def test_a_prompt_at_the_cap_still_fits_the_tpm_limit() -> None:
-    """The 500 margin has to cover the measured 485-token request allowance, and it does."""
-    request_allowance = MEASURED_REQUEST_OVERHEAD - MEASURED_SUCCESS_OVERHEAD  # 485
-    at_cap_requested = CAP_ESTIMATED_TOKENS + MEASURED_SUCCESS_OVERHEAD + request_allowance
-    assert at_cap_requested == 7985
-    assert at_cap_requested <= GROQ_TPM
+def test_a_prompt_at_the_cap_fits_the_limit_on_its_own() -> None:
+    """What the cap can and cannot promise.
+
+    It can promise that one request's **own** metered size fits the limit, which is what makes an
+    oversized prompt servable at all. It cannot promise no 413: corrected on 13 December, the
+    provider's `Requested` also counts tokens still inside the rolling minute, so two prompts
+    that were under the cap were still refused at 8,301 and 8,111. Staying inside the *rate* is
+    the pacer's job, and a TPM 413 that slips through is retried.
+    """
+    assert CAP_METERED_TOKENS < GROQ_TPM
+    assert CAP_ESTIMATED_TOKENS + TEMPLATE_OVERHEAD_TOKENS == CAP_METERED_TOKENS
+
+    # The refuted claim, kept as a guard so it cannot creep back in: a prompt at the cap does
+    # *not* reliably request only 7,985.
+    refuted = CAP_ESTIMATED_TOKENS + MEASURED_REQUEST_OVERHEAD
+    assert refuted == 7985
+    observed_excess = (8301 - 7458, 8111 - 7085)  # router-fit, both under the cap
+    assert len(set(observed_excess)) == 2, "the excess is variable, not a fixed allowance"
+    assert max(observed_excess) > MEASURED_REQUEST_OVERHEAD - TEMPLATE_OVERHEAD_TOKENS
 
 
 # --------------------------------------------------------------------------- the trim rule

@@ -765,3 +765,47 @@ def test_a_strict_schema_400_repairs_only_once(conn: sqlite3.Connection) -> None
     assert parsed is None
     assert record.status == "error_400"
     assert len(provider.calls) == 2
+
+
+def test_a_tpm_413_is_retried_but_an_oversized_request_is_not() -> None:
+    """Groq reports a tokens-per-minute breach as 413, and that clears by waiting.
+
+    Measured on the router-fit run: two prompts whose own metered size was ~7,458 and ~7,085
+    were refused with `Requested 8301` and `Requested 8111`. The excess over the request was 843
+    and 1,026 - not constant - so `Requested` counts usage still inside the rolling window. The
+    condition therefore clears on its own and is worth retrying.
+    """
+    tpm = ProviderError(
+        "Error code: 413 - Request too large for model `openai/gpt-oss-20b` ... on tokens per "
+        "minute (TPM): Limit 8000, Requested 8301",
+        status=413,
+    )
+    assert tpm.is_tpm_window_error is True
+    assert tpm.is_retryable is True
+
+    # A 413 that is genuinely about payload size is permanent: waiting does not shrink it.
+    payload = ProviderError("Error code: 413 - request body too large", status=413)
+    assert payload.is_tpm_window_error is False
+    assert payload.is_retryable is False
+
+
+def test_a_tpm_413_recovers_on_the_retry(conn: sqlite3.Connection) -> None:
+    tpm = ProviderError(
+        "Error code: 413 - on tokens per minute (TPM): Limit 8000, Requested 8301", status=413
+    )
+    provider = FakeProvider(replies=[tpm, ok_response()])
+    client = make_client(conn, provider)
+
+    parsed, record = client.complete(
+        model=MODEL, provider="groq", messages=MESSAGES, schema=DIAGNOSER_JSON_SCHEMA,
+        purpose="test",
+    )
+
+    assert parsed == GOOD_DIAGNOSIS
+    assert record.attempts == 2
+    assert client.slept == [2.0]
+    # The refused attempt is still in the ledger, at zero cost, with its error text.
+    failed = conn.execute(
+        "SELECT status, response_json FROM llm_calls WHERE status = 'error_413'"
+    ).fetchone()
+    assert "tokens per minute" in failed["response_json"]

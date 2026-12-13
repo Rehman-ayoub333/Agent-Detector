@@ -11,14 +11,22 @@ established before choosing the cap:
 * On all 28 successful Groq calls, `prompt_tokens` = our local `o200k` estimate **+ 276 exactly**
   (zero variance). That constant is the chat template plus the strict JSON schema, which the
   request carries but our estimate of the messages does not.
-* On both stored 413s, `Requested` = the same local estimate **+ 761**, i.e. metered prompt
-  + 485. With `max_output_tokens` at 2,000 at the time, `Requested` is therefore **not** input +
-  output budget; it is the metered prompt plus a fixed allowance.
+* On both stored 413s, `Requested` = the same local estimate **+ 761**. With
+  `max_output_tokens` at 2,000 at the time, `Requested` is therefore **not** input + output
+  budget.
 
 So the cap follows the "otherwise" branch: **`cap = groq_tpm - 500 = 7,500` metered prompt
-tokens**, which is `7,500 - 276 = 7,224` in the local estimate we can compute before sending. The
-500 margin is what absorbs the 485 allowance: a prompt at the cap meters at 7,500 and requests
-7,985, just inside 8,000.
+tokens**, which is `7,500 - 276 = 7,224` in the local estimate we can compute before sending.
+
+**Correction (13 Dec).** The first reading of that evidence was that `Requested` is the metered
+prompt plus a *fixed* 485-token allowance, so a prompt at the cap would always request 7,985 and
+fit. The router-fit run refuted it: two prompts that were trimmed and under the cap (own metered
+size ~7,458 and ~7,085) were still refused, with `Requested` 8,301 and 8,110 — an excess of 843
+and 1,026, not constant. `Requested` also counts tokens still inside the rolling minute, so the
+cap cannot by itself prevent a 413: the limit is a **rate**. The cap's real job is narrower and
+still essential — it makes a single oversized prompt servable at all. Staying inside the rate is
+the pacer's job (DEC-066), and a TPM 413 that slips through is retried as the rate limiting it is.
+The `+276` metered relation is unaffected: 28 successes, zero variance, a property of one request.
 
 **The same prompt goes to both arms.** Trimming is a property of the prompt, not of the provider,
 so the cheap and strong arms are capped identically — otherwise A1 and A2 would be answering
