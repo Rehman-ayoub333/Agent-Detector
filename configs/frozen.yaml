@@ -1,0 +1,87 @@
+# THE ALL-AT-ONCE FREEZE (DEC-069). Do not edit any value in this file.
+#
+# What this is for: DEC-024 says a prompt is frozen *before* the arm using it sees a test set, so
+# a headline number can never be the product of tuning against test labels. This file is the
+# record of what was frozen, and `src/agentdoctor/freeze.py` fails loudly if the repository stops
+# matching it. `tests/test_freeze.py` asserts the hashes, so an edit to a prompt file breaks the
+# test suite rather than quietly changing a result.
+#
+# Why it was allowed to happen now (12 Dec 2026): DEC-034 caps the invalid/abstain rate at 5%
+# before a freeze, and both arms reached **0%** on all 30 prompt-dev traces
+# (`reports/prompt_dev.md`). Rehman gave the go-ahead on 12 Dec 2026.
+#
+# DEC-061 requires the output budgets and pacing to freeze **together** with the prompt hash, so a
+# frozen result always names the budget it was produced under. DEC-065's prompt cap and DEC-067's
+# filter width are here for the same reason: both change what the model sees.
+version: 1
+freeze_id: prompt-freeze-v1
+frozen_at: 2026-12-13
+decision: DEC-069
+gate: DEC-024
+ceiling_met: DEC-034
+git_tag: prompt-freeze-v1
+
+# sha256 of the exact bytes on disk. Both files are read with their line endings as committed
+# (LF, enforced by .gitattributes), so these hashes are stable across machines.
+prompts:
+  prompts/diagnoser_v0.md:
+    sha256: 71f39b0e3c380817078a4455d1068ff923bf2620b05e10eea380a87ce2f8d17e
+    bytes: 2571
+    short: 71f39b0e3c38
+    note: >-
+      The Diagnoser prompt, v0, unchanged since M1. `short` is the 12-character form that appears
+      in every report and in `predictions.config_hash`.
+  prompts/fewshot_wwp_train.json:
+    sha256: 1f5dd64f420ec77f0323ae448db7bfa33d3c2a1f7f0b81bb3a9586a6c64c930d
+    bytes: 4323
+    short: 1f5dd64f420e
+    note: >-
+      Few-shot examples, drawn only from the Who&When Pro **train** split (03 §4). Frozen with
+      the prompt because the examples are part of the prompt the model sees.
+
+# Files under `prompts/` that are deliberately not prompts. Anything else appearing there is a
+# freeze violation: a new prompt file added after the freeze must be recorded, not just used.
+not_prompts:
+  - prompts/.gitkeep
+
+# The settings a frozen result was produced under (DEC-061, DEC-065, DEC-067). `freeze.py` checks
+# these against the live config, so changing one after the freeze is caught instead of silently
+# making old and new results incomparable.
+settings:
+  roles:
+    cheap:
+      model: openai/gpt-oss-20b
+      max_output_tokens: 2000
+      temperature: 0
+      strict_json_schema: true
+    strong:
+      model: claude-sonnet-5-5
+      batch: true
+      max_output_tokens: 1600
+      effort: low
+      temperature: 0
+      note: >-
+        DEC-064. `temperature` is recorded but never sent: `claude-sonnet-5-5` rejects a
+        non-default sampling parameter with a 400. Thinking cannot be disabled on this model, so
+        `effort: low` is the lowest setting available and the closest to DEC-013's "thinking low".
+    strong_fallback:
+      model: claude-sonnet-5-5
+      batch: false
+      max_output_tokens: 1600
+      effort: low
+      temperature: 0
+  retries:
+    max_attempts: 8
+    max_json_repairs: 1
+    backoff_base_seconds: 2.0
+    max_backoff_seconds: 120.0
+  pacing:
+    groq_tpm: 8000
+  prompt_cap:
+    metered_tokens: 7500
+    estimated_tokens: 7224
+    template_overhead_tokens: 276
+    request_allowance_tokens: 485
+  filter_width:
+    ratio: 0.10
+    floor: 2

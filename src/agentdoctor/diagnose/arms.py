@@ -253,6 +253,13 @@ def run_arm(
             "approve_over_limit=True."
         )
 
+    # DEC-069: nothing paid runs on a drifted prompt. A frozen result has to be traceable to the
+    # exact text that produced it, and discovering a mismatch after the spend is too late.
+    from agentdoctor.freeze import is_frozen, require_frozen
+
+    if is_frozen():
+        require_frozen()
+
     role, view = ARMS[arm]
     model, _, _ = model_for_role(role)
     runs = load_runs_for_set(conn, dataset, splits_dir=splits_dir)

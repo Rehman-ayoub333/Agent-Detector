@@ -147,6 +147,15 @@ def _cmd_strong_project(args: argparse.Namespace) -> int:
     return 0 if projection.fits_budget(args.cap) else 1
 
 
+def _cmd_freeze_verify(_args: argparse.Namespace) -> int:
+    """Re-hash the frozen prompts and diff the live config against the frozen settings."""
+    from agentdoctor.freeze import verify
+
+    report = verify()
+    print(report.describe())
+    return 0 if report.ok else 1
+
+
 def _cmd_keys(_args: argparse.Namespace) -> int:
     from agentdoctor.keys import print_key_status
 
@@ -292,6 +301,11 @@ def build_parser() -> argparse.ArgumentParser:
         "keys", help="API key status: set/missing/placeholder, prefix and length only"
     )
     p.set_defaults(func=_cmd_keys)
+
+    p = sub.add_parser(
+        "freeze", help="verify the prompt freeze (DEC-069); exits non-zero on a violation"
+    )
+    p.set_defaults(func=_cmd_freeze_verify)
 
     p = sub.add_parser("budget", help="spend so far: paid vs list price, by purpose")
     p.add_argument("--total-only", action="store_true", help="skip the per-purpose breakdown")
