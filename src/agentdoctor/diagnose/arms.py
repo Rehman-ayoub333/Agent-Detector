@@ -298,6 +298,8 @@ def run_arm(
         )
         return result
 
+    _print_eta(role, projection)
+
     for seed in seeds:
         for run in runs:
             outcome = diagnose_run(
@@ -353,6 +355,32 @@ def run_arm(
         extra={"event": "arm_done"},
     )
     return result
+
+
+def _print_eta(role: str, projection: DryRun) -> None:
+    """Print how long a sequential run will take under the TPM budget (DEC-066).
+
+    Worth printing because the number is surprising: at 8,000 tokens a minute, a prompt of ~3,400
+    tokens plus a 2,000-token output reservation occupies most of the window, so the pacer allows
+    roughly one call a minute whatever the model's own latency is. A 184-trace set is hours, not
+    minutes, and that is the schedule rather than a fault.
+    """
+    from agentdoctor.llm.pricing import pacing_seconds
+
+    tpm = pacing_seconds().get(f"{projection.model.split('/')[0]}_tpm") or pacing_seconds().get(
+        "groq_tpm", 0.0
+    )
+    if not tpm or projection.n_calls <= 0:
+        return
+    requested = projection.mean_input_tokens + projection.max_output_tokens
+    calls_per_minute = max(0.1, tpm / max(requested, 1.0))
+    minutes = projection.n_calls / calls_per_minute
+    print(
+        f"ETA: {projection.n_calls} calls at ~{calls_per_minute:.2f}/min under the "
+        f"{tpm:,.0f} TPM budget = about {minutes / 60:.1f} h "
+        f"({requested:,.0f} tokens requested per call). Cached items are skipped, so a resumed "
+        "run is faster."
+    )
 
 
 def _run_batched_arm(
@@ -440,10 +468,17 @@ def _run_batched_arm(
 
 def _store_arm_predictions(conn: sqlite3.Connection, result: ArmResult) -> None:
     config_hash = f"{result.dataset}:{result.prompt_hash}"
-    conn.execute(
-        "DELETE FROM predictions WHERE system = ? AND config_hash = ?",
-        (result.arm, config_hash),
-    )
+    # Delete only the seeds this run produced. DEC-033 wants 3 seeds on the cheap arms, and at
+    # ~1.4 calls/minute under the 8,000 TPM budget they have to be run in separate sessions — a
+    # blanket delete would throw away the seeds already stored each time another one finished.
+    seeds = sorted({seed for _, seed, *_ in result.predictions})
+    if seeds:
+        placeholders = ",".join("?" * len(seeds))
+        conn.execute(
+            f"DELETE FROM predictions WHERE system = ? AND config_hash = ? "
+            f"AND COALESCE(seed, 0) IN ({placeholders})",
+            (result.arm, config_hash, *seeds),
+        )
     conn.executemany(
         "INSERT INTO predictions (pred_id, run_id, system, seed, agent, step, family, "
         "confidence, abstain, call_ids, cost_usd, latency_ms, config_hash) "

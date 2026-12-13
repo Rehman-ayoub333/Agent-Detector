@@ -254,6 +254,7 @@ class AnthropicBatchRunner:
         run.submitted = len(pending)
         if not run.batch_id:
             raise ProviderError("the batch was created but carried no id; cannot poll it")
+        self._record_submission(run, purpose=purpose, model=model)
 
         status = self._poll(run)
         if status != "ended":
@@ -307,6 +308,7 @@ class AnthropicBatchRunner:
 
         run.turnaround_seconds = self.clock() - started
         self._reorder(run, items)
+        self._complete_submission(run, purpose=purpose, model=model)
         log.info(
             "batch %s ended in %.1fs: %s",
             run.batch_id,
@@ -325,6 +327,76 @@ class AnthropicBatchRunner:
         """
         order = {item.custom_id: index for index, item in enumerate(items)}
         run.outcomes.sort(key=lambda outcome: order.get(outcome.custom_id, len(order)))
+
+    def _record_submission(self, run: BatchRun, *, purpose: str, model: str) -> None:
+        """Persist the batch id the moment it exists, before any polling.
+
+        A submitted batch is already being paid for. If this process dies while polling, the id is
+        the only way to collect those results instead of paying for them twice, so it goes into
+        `experiments` immediately rather than at the end of a successful run.
+        """
+        self._write_experiment(
+            run,
+            purpose=purpose,
+            model=model,
+            status="submitted",
+            finished_at=None,
+            paid_usd=0.0,
+        )
+
+    def _complete_submission(self, run: BatchRun, *, purpose: str, model: str) -> None:
+        """Mark the recorded batch collected, with its turnaround."""
+        self._write_experiment(
+            run,
+            purpose=purpose,
+            model=model,
+            status="collected",
+            finished_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            paid_usd=run.billed_usd,
+        )
+
+    def _write_experiment(
+        self,
+        run: BatchRun,
+        *,
+        purpose: str,
+        model: str,
+        status: str,
+        finished_at: str | None,
+        paid_usd: float,
+    ) -> None:
+        notes = {
+            "batch_ids": [run.batch_id],
+            "status": status,
+            "n_submitted": run.submitted,
+            "purpose": purpose,
+            "model": model,
+        }
+        if status == "collected":
+            notes["turnaround_seconds"] = run.turnaround_seconds
+            notes["counts"] = run.counts
+        try:
+            self.conn.execute(
+                "INSERT OR REPLACE INTO experiments (exp_id, config_yaml, started_at, "
+                "finished_at, paid_usd, notes) VALUES (?,?,?,?,?,?)",
+                (
+                    f"batch:{run.batch_id}",
+                    f"model={model} purpose={purpose}",
+                    datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    finished_at,
+                    paid_usd,
+                    json.dumps(notes),
+                ),
+            )
+            self.conn.commit()
+        except Exception as exc:  # never let bookkeeping stop a paid run
+            log.warning(
+                "could not record batch %s (%s): %s",
+                run.batch_id,
+                status,
+                exc,
+                extra={"event": "batch_record_failed", "batch_id": run.batch_id},
+            )
 
     def _poll(self, run: BatchRun) -> str:
         """Poll until the batch ends or the deadline passes. Returns the last status seen."""
