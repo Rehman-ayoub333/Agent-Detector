@@ -68,6 +68,27 @@ free_tier:
 pacing_seconds:
   groq_tpm: 8000
 
+# The Groq free tier's own daily ceilings (DEC-070). `groq_tpm` above is the per-minute limit the
+# pacer enforces; these are the per-DAY limits that decide how much of the cheap arm fits in one
+# sitting, and `python -m agentdoctor.run_a1_daily` stops when it reaches them.
+#
+# Read on 2026-12-14 from one live call's `x-ratelimit-*` response headers — with one honest gap:
+#   x-ratelimit-limit-requests: 1000   -> `groq_rpd` below
+#   x-ratelimit-limit-tokens:   8000   -> the same TPM as `pacing_seconds.groq_tpm`
+# **The headers carry no tokens-per-day figure at all.** Groq states it only in the body of the
+# 429 it sends when the limit is hit, measured on 13 Dec 2026: "on tokens per day (TPD): Limit
+# 200000, Used 196613, Requested 7595". So `groq_tpd` is measured from that error, not from a
+# header, and is the one number here that cannot currently be re-read without exhausting the day.
+daily_limits:
+  groq_tpd: 200000
+  groq_rpd: 1000
+  groq_tpm: 8000
+  # Nothing Groq returns says when the daily counters reset. The runner treats the day as UTC
+  # midnight-to-midnight because the ledger's `created_at` is UTC; if the real boundary is later,
+  # the first calls of a new "day" get a 429 and the runner stops cleanly on it instead of
+  # grinding. Recorded as an assumption rather than left implicit in the code.
+  day_boundary: UTC midnight (assumed; not reported by the API)
+
 # Per-experiment caps in USD (06 §7.1). These sum to the $20 total of DEC-004.
 caps:
   pilot: 0.50

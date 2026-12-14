@@ -161,6 +161,23 @@ def pacing_seconds(*, path: Path | None = None) -> dict[str, float]:
     }
 
 
+def daily_limits(*, path: Path | None = None) -> dict[str, Any]:
+    """The provider's per-day ceilings (DEC-070), as measured in `configs/models.yaml`.
+
+    Numeric values are returned as ints; the notes alongside them (`day_boundary`) are left as
+    written. Returns `{}` when the config records none, so a caller can say "unknown" rather than
+    invent a limit.
+    """
+    raw = load_models(path).get("daily_limits") or {}
+    out: dict[str, Any] = {}
+    for key, value in raw.items():
+        try:
+            out[key] = int(value)
+        except (TypeError, ValueError):
+            out[key] = value
+    return out
+
+
 def price_for(model: str, on: date | str | None = None, *, path: Path | None = None) -> Price:
     """The list price in force for `model` on date `on` (default: today)."""
     table = load_pricing(path)
