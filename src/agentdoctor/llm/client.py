@@ -330,6 +330,11 @@ class LlmClient:
                 )
                 return hit.parsed, record
 
+        # Everything below this line costs money or quota. A subclass that has to refuse a call
+        # belongs here and not in `complete`, so that a **cache hit above still gets served**: a
+        # run that is out of budget must still be able to replay what it already paid for.
+        self._before_call(model=model, provider=provider, messages=messages, params=merged)
+
         max_output = int(merged.get("max_output_tokens", 800))
         self.guard.guard(
             model,
@@ -352,6 +357,20 @@ class LlmClient:
             key=key,
             trim=trim,
         )
+
+    def _before_call(
+        self,
+        *,
+        model: str,
+        provider: str,
+        messages: list[dict[str, Any]],
+        params: dict[str, Any],
+    ) -> None:
+        """Hook: raise here to refuse a call that is about to cost something.
+
+        Nothing in the base client needs it; `run_a1_daily.QuotaAwareClient` uses it to stop a day
+        the free-tier quota can no longer pay for, without blocking cache hits.
+        """
 
     def _call_with_retries(
         self,

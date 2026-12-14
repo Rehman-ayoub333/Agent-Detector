@@ -382,6 +382,77 @@ def test_the_client_refuses_a_call_the_budget_cannot_pay_for(conn: sqlite3.Conne
     assert provider.calls == [], "nothing may be sent once the day is spent"
 
 
+def test_a_spent_day_can_still_replay_what_it_already_paid_for(
+    conn: sqlite3.Connection,
+) -> None:
+    """A cache hit costs no quota, so refusing it would strand work already paid for."""
+    provider = FakeProvider()
+    budget = DailyBudget(limit=1_000_000, used=0, reserve=0)
+    client = QuotaAwareClient(
+        conn=conn,
+        providers={"groq": provider},
+        sleep=lambda _s: None,
+        clock=lambda: 0.0,
+        budget=budget,
+    )
+    messages = [{"role": "user", "content": "hi"}]
+    client.complete(role="cheap", messages=messages)
+
+    budget.used = budget.limit  # the day runs out
+    _parsed, record = client.complete(role="cheap", messages=messages)
+
+    assert record.cached is True
+    assert len(provider.calls) == 1, "the second call came from the cache, not the provider"
+
+
+def test_a_day_that_runs_out_mid_set_still_stores_what_it_answered(
+    conn: sqlite3.Connection, three_runs: int, tmp_path: Path
+) -> None:
+    """`run_arm` stores nothing until it finishes, so the runner salvages the answered prefix."""
+    provider = FakeProvider()
+    slept: list[float] = []
+    budget = DailyBudget(limit=10_000_000, used=0, reserve=0)
+    client = QuotaAwareClient(
+        conn=conn,
+        providers={"groq": provider},
+        sleep=slept.append,
+        clock=lambda: 0.0,
+        budget=budget,
+    )
+    # Let exactly two calls through, then let the budget bite in the middle of the set.
+    real_spend = budget.spend
+    calls: list[int] = []
+
+    def spend(tokens: int) -> None:
+        calls.append(tokens)
+        real_spend(tokens)
+        if len(calls) == 2:
+            budget.used = budget.limit
+
+    budget.spend = spend  # type: ignore[method-assign]
+
+    report = run_daily(
+        conn,
+        now=clock_at("2026-12-01"),
+        seeds=(0,),
+        sets=SETS,
+        client=client,
+        limits={"groq_tpd": 10_000_000},
+        reserve=0,
+        run_log=tmp_path / "arm_runs.md",
+    )
+
+    assert len(provider.calls) == 2
+    assert "tokens are gone" in report.stop_reason
+    stored = conn.execute(
+        "SELECT COUNT(*) FROM predictions WHERE system = ? AND COALESCE(seed,0) = 0", (ARM,)
+    ).fetchone()[0]
+    assert stored == 2, "the two answered traces are recorded, not abandoned"
+    assert report.statuses[0].n_stored == 2
+    assert report.statuses[0].done is False
+    assert conn.execute("SELECT COUNT(*) FROM experiments").fetchone()[0] == 0
+
+
 # --------------------------------------------------------------------------- the experiments row
 
 

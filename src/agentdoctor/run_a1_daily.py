@@ -371,10 +371,18 @@ class QuotaAwareClient(LlmClient):
         super().__init__(*args, **kwargs)
         self.budget = budget
 
-    def complete(self, **kwargs: Any) -> tuple[Any, Any]:
+    def _before_call(self, **kwargs: Any) -> None:
+        """Refuse a call the day cannot pay for — but only a *real* one.
+
+        This runs after the cache lookup, so an exhausted day can still replay the answers it has
+        already paid for and store their predictions. That matters: `run_arm` stores nothing until
+        it finishes, so without this a day that ran out mid-set would leave its own calls answered
+        and cached but unrecorded until some later session happened to replay them.
+        """
         if self.budget.remaining <= 0:
             raise DailyQuotaExhausted("the day's token budget is spent")
 
+    def complete(self, **kwargs: Any) -> tuple[Any, Any]:
         parsed, record = super().complete(**kwargs)
         if not record.cached:
             self.budget.spend(record.input_tokens + record.output_tokens)
@@ -468,15 +476,16 @@ def run_daily(
         if status.done or status_only or report.stop_reason:
             continue
 
-        # `n_new == 0` with calls still to make means the quota is gone. `n_new == 0` with none
-        # left to make means the previous session was interrupted *after* its calls but before it
-        # stored anything: re-running is all cache, costs nothing, and stores the predictions.
+        # Two reasons to run with nothing new to call: an earlier session was interrupted after
+        # its calls but before it stored anything, or today's quota went while this set was
+        # part-done. Either way, replaying the answered prefix is free and stores its predictions.
         limit, n_new, _ = plan_item(status, budget)
-        if n_new == 0 and status.remaining > 0:
-            report.stop_reason = (
-                f"today's {budget.limit:,}-token quota is used up "
-                f"({budget.used:,} spent); {item} still has {status.remaining} calls to make"
-            )
+        if n_new == 0 and limit <= status.n_stored:
+            if status.remaining > 0:
+                report.stop_reason = (
+                    f"today's {budget.limit:,}-token quota is used up "
+                    f"({budget.used:,} spent); {item} still has {status.remaining} calls to make"
+                )
             continue
 
         try:
@@ -495,9 +504,23 @@ def run_daily(
                 run_log=run_log,
             )
         except DailyQuotaExhausted as exc:
-            # The calls that did land are in the cache, so nothing is lost; the predictions for
-            # this item get stored by the next session, which will re-run it from cache for free.
-            report.stop_reason = f"Groq says the day's tokens are gone: {exc}"
+            report.stop_reason = f"the day's tokens are gone: {exc}"
+            # `run_arm` stores nothing until it finishes, so the calls this session did pay for
+            # would otherwise sit answered-but-unrecorded until some later day replayed them.
+            # Re-running the answered prefix is pure cache: it calls nothing and costs nothing.
+            salvaged = _store_answered_prefix(
+                conn,
+                item,
+                prompt=prompt,
+                fewshot=fewshot,
+                splits_dir=splits_dir,
+                messages_cache=messages_cache,
+                output_tokens=output_tokens,
+                client=client,
+                run_log=run_log,
+            )
+            if salvaged is not None:
+                report.statuses[-1] = salvaged
             continue
 
         report.ran.append((item, result.n_calls - result.n_cached))
@@ -535,6 +558,81 @@ def run_daily(
         extra={"event": "a1_daily_done"},
     )
     return report
+
+
+def _store_answered_prefix(
+    conn: sqlite3.Connection,
+    item: Item,
+    *,
+    prompt: PromptTemplate,
+    fewshot: list[dict[str, str]],
+    splits_dir: Path | None,
+    messages_cache: dict[str, list[list[dict[str, str]]]],
+    output_tokens: int,
+    client: LlmClient | None,
+    run_log: Path | None,
+) -> ItemStatus | None:
+    """Replay the longest answered prefix of an item from cache, so its predictions are stored.
+
+    Returns the item's refreshed status, or `None` if there was nothing to salvage. Every call in
+    the prefix is a cache hit by construction, so this spends no quota — `_before_call` is never
+    reached. A failure here is swallowed: the day is already over, the answers are safe in the
+    cache, and a crash in the salvage path would be a worse outcome than a late row.
+    """
+    status = item_status(
+        conn,
+        item,
+        prompt=prompt,
+        fewshot=fewshot,
+        splits_dir=splits_dir,
+        messages_cache=messages_cache,
+        output_tokens=output_tokens,
+    )
+    prefix = 0
+    for answered in status.cached:
+        if not answered:
+            break
+        prefix += 1
+    if prefix <= status.n_stored:
+        return status
+
+    try:
+        run_arm(
+            conn,
+            arm=ARM,
+            dataset=item.dataset,
+            seeds=(item.seed,),
+            splits_dir=splits_dir,
+            limit=prefix,
+            purpose=item.purpose,
+            client=client,
+            approve_over_limit=True,
+            run_log=run_log,
+        )
+    except Exception as exc:  # pragma: no cover - defensive; the day is over either way
+        log.warning(
+            "could not store the answered prefix of %s: %s",
+            item,
+            exc,
+            extra={"event": "salvage_failed"},
+        )
+        return status
+
+    log.info(
+        "stored %d answered predictions for %s from cache",
+        prefix,
+        item,
+        extra={"event": "salvaged"},
+    )
+    return item_status(
+        conn,
+        item,
+        prompt=prompt,
+        fewshot=fewshot,
+        splits_dir=splits_dir,
+        messages_cache=messages_cache,
+        output_tokens=output_tokens,
+    )
 
 
 def record_experiment(
