@@ -53,6 +53,11 @@ dev = [
 line-length = 100
 target-version = "py312"
 src = ["src", "tests"]
+# `reports/supervisor/` is the advisor's, not this package's: a standalone reportlab script that
+# builds the supervisor PDF and is committed exactly as delivered. Excluding it keeps
+# `ruff check .` meaningful for the code this repo actually owns, instead of reformatting
+# somebody else's file to satisfy a linter it was never written for.
+extend-exclude = ["reports/supervisor"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "PTH"]
