@@ -49,7 +49,7 @@
 ### Milestone 2 — Scorer v1 and frozen all-at-once baselines (28 Dec – 17 Jan)
 | Week | Dates | Work | Done when |
 |---|---|---|---|
-| W3 | 28 Dec–3 Jan | Close DEC-012 using the pilot + quota (strong model as set by DEC-046); diagnoser/all-at-once prompt iteration on prompt-dev; feature code | Prompt v1 candidate; features unit-tested |
+| W3 | 28 Dec–3 Jan | ✅ **All three done early (11–14 Dec).** ~~Close DEC-012 using the pilot + quota (strong model as set by DEC-046)~~ — **DEC-012 and ADR-4's model rule are closed by DEC-064**, not by a quota check: there is no strong-model free quota to check. Prompt iteration on prompt-dev done (both arms at **0%** invalid against DEC-034's 5% ceiling) and the prompt **frozen** (DEC-069). Feature code done and unit-tested | Prompt v1 candidate; features unit-tested |
 | W4 | 4–10 Jan | *Optional* thin note (5 Jan); Scorer v1: LogReg + LGBMRanker, val recall@k; "good-enough" check (04 §2.6). 🔒 ~~**Freeze all-at-once prompt Fri 8 Jan**~~ — **done early, 13 Dec (DEC-069)**, tagged `prompt-freeze-v1`; start **A1 (3 seeds)** on Test A (184) + Test B (120) — now a **daily** job on Groq's free tier, not one sitting (DEC-070) | Val T2 rows; prompt hash committed; A1 running |
 | W5 | 11–17 Jan | Finish A1; run **A2 (strong, full log)** on Tests A+B over ~4 days of free quota; CIs for A1/A2/B0/B1 | A1, A2, B0, B1 test results complete. **These are final baseline results; they are never re-run with a changed prompt** |
 
