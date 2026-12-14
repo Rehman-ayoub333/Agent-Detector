@@ -17,3 +17,4 @@ are deliberately limited to what a run *cost* and how it behaved.
 | 2026-12-13 08:46 | A2 | testA | `71f39b0e3c38` | 184 | 184 | 0 | 37 | 0 | 1.4963 | 1.4963 | `msgbatch_01P47pV1srJse67BrJPwkhkM` / 1188 s |
 
 *Rows marked `(reconstructed)` were added from the database after the fact: the run log was written partway through the 13 December session, so earlier runs did not record themselves. The two batch rows are costed from their own `experiments` row rather than from the purpose total, because `test_arms` covers Test B and Test A together and a purpose total would count Test A twice. `—` marks a column the database cannot answer retrospectively.*
+| 2026-12-14 09:02 | A1 | routerfit | `71f39b0e3c38` | 89 | 89 | 49 | 0 | 0 | 0.0300 | 0.0300 | — |
