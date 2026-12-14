@@ -42,15 +42,15 @@
 ### Milestone 1 — Data foundation and first baseline (11–24 Dec)
 | Week | Dates | Work | Done when |
 |---|---|---|---|
-| W1 | Fri 11–Thu 17 Dec | Create Groq + Gemini keys; Rehman decides DEC-046 (strong model). Repo + uv env + pinned deps; `.env` setup; download Who&When + WWP; **week-1 checks (multi-agent count first)**; parsers → step schema; SQLite tables (Tasks 1–4) | `reports/week1_checks.md` exists; DEC-021 case decided; parsers pass tests |
-| W2 | Fri 18–Thu 24 Dec | GAIA-overlap removal; grouped splits + SHA-256; LLM client with cache, pricing, ledger, $20 guard, `--dry-run`; token pilot; B0/B0r/B1; **A1 on the 30 prompt-dev traces**; Gemini free-quota check (Tasks 5–9) | Splits committed with hash; `budget` command works; pilot cost table; baseline table. **Submit proposal v2 to your supervisor this week if not done** |
+| W1 | Fri 11–Thu 17 Dec | Create Groq + ~~Gemini~~ **Anthropic** keys (DEC-064 replaced the Gemini key); Rehman decides DEC-046 (strong model) — **superseded 12 Dec by DEC-064**. Repo + uv env + pinned deps; `.env` setup; download Who&When + WWP; **week-1 checks (multi-agent count first)**; parsers → step schema; SQLite tables (Tasks 1–4) | `reports/week1_checks.md` exists; DEC-021 case decided; parsers pass tests |
+| W2 | Fri 18–Thu 24 Dec | GAIA-overlap removal; grouped splits + SHA-256; LLM client with cache, pricing, ledger, $20 guard, `--dry-run`; token pilot; B0/B0r/B1; **A1 on the 30 prompt-dev traces**; ~~Gemini free-quota check~~ — **DEC-064: there is no strong-model free tier to check**; the free tier that matters is Groq's, measured by DEC-070 (Tasks 5–9) | Splits committed with hash; `budget` command works; pilot cost table; baseline table. **Submit proposal v2 to your supervisor this week if not done** |
 | — | 25–27 Dec | **Slack** (Quaid-e-Azam Day / catch-up). The only spare days before 26 Mar | — |
 
 ### Milestone 2 — Scorer v1 and frozen all-at-once baselines (28 Dec – 17 Jan)
 | Week | Dates | Work | Done when |
 |---|---|---|---|
 | W3 | 28 Dec–3 Jan | Close DEC-012 using the pilot + quota (strong model as set by DEC-046); diagnoser/all-at-once prompt iteration on prompt-dev; feature code | Prompt v1 candidate; features unit-tested |
-| W4 | 4–10 Jan | *Optional* thin note (5 Jan); Scorer v1: LogReg + LGBMRanker, val recall@k; "good-enough" check (04 §2.6). 🔒 **Freeze all-at-once prompt Fri 8 Jan**; start **A1 (3 seeds)** on Test A (184) + Test B (120) | Val T2 rows; prompt hash committed; A1 running |
+| W4 | 4–10 Jan | *Optional* thin note (5 Jan); Scorer v1: LogReg + LGBMRanker, val recall@k; "good-enough" check (04 §2.6). 🔒 ~~**Freeze all-at-once prompt Fri 8 Jan**~~ — **done early, 13 Dec (DEC-069)**, tagged `prompt-freeze-v1`; start **A1 (3 seeds)** on Test A (184) + Test B (120) — now a **daily** job on Groq's free tier, not one sitting (DEC-070) | Val T2 rows; prompt hash committed; A1 running |
 | W5 | 11–17 Jan | Finish A1; run **A2 (strong, full log)** on Tests A+B over ~4 days of free quota; CIs for A1/A2/B0/B1 | A1, A2, B0, B1 test results complete. **These are final baseline results; they are never re-run with a changed prompt** |
 
 **Optional early-results note (by 5 Jan):** thin version only (DEC-045). It can contain B0/B0r/B1 on Who&When and Test B with CIs, A1 on prompt-dev (clearly labelled as a 30-trace dev number, not a test result), cost per run from the pilot, and scorer val recall if ready. **No A1/A2 test numbers** (the prompt freezes on 8 Jan, DEC-024) and no router results. Only write it if a scholarship deadline still needs it.
@@ -83,7 +83,7 @@
 |---|---|---|---|
 | W22 | 5–11 Apr | ResearchDesk app (3 agents, BM25 tools, cache); 300 seeds × 3 clean runs → stable seeds | ≥ 80 stable seeds or plan B (04 / 03 §8.4) |
 | W23 | 12–18 Apr | Injector F1–F7 + admissibility checks; run injections | ≥ 15 kept per type (target 25) |
-| W24 | 19–25 Apr | Hardness audit (B0/B1 per type); human spot check (35 traces); Test C arms (cheap; strong on free tier) | Audit table; Test C results |
+| W24 | 19–25 Apr | Hardness audit (B0/B1 per type); human spot check (35 traces); Test C arms (cheap on Groq's free tier, DEC-070; **strong is paid on the Batch API** — there is no strong free tier, DEC-064) | Audit table; Test C results |
 | W25 | 26 Apr–2 May | Fixer + re-run verifier; RQ3 runs (fix vs control vs regression) | T8 data |
 
 ### Milestone 7 — Dashboard and hardening (3–30 May)
@@ -109,8 +109,8 @@
 | # | Risk | Likelihood | Impact | Early warning | Fallback |
 |---|---|---|---|---|---|
 | R1 | **Too few multi-agent traces in WWP** | Medium | Medium | W1 count | Decision table in 03 §8.2 (incl. the "LLM Agent Systems" title change) |
-| R2 | **Strong-model free tier too small** (✅ *partly happened:* `gemini-2.5-pro` and `-flash` were deprecated on 2 Nov 2026 and are blocked for new users; see DEC-046) | High | High (budget) | M1 Task 8 AI Studio quota check | DEC-046 (once approved): strong = `gemini-4-hydrogen` on the free tier; if its free quota is too small, fallback = `gemini-3.5-flash-lite` paid, or Hydrogen paid with a smaller Test B (120 → 80). Stay ≤ $20 |
-| R3 | **Model deprecated mid-project** (✅ *happened once:* Gemini 2.5 Pro, Nov 2026) | Medium | High | Google deprecation notices; check the deprecations page at each gate | All frozen runs in 8–21 Feb. If the chosen model is deprecated before then, re-freeze to the successor and re-run A2 (budget reserve $4.5) |
+| R2 | **Strong-model free tier too small** (✅ **happened, twice, and is now closed.** Gemini 2.5 Pro/Flash were deprecated 2 Nov 2026; then `gemini-4-hydrogen`'s free tier turned out to be **20 requests/day**) | High | High (budget) | — | **Closed by DEC-064:** there is no strong-model free tier at all, so the risk is retired rather than mitigated. The strong arm is paid on the **Batch API at half price** and is **complete** on all three sets for **$2.8737**. The free-tier risk moved to the *cheap* arm, where **DEC-070** answers it with a daily runner and a 1 Jan 2027 checkpoint |
+| R3 | **Model deprecated mid-project** (✅ *happened twice:* Gemini 2.5 Pro Nov 2026, then all of Gemini dropped by DEC-064) | Medium | High | Anthropic deprecation notices at each gate. `claude-sonnet-5-5`'s retirement is committed to no sooner than **28 Sep 2027**, after every gate in this plan | All frozen runs in 8–21 Feb. If the chosen model is deprecated before then, re-freeze to the successor and re-run A2 (budget reserve $3.50) |
 | R4 | **Router gives little saving** (cheap and strong agree, or the cheap model is very weak) | Medium | Medium | W11 val curves | Report it honestly as a negative result. The stacking + baseline cost–accuracy map is still a contribution |
 | R5 | **Scorer doesn't reach "good enough"** | Medium | Medium | W4 val | DEC-031: BiLSTM on Colab (1 week max); else "first 40% + last step" filter; RQ1 negative result |
 | R6 | **Someone publishes routing for attribution before March** | Medium | Medium | 1 Feb re-check | Re-position as replication + stacking study; cite them; post the arXiv preprint quickly |
@@ -120,8 +120,8 @@
 | R10 | **Who&When labels are noisy** (TraceElephant: ≥ 21% hard to attribute) | High | Low–Medium | — | Report ±1 / ±3 accuracy too; state the limitation |
 | R11 | **Supervisor asks for different scope** | Low–Medium | High | W2–W4 | Proposal v2 already justifies the scope; offer FastAPI (C3) if a "web app" is required |
 | R12 | **Laptop limits (8 GB RAM, no GPU)** | Low | Low | — | The design needs no GPU; Colab only for the DEC-031 fallback |
-| R13 | **Free-tier data policy** | Low | Low | — | Only public benchmark data is sent on the free tier (06 §7.5) |
-| R14 | **Price rises** (✅ *happened:* Groq `gpt-oss-20b` went from $0.075/$0.30 to $0.17/$0.36 per 1M tokens on 1 Dec 2026, DEC-047; `gemini-3.8-flash` doubles on 1 Jan 2027) | Medium | Medium | Price check at M1 Task 7 and at the 7 Feb freeze | The cost pilot (M1 Task 8) re-projects the full plan. If it projects > $20: use the Groq Batch API (50% off) for non-urgent cheap runs, cut Test B to 80, or drop the 3rd cheap seed on router-fit. Reported cost always uses the list price on the run date |
+| R13 | **Free-tier data policy** | Low | Low | — | Only public benchmark data is sent on a free tier (06 §7.5). The free tier in use is now **Groq's**, for the cheap arm (DEC-064 dropped Gemini; DEC-070 keeps Groq free) |
+| R14 | **Price rises** (✅ *happened:* Groq `gpt-oss-20b` went from $0.075/$0.30 to $0.17/$0.36 per 1M tokens on 1 Dec 2026, DEC-047; ~~`gemini-3.8-flash` doubles on 1 Jan 2027~~ — no longer relevant, DEC-064 dropped Gemini) | Medium | Medium | Price check at M1 Task 7 and at the 7 Feb freeze | The cost pilot (M1 Task 8) re-projects the full plan. If it projects > $20: use the Batch API (50% off, and already how the strong arm runs, DEC-064), cut Test B to 80, or drop the 3rd cheap seed on router-fit — though the cheap arm's constraint turned out to be **free-tier tokens per day, not dollars** (DEC-070). Reported cost always uses the list price on the run date |
 
 ---
 

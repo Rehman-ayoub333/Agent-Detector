@@ -15,7 +15,7 @@
 |---|---|---|
 | M1 | Loaders + parser for Who&When and Who&When Pro → common step schema (`03_data_spec.md` §3.7) | All |
 | M2 | Week-1 data checks, GAIA-overlap removal, grouped and hashed splits | All |
-| M3 | LLM client wrappers (Groq, Gemini): JSON output, retries, **response cache**, **cost ledger with a $20 hard stop** | All |
+| M3 | LLM client wrappers (Groq, ~~Gemini~~ **Anthropic**, DEC-064): JSON output, retries, **response cache**, **cost ledger with a $20 hard stop**, token-aware per-provider pacing (DEC-066) and the Message Batches transport the strong arm runs on (DEC-064) | All |
 | M4 | Baselines: B0 position, B0r random, B1 rules, B2a cheap all-at-once, B2b strong all-at-once | RQ1, RQ2 |
 | M5 | Step scorer (features + LightGBM ranker) with recall@k evaluation | RQ1 |
 | M6 | Diagnoser with a filtered view (top-k steps + neighbours) for cheap and strong models (= B3 when the strong model is used) | RQ2 |
@@ -95,7 +95,8 @@ Not used:
 - **Never** sees Who&When or ResearchDesk.
 
 ### 2.5 Metrics
-- **Recall@k** (is the true step in the top k?) for k = 1, 3, 5, and k = ⌈20% of n⌉.
+- **Recall@k** (is the true step in the top k?) for k = 1, 3, 5, and the **production width** `k_rel = max(2, ⌈0.10 × n_steps⌉)` (**DEC-067**, which replaced a fixed `k = 2` — and no DEC had ever set that 2; it was a measurement on the 6-step validation median, which is an order of magnitude shorter than a Who&When Hand-Crafted trace).
+- **A length-only scorer is a mandatory row** in every scorer report, not an optional diagnostic (**DEC-068**): three length features alone reach **81.7%** at `k_rel` against the full ranker's **94.7%**. Reporting it is what stops the headline being read as semantic understanding when much of it is step length.
 - **MRR.**
 - **Agent recall@1:** the agent of the top-1 step equals the true agent (multi-agent traces only).
 - All reported per test set, with bootstrap CIs.
@@ -103,7 +104,7 @@ Not used:
 ### 2.6 "Good enough" (decided now)
 The scorer is good enough to use as the routing signal if, on **WWP val**:
 - recall@3 is **≥ 10 points above B0 position**, **and**
-- a k exists with **recall@k ≥ 90%** and **k ≤ 40% of the median run length**. This k is used for the filtered view.
+- a k exists with **recall@k ≥ 90%** and **k ≤ 40% of the median run length**. ~~This k is used for the filtered view.~~ **Changed by DEC-067:** the gate is unchanged, but the width actually used for the filtered view is **relative** — `k = max(2, ⌈0.10 × n_steps⌉)` — because a fixed k tuned on a 6-step median keeps only 8.3% of a 32-step Hand-Crafted trace. On validation it gives recall@k_rel **94.7% [93.2, 96.2]** while keeping 38.6% of a trace.
 
 If not, apply DEC-031 (try a BiLSTM on Colab, max 1 week). If that also fails, the filtered view falls back to "first ⌈40%⌉ of steps + last step", and the paper reports the scorer as a negative RQ1 result. **RQ2 still runs.**
 
@@ -118,7 +119,7 @@ If not, apply DEC-031 (try a BiLSTM on Colab, max 1 week). If that also fails, t
 | Arm | Model | Input view |
 |---|---|---|
 | A1 = **B2a** | cheap (`openai/gpt-oss-20b`) | full log |
-| A2 = **B2b** | strong (Gemini, DEC-012) | full log |
+| A2 = **B2b** | strong (`claude-sonnet-5-5`, Batch API, DEC-064; was Gemini under DEC-012/046) | full log |
 | A3 | cheap | filtered view (top-k + neighbours) |
 | A4 = **B3** | strong | filtered view (DuoTrace-style: scorer filter → strong judge) |
 
@@ -127,7 +128,7 @@ Contents:
 - the task;
 - the agent list;
 - step 1;
-- the **top-k scored steps, each with ±1 neighbour**;
+- the **top-k scored steps, each with ±1 neighbour** (`k` relative to the trace length, DEC-067);
 - the final step.
 
 Every other step is replaced by a line `… [m steps omitted: agents X, Y] …`. Steps keep their **original indices**, so the answer is always in original step numbers.
@@ -185,7 +186,7 @@ The v1 roles were Investigator, Diagnoser, Fixer and Re-run verifier. The v2 des
 }
 ```
 
-**Output** (JSON schema; strict mode on Groq; `response_schema` on Gemini; always validated with Pydantic):
+**Output** (JSON schema; strict mode on Groq; a schema-constrained tool on Anthropic — DEC-064, was Gemini's `response_schema`; always validated with Pydantic):
 ```json
 {
   "type": "object",
@@ -207,9 +208,10 @@ The v1 roles were Investigator, Diagnoser, Fixer and Re-run verifier. The v2 des
 - Zero-shot instruction plus **2 short few-shot examples taken only from the WWP train split**.
 - The instruction defines "decisive error" exactly as the benchmarks do: *the earliest step whose correction would most likely have led to success*.
 - It asks the model to name the agent and the step, pick one family, give a 0–1 confidence, and **abstain** if the log can't support an answer (the idea comes from TelemetrySuffBench).
-- **No chain-of-thought text in the output.** Gemini thinking is set to `low` to bound cost (DEC-013). gpt-oss uses its default reasoning effort.
+- **No chain-of-thought text in the output.** ~~Gemini thinking is set to `low`~~ — **DEC-064:** on `claude-sonnet-5-5` thinking **cannot be turned off** (the Models API reports `thinking.types.disabled.supported = false`), so the closest setting to DEC-013's "low" is adaptive thinking at `effort: low`, which is what runs. Thinking tokens are billed inside `usage.output_tokens`. gpt-oss uses its default reasoning effort.
 - **Without ground truth** (the correct final answer is not given), as in `03_data_spec.md` §1.
-- The prompt is **frozen per arm** before that arm touches any test set (DEC-024).
+- The prompt is **frozen per arm** before that arm touches any test set (DEC-024). 🔒 **Done: prompt freeze v1, 13 Dec 2026 (DEC-069)**, tagged `prompt-freeze-v1`, with the output budgets, pacing, prompt cap and filter width frozen alongside the hashes and checked by `require_frozen()` before any spend.
+- **Both arms see the same prompt, capped at 7,500 metered tokens** (DEC-065). The cap exists because of Groq's per-minute limit, but applying it to the cheap arm only would mean A1 and A2 were answering different questions and RQ2 would measure the prompt rather than the models. 37 of 184 Test A prompts are trimmed; every metric is therefore reported trimmed vs untrimmed as well as pooled.
 
 **Tools:** none. It is a single call.
 
@@ -316,7 +318,7 @@ All accuracy and cost numbers come with 95% bootstrap CIs.
 1. **Router signals:** scorer-only vs LLM-confidence-only vs both (cascade).
 2. **Full-log arms vs filtered arms** (the stacking check).
 3. **k:** chosen k vs k/2 vs 2k. **Needs extra LLM runs**, so only on the 100-trace router-fit set, and only for the cheap arm.
-4. **With vs without ground truth:** one extra B2b run on Who&When only if the free tier allows.
+4. **With vs without ground truth:** one extra B2b run on Who&When only if the budget allows — **DEC-064: there is no strong-model free tier**, so this is a paid batch (~$2.87 at Test A's size) and needs the Anthropic credit to cover it.
 
 ### 6.4 Number of runs
 - Cheap arms (A1, A3): **3 seeds** on every set.

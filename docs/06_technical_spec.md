@@ -13,7 +13,7 @@ Versions were checked on 6 Nov 2026 with `pip index versions` (PyPI) and the off
 | Env / packaging | — | **uv** (`pyproject.toml` + `uv.lock`) | 0.7.13 (corrected 11 Dec; "0.13.7" was a typo) | One tool for venv, pinning and lockfile; fast on Windows; no Docker |
 | Agent framework | LangGraph | **None (plain Python)** | — | The Diagnoser is one call. ResearchDesk (June) is a fixed 3-agent loop of about 150 lines. LangGraph adds a dependency and learning time with no RQ benefit (DEC-015) |
 | Cheap LLM | "Llama via Groq" | **Groq `openai/gpt-oss-20b`** | SDK `groq` 1.7.0 | Production model: $0.075 / $0.30 per 1M tokens, 131k context, strict JSON-schema output ([models](https://console.groq.com/docs/models), [structured outputs](https://console.groq.com/docs/structured-outputs)). Free plan: 30 RPM / 1K RPD ([rate limits](https://console.groq.com/docs/rate-limits)). Llama 3.x is still listed but shows "contact sales" pricing, so it was rejected |
-| Strong LLM | "Gemini Pro-tier" | **`gemini-2.5-pro`**, thinking level `low` (primary). Fallback: `gemini-2.5-flash` | SDK `google-genai` 3.0.0 | List price $1.25 / $10 (≤200k context); a free tier exists ([pricing](https://ai.google.dev/gemini-api/docs/pricing)). The free tier was reported at about 100 RPD after Dec 2025 cuts ([third-party, Jan 2026](https://www.aifreeapi.com/en/posts/gemini-2-5-pro-free-tier-daily-quota-rpd)); the real quota is checked in AI Studio during M1. Gemini 3.1 Pro has **no free tier** ($2/$12), so it was rejected for budget. Thinking tokens are billed as output ([thinking docs](https://ai.google.dev/gemini-api/docs/thinking)) |
+| Strong LLM | "Gemini Pro-tier" | **`claude-sonnet-5-5` on the Anthropic Message Batches API** (DEC-064), adaptive thinking at `effort: low`. Fallback: the same model on the standard API, for items a batch fails, expires or returns unusable JSON on | SDK `anthropic` 2.20.0 | **$2.00 / $10.00** standard, **$1.00 / $5.00 batch** (docs.claude.com, 12 Dec 2026). ~~Gemini~~ was dropped by **DEC-064**: its free tier is 20 requests/day (its own error text) and paid needs a $30 prepay, over the whole budget. **There is no Anthropic free tier**, so every strong call is paid — but the Batch API halves the price *and* removes the throughput problem, because the queue is server-side and there is nothing to pace. Verified against the Models API before switching: batch supported, 1M context, and **thinking cannot be disabled on this model**, so `effort: low` is the closest setting to DEC-013's "thinking low". `temperature` is recorded in `configs/models.yaml` but **not sent** (this model 400s on a non-default sampling parameter). Thinking tokens arrive inside `usage.output_tokens` |
 | Embeddings | sentence-transformers | **model2vec + `minishlab/potion-base-8M`** | 0.10.0 | No PyTorch (checked: no torch dependency in core), ~7.6M parameters, MIT licence, about 92% of all-MiniLM-L6-v2's MTEB score ([model card](https://huggingface.co/minishlab/potion-base-8M)). Runs well on 8 GB RAM and on Streamlit Cloud |
 | ML | scikit-learn / LightGBM | **same** | scikit-learn 1.9.1, LightGBM 4.7.0 | LogReg baseline + LGBMRanker |
 | Stats | — | **SciPy + statsmodels** | 1.18.1 / 0.15.0 | Exact McNemar (`statsmodels`), bootstrap with numpy |
@@ -31,7 +31,7 @@ Versions were checked on 6 Nov 2026 with `pip index versions` (PyPI) and the off
 | Version control | Git + GitHub | same | — | Daily commits, real timestamps |
 
 **Rejected cost and model alternatives** (details in DEC-012):
-- Strong = Gemini 3.5 Flash ($1.50 / $9): paid only.
+- ~~Strong = Gemini 3.5 Flash ($1.50 / $9): paid only.~~ **Moot since DEC-064: every Gemini model is `forbidden`.** The alternatives actually weighed in DEC-064 were Gemini paid Tier 1 ($30 prepay, over budget), the DEC-046 fallback `gemini-3.5-flash-lite` (a weaker model on the same throttled account, which would shrink the gap RQ2 measures), and `claude-sonnet-5-5` on the standard API (works, but twice the price for no benefit on an offline study).
 - Strong = gpt-oss-120b: too close to the cheap model, so the routing gap would be small.
 
 ---
@@ -70,7 +70,7 @@ flowchart LR
     DB --> VIEW
     VIEW --> CL[LLM client<br/>cache + cost ledger + $20 guard]
     CL --> GQ[Groq gpt-oss-20b]
-    CL --> GM[Gemini 2.5 Pro]
+    CL --> GM[claude-sonnet-5-5<br/>Batch API, DEC-064]
     CL --> PRED[(predictions A1–A4)]
   end
 
@@ -123,7 +123,9 @@ step_scores     (run_id TEXT, idx INT, scorer_version TEXT, score REAL, rank INT
 llm_calls       (call_id TEXT PK, cache_key TEXT UNIQUE,      -- sha256(model|prompt|params|seed)
                  provider TEXT, model TEXT, purpose TEXT,     -- arm/diagnoser/fixer/injector/pilot
                  run_id TEXT, seed INT, input_tokens INT, output_tokens INT, thinking_tokens INT,
-                 list_price_usd REAL, billed_usd REAL,        -- billed = 0 on free tier
+                 list_price_usd REAL, billed_usd REAL,        -- billed = 0 only where free_tier=1;
+                                                              -- DEC-063/064 set both providers to
+                                                              -- false, so billed = list today
                  free_tier INT, latency_ms INT, status TEXT, created_at TEXT, response_json TEXT)
 predictions     (pred_id TEXT PK, run_id TEXT FK, system TEXT,   -- B0,B1,A1..A4,AD-pre,AD-cascade,...
                  seed INT, agent TEXT, step INT, family TEXT, confidence REAL, abstain INT,
@@ -201,7 +203,7 @@ agentdoctor/                      # repo root (F:\PIAIC_6_PROJECTS\Agent_Detecto
 ├─ pyproject.toml                 # pinned deps, [project.scripts], ruff + pytest config
 ├─ uv.lock
 ├─ .python-version                # 3.12
-├─ .env.example                   # GROQ_API_KEY=, GEMINI_API_KEY=, BUDGET_USD=20
+├─ .env.example                   # GROQ_API_KEY=, ANTHROPIC_API_KEY=, BUDGET_USD=20  (DEC-064)
 ├─ .gitignore                     # .env, data/raw, data/*.db, .venv, _git_sync/, models/*.bin
 ├─ docs/                          # 00–09 + decisions.md (this planning set)
 ├─ configs/
@@ -214,7 +216,9 @@ agentdoctor/                      # repo root (F:\PIAIC_6_PROJECTS\Agent_Detecto
 │  ├─ __init__.py  __main__.py  cli.py
 │  ├─ schema.py                   # pydantic: Run, Step, Label, Diagnosis
 │  ├─ data/      download.py  parse_who_when.py  parse_wwp.py  checks.py  overlap.py  splits.py  db.py
-│  ├─ llm/       client.py  groq_client.py  gemini_client.py  cache.py  pricing.py  budget.py
+│  ├─ llm/       client.py  providers.py  batch.py  schema_convert.py  cache.py  pricing.py  budget.py
+│  ──             (as built: one `providers.py` holds Groq and Anthropic; the Gemini provider is dead code
+│  ──              behind DEC-064's `forbidden` list. `batch.py` is the Message Batches transport)
 │  ├─ baselines/ position.py  rules.py  all_at_once.py
 │  ├─ scorer/    features.py  embed.py  train.py  score.py
 │  ├─ diagnose/  view.py  diagnoser.py
@@ -243,7 +247,9 @@ agentdoctor/                      # repo root (F:\PIAIC_6_PROJECTS\Agent_Detecto
 - **Per-experiment caps** in config (`max_paid_usd`): token pilot $0.50; router-fit arms $3; Test A + B arms $8; ResearchDesk total $4; reserve $4.5. These sum to exactly $20.
 - **`--dry-run` is required before every paid batch.** It prints the projected list-price cost, the paid cost (after the free tier) and the number of calls.
 - **Cache first:** identical requests are never paid twice.
-- **Free tier first:** the strong arms run on the Gemini free tier, about 100 RPD (to be confirmed), spread over several days. `free_tier=1` is set on the record. Groq runs on the free plan (1K RPD) when time allows.
+- **Free tier first — corrected by DEC-064 and DEC-070.** The *strong* arm has no free tier to run on: Anthropic offers none, so every strong call is paid at the batch price and `free_tier=0` on the record. The *cheap* arm is the one that runs free, on Groq's free tier: **200,000 tokens/day, 1,000 requests/day, 8,000 tokens/minute** (`configs/models.yaml: daily_limits`, measured). `python -m agentdoctor.run_a1_daily` spends one day's quota and stops, which is how DEC-033's three seeds are afforded at all (DEC-070).
+- **Pacing is per-provider and token-aware (DEC-066):** Groq is held to 8,000 **tokens** per minute — the quantity it actually meters — not to a fixed gap between calls. Anthropic needs no pacing: the Batches API queues server-side.
+- **One prompt cap for both arms (DEC-065):** 7,500 metered tokens, which is Groq's per-minute limit minus a 500-token margin. The *same* capped prompt goes to the strong arm too, so RQ2 compares models rather than prompts.
 
 ### 7.2 Latency targets
 | Operation | Target |
@@ -271,8 +277,8 @@ These are engineering targets, not research claims. Measured latency is reported
 ### 7.5 Security of API keys
 - Keys live **only** in `.env` (local) and Streamlit **secrets** (deployed). `.env` is in `.gitignore` from the first commit; `.env.example` holds placeholders only.
 - Keys are never logged or printed; the client redacts headers.
-- The hosted dashboard has **no Gemini key** unless `ALLOW_STRONG=1`. The Groq key is set with a provider-side spend limit if the console offers one (to check in M1).
-- Free-tier Gemini prompts may be used by Google to improve products ([pricing page](https://ai.google.dev/gemini-api/docs/pricing)), so **only public benchmark data is sent on the free tier**, never private traces.
+- The hosted dashboard has **no Anthropic key** (DEC-064; was "no Gemini key") unless `ALLOW_STRONG=1`. The Groq key is set with a provider-side spend limit if the console offers one (to check in M1).
+- The free tier in use is now **Groq's**, for the cheap arm (DEC-064 dropped Gemini; DEC-070 keeps Groq free). The rule is unchanged and still applies: **only public benchmark data is sent on a free tier**, never private traces.
 
 ### 7.6 Reproducibility
 - Fixed seeds; split files + SHA-256 committed.

@@ -209,7 +209,7 @@ We keep `reasoning` and `tool_args` on purpose. TelemetrySuffBench found that re
 | Role | Data | Size | Used for |
 |---|---|---|---|
 | **Train** | Who&When Pro text, train split (≈70% of groups, after removing GAIA overlap) | *Estimate:* ~4k traces | Step scorer (RQ1). Few-shot examples for the diagnoser prompt |
-| **Validation** | Who&When Pro text, validation split (≈15% of groups) | *Estimate:* ~900 traces | Scorer early stopping and model choice. Choosing k (recall@k ≥ 90%) |
+| **Validation** | Who&When Pro text, validation split (≈15% of groups) | *Estimate:* ~900 traces | Scorer early stopping and model choice. Choosing k — now the **ratio** behind the relative width `k = max(2, ⌈0.10 × n_steps⌉)` rather than a single number (DEC-067); 0.10 is the smallest ratio reaching 90% recall on val (94.7%) |
 | **Router-fit sample** | 150 traces from the validation split (prefer multi-agent) | 150 | Run the cheap LLM (3 seeds) and the strong LLM (1 seed), store the answers, fit the escalation model, pick τ |
 | **Prompt-dev sample** | 30 *other* validation traces | 30 | Iterating on the diagnoser prompt |
 | **Test A (headline)** | **Who&When, all** | **184** (126 + 58) | RQ1, RQ2. Out-of-domain for the scorer |
@@ -321,7 +321,7 @@ The router is affected too: it is fitted on WWP validation and applied to Who&Wh
 You set **$20 total as the hard limit**. That is stricter than the earlier $40, so $20 applies (decision DEC-004). Changes:
 - **Test B:** 200 → **120** traces.
 - **Router-fit set:** 150 → **100** traces.
-- **Strong model** runs on the **Gemini free tier** where possible (see the technical spec). Paid calls are the fallback only.
+- ~~**Strong model** runs on the **Gemini free tier** where possible. Paid calls are the fallback only.~~ **Corrected by DEC-064:** Gemini is dropped and **the strong model has no free tier** — every strong call is paid, on Anthropic's Batch API at half price ($2.8737 for all three sets). The free tier belongs to the **cheap** model: Groq, 200,000 tokens/day, spent a day at a time by `run_a1_daily` (DEC-070).
 - **Every** paid call is logged in a cost ledger, and the code **refuses** any call that would push total spend past $20.
 - **Reported** cost always uses token counts × list price, whether or not the call was free.
 
