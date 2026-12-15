@@ -76,6 +76,14 @@ def _cmd_baselines(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_cue_controls(_args: argparse.Namespace) -> int:
+    from agentdoctor.baselines.run_cue_controls import REPORT_PATH, main_cue_controls
+
+    main_cue_controls()
+    print(f"wrote {REPORT_PATH}")
+    return 0
+
+
 def _cmd_arms_run(args: argparse.Namespace) -> int:
     from agentdoctor.diagnose.arms import main_arm
 
@@ -226,6 +234,12 @@ def build_parser() -> argparse.ArgumentParser:
     p = scorer_sub.add_parser("score", help="score every step (M2)")
     p.add_argument("--split", default="all")
     p.set_defaults(func=_todo("Milestone 2", "scorer score"))
+
+    p = sub.add_parser(
+        "cue-controls",
+        help="DEC-071 cue-controlled RQ1 baselines on val + routerfit; free, no LLM call",
+    )
+    p.set_defaults(func=_cmd_cue_controls)
 
     arms = sub.add_parser("arms", help="run the diagnosis arms A1-A4")
     arms_sub = arms.add_subparsers(dest="arms_command", metavar="<subcommand>")

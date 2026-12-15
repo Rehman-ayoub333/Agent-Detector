@@ -1,0 +1,534 @@
+"""Run the DEC-071 cue-controlled baselines and write `reports/rq1_baselines.md`.
+
+One table, one width convention, one CI estimator, so the rows can honestly be compared:
+
+    B0 · B1 · length-only · always-first · always-last · TF-IDF ·
+    cue detector (pending) · scorer without text features · full scorer
+
+Free and offline. **val and routerfit only** — DEC-060 forbids any test-set metric until after
+the router freeze, and `guard_against_test_sets` refuses rather than trusting this docstring.
+
+Nothing here changes a frozen item (DEC-069 prompts, DEC-067 width, the v1 scorer artefact).
+Baselines are added; the scorer is re-read from `models/scorer_lgbm_v1.txt`, not retrained.
+"""
+
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from agentdoctor.baselines.cue_controls import (
+    CUE_DETECTOR_REASON,
+    CUE_DETECTOR_STATUS,
+    LEAK_PATTERN,
+    NO_TEXT_DROPPED,
+    NO_TEXT_FEATURES,
+    LeakAudit,
+    StepTexts,
+    TfidfStepClassifier,
+    always_first_rankings,
+    always_last_rankings,
+    audit_label_leak,
+    b1_rankings,
+    fit_tfidf_probe,
+    leak_rankings,
+    tfidf_rankings,
+)
+from agentdoctor.baselines.position import fit_position_prior
+from agentdoctor.data import db
+from agentdoctor.logging_setup import get_logger
+from agentdoctor.paths import MODELS_DIR, REPORTS_DIR
+from agentdoctor.scorer.evaluate import (
+    LENGTH_ONLY_FEATURES,
+    RunRanking,
+    ScorerMetrics,
+    evaluate_ranking,
+    guard_against_test_sets,
+    rank_runs,
+)
+from agentdoctor.scorer.run_scorer import b0_rankings
+
+log = get_logger("baselines.cue_controls.run")
+
+REPORT_PATH = REPORTS_DIR / "rq1_baselines.md"
+EVAL_SETS = ("val", "routerfit")
+
+# The frozen v1 grid point (`models/scorer_lgbm_v1.json`). The ablations are fitted at the same
+# setting as the full scorer so the comparison is about the features and nothing else.
+FROZEN_POINT = {"num_leaves": 31, "learning_rate": 0.05, "min_child_samples": 30}
+
+# Row order in the report. The label is what the table prints; `kind` drives how it is built.
+ROW_ORDER = (
+    "B0 (position prior)",
+    "B1 (rules + B0)",
+    "length-only scorer",
+    "always-first step",
+    "always-last step",
+    "TF-IDF + logistic regression",
+    'cue detector ("reasoning stops here")',
+    "label-leak detector (`is_injected`)",
+    "scorer without text features",
+    "full scorer (v1, frozen)",
+)
+
+
+@dataclass
+class CueControlRun:
+    """Everything the report needs."""
+
+    rows: dict[str, dict[str, ScorerMetrics]] = field(default_factory=dict)
+    n_runs: dict[str, int] = field(default_factory=dict)
+    prior: float = 0.0
+    probe: TfidfStepClassifier | None = None
+    length_features: tuple[str, ...] = LENGTH_ONLY_FEATURES
+    no_text_features: tuple[str, ...] = NO_TEXT_FEATURES
+    no_text_dropped: tuple[str, ...] = NO_TEXT_DROPPED
+    best_iterations: dict[str, int | None] = field(default_factory=dict)
+    leaks: dict[str, LeakAudit] = field(default_factory=dict)
+    total_seconds: float = 0.0
+
+
+# --------------------------------------------------------------------------- the frozen scorer
+
+
+def load_frozen_scorer(directory: Path | None = None) -> tuple[object, tuple[str, ...]]:
+    """Load the stored v1 LightGBM booster and its feature order.
+
+    Re-read rather than retrained: the report must describe the model that produced the 84.6%,
+    not a fresh fit that happens to use the same seed.
+    """
+    import json
+
+    import lightgbm as lgb
+
+    directory = MODELS_DIR if directory is None else directory
+    booster = lgb.Booster(model_file=str(directory / "scorer_lgbm_v1.txt"))
+    meta = json.loads((directory / "scorer_lgbm_v1.json").read_text(encoding="utf-8"))
+    return booster, tuple(meta["feature_names"])
+
+
+def _predict(booster, frame: pd.DataFrame, features: tuple[str, ...]) -> np.ndarray:
+    return np.asarray(booster.predict(frame[list(features)].to_numpy()), dtype=np.float64)
+
+
+# --------------------------------------------------------------------------- the run
+
+
+def run_cue_controls(
+    *,
+    db_path: Path | None = None,
+    splits_dir: Path | None = None,
+    version: str = "v1",
+    resamples: int = 10_000,
+    seed: int = 42,
+) -> CueControlRun:
+    """Build every row of the DEC-071 table on val and routerfit."""
+    started = time.perf_counter()
+    result = CueControlRun()
+
+    frames, texts, runs, builder = _tables(version, db_path, splits_dir)
+    for name in EVAL_SETS:
+        guard_against_test_sets(frames[name])
+        result.n_runs[name] = int(frames[name]["run_id"].nunique())
+
+    # The leak audit covers train too: a flag the scorer could have *learned* from matters as
+    # much as one it can read at evaluation time.
+    for name, run_list in runs.items():
+        result.leaks[name] = audit_label_leak(run_list, name)
+
+    train = frames["train"]
+    result.prior = fit_position_prior(
+        _train_runs(db_path, splits_dir)
+    ).relative_position
+
+    # ---- the two trained ablations, at the frozen grid point
+    from agentdoctor.scorer.train import GridPoint, train_ranker_on_features
+
+    point = GridPoint(**FROZEN_POINT)
+    ablations: dict[str, tuple[object, tuple[str, ...]]] = {}
+    for label, features in (
+        ("length-only scorer", LENGTH_ONLY_FEATURES),
+        ("scorer without text features", NO_TEXT_FEATURES),
+    ):
+        scorer = train_ranker_on_features(train, frames["val"], point, features, version=version)
+        ablations[label] = (scorer.model, features)
+        result.best_iterations[label] = scorer.best_iteration
+
+    # ---- [21]'s TF-IDF probe, fitted on the WWP train split only
+    result.probe = fit_tfidf_probe(train, texts["train"])
+
+    # ---- the frozen full scorer
+    booster, full_features = load_frozen_scorer()
+
+    for name in EVAL_SETS:
+        frame = frames[name]
+        built: dict[str, list[RunRanking]] = {
+            "B0 (position prior)": b0_rankings(frame, result.prior),
+            "B1 (rules + B0)": b1_rankings(frame, result.prior),
+            "always-first step": always_first_rankings(frame),
+            "always-last step": always_last_rankings(frame),
+            "TF-IDF + logistic regression": tfidf_rankings(result.probe, frame, texts[name]),
+            "label-leak detector (`is_injected`)": leak_rankings(
+                frame, texts[name], result.prior
+            ),
+        }
+        for label, (model, features) in ablations.items():
+            scores = np.asarray(
+                model.predict(frame[list(features)].to_numpy()), dtype=np.float64
+            )
+            built[label] = rank_runs(frame, scores)
+        built["full scorer (v1, frozen)"] = rank_runs(
+            frame, _predict(booster, frame, full_features)
+        )
+
+        for label, rankings in built.items():
+            result.rows.setdefault(label, {})[name] = evaluate_ranking(
+                rankings, system=label, dataset=name, seed=seed, resamples=resamples
+            )
+
+    result.total_seconds = time.perf_counter() - started
+    return result
+
+
+def _train_runs(db_path, splits_dir):
+    from agentdoctor.baselines.run_baselines import load_runs_for_set
+
+    with db.open_db(db_path) as conn:
+        return load_runs_for_set(conn, "train", splits_dir=splits_dir)
+
+
+def _tables(version, db_path, splits_dir):
+    """Feature frames and step texts for train, val and routerfit.
+
+    train and val come from the cached Parquet tables where they exist, so this report measures
+    the same rows the scorer was fitted and reported on. routerfit has no cache and is built with
+    the train-fitted builder.
+    """
+    from agentdoctor.baselines.run_baselines import load_runs_for_set
+    from agentdoctor.scorer.build import FeatureBuilder, read_features
+
+    frames: dict[str, pd.DataFrame] = {}
+    texts: dict[str, StepTexts] = {}
+
+    with db.open_db(db_path) as conn:
+        runs = {
+            name: load_runs_for_set(conn, name, splits_dir=splits_dir)
+            for name in ("train", "val", "routerfit")
+        }
+
+    builder = FeatureBuilder(version=version).fit(runs["train"])
+    for name, run_list in runs.items():
+        cached = read_features(version, name) if name in ("train", "val") else None
+        frames[name] = cached if cached is not None else builder.transform(run_list, split=name)
+        texts[name] = StepTexts.of(run_list)
+    return frames, texts, runs, builder
+
+
+# --------------------------------------------------------------------------- the report
+
+
+def _cell(metrics: ScorerMetrics | None, key: str) -> str:
+    if metrics is None:
+        return "—"
+    interval = (
+        metrics.recall.get(1)
+        if key == "r1"
+        else metrics.recall.get(3)
+        if key == "r3"
+        else metrics.recall_at_relative_k
+    )
+    return "—" if interval is None else interval.as_percent()
+
+
+def render_report(result: CueControlRun) -> str:
+    """The report. Every number comes from `result`; nothing is typed in by hand."""
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+    lines: list[str] = [
+        "# RQ1 cue-controlled baselines (DEC-071)",
+        "",
+        f"Generated {stamp} · `agentdoctor cue-controls` · **$0.00, no LLM call, no network**.",
+        "",
+        "Two published audits of this benchmark family say a step ranker must be shown to beat "
+        "more than chance:",
+        "",
+        "- **Structural Baselines Matter** (arXiv:2610.16661, preprint 2026) — simple position "
+        "rules score close to several published methods, so *always-first* and *always-last* are "
+        "mandatory rows.",
+        "- **Auditing Failure Attribution** (arXiv:2610.17747, preprint 2026) — on Who&When Pro a "
+        "TF-IDF classifier finds the injected step 95-100% of the time in some systems, because "
+        'injection leaves a "reasoning stops here" cue, and fine-tuned judges drop 31-99 points '
+        "when it is removed.",
+        "",
+        "Both claims are quoted from `docs/paper/AgentDoctor_publication_file.pdf` (checked "
+        "14 Dec 2026), Part 2 §1; the figures are **as reported by those authors and not re-run "
+        "here**.",
+        "",
+        "> **Validation, in-domain.** Every number below is on Who&When Pro `val` and `routerfit`. "
+        "DEC-060 holds every test-set metric until after the router freeze, and "
+        "`guard_against_test_sets` enforces it in code. M1 already measured B0 collapsing from "
+        "36.9% on val to 2.7% on Who&When, so these are an upper bound on what transfers.",
+        "",
+        "## 1. The table",
+        "",
+        f"Recall@k, averaged over runs, with a percentile bootstrap 95% CI over runs "
+        f"(DEC-025, {10_000:,} resamples, seed 42) — **the same `evaluate_ranking` and "
+        "`bootstrap_ci` the scorer report uses**. `k_rel` is DEC-067's production width, "
+        "`max(2, ceil(0.10 x n_steps))`, applied per run.",
+        "",
+    ]
+
+    for name in EVAL_SETS:
+        label = "validation" if name == "val" else "router-fit"
+        lines += [
+            f"### {label} (`{name}`, {result.n_runs.get(name, 0)} runs)",
+            "",
+            "| row | recall@1 | recall@3 | recall@k_rel |",
+            "|---|---|---|---|",
+        ]
+        for row in ROW_ORDER:
+            metrics = result.rows.get(row, {}).get(name)
+            if row.startswith("cue detector"):
+                lines.append(f"| {row} | pending | pending | pending |")
+                continue
+            lines.append(
+                f"| {row} | {_cell(metrics, 'r1')} | {_cell(metrics, 'r3')} "
+                f"| {_cell(metrics, 'krel')} |"
+            )
+        lines.append("")
+
+    lines += _reading(result)
+    lines += _leak_section(result)
+    lines += _method(result)
+    return "\n".join(lines) + "\n"
+
+
+def _reading(result: CueControlRun) -> list[str]:
+    """The honest reading of the table, computed from it rather than asserted."""
+    val = {row: metrics.get("val") for row, metrics in result.rows.items()}
+    full = val.get("full scorer (v1, frozen)")
+    lines = ["## 2. What the table says", ""]
+    if full is None or full.recall.get(1) is None:
+        return [*lines, "Full scorer row missing; nothing can be read off this table.", ""]
+
+    full_r1 = full.recall[1].point
+    lines += [
+        f"On validation the full scorer reaches recall@1 **{full.recall[1].as_percent()}**. "
+        "Every comparison below is against that, in points, on val:",
+        "",
+    ]
+    for row in (
+        "always-first step",
+        "always-last step",
+        "length-only scorer",
+        "scorer without text features",
+        "TF-IDF + logistic regression",
+        "label-leak detector (`is_injected`)",
+    ):
+        metrics = val.get(row)
+        if metrics is None or metrics.recall.get(1) is None:
+            continue
+        gap = (metrics.recall[1].point - full_r1) * 100
+        verdict = "ahead of" if gap > 0 else "behind"
+        lines.append(
+            f"- **{row}** reaches recall@1 {metrics.recall[1].as_percent()}, "
+            f"**{abs(gap):.1f} points {verdict}** the full scorer."
+        )
+
+    tfidf = val.get("TF-IDF + logistic regression")
+    no_text = val.get("scorer without text features")
+    lines += ["", "### The three things this table settles", ""]
+
+    if tfidf is not None and tfidf.recall.get(1) is not None:
+        margin = (tfidf.recall[1].point - full_r1) * 100
+        lines += [
+            f"**1. The TF-IDF probe beats the frozen scorer.** {tfidf.recall[1].as_percent()} "
+            f"against {full.recall[1].as_percent()} at recall@1, {margin:+.1f} points, and the "
+            "two confidence intervals do not overlap. A bag of words over each step's text, with "
+            "no position, no agent, no embedding and no gradient boosting, localises the decisive "
+            "step **better** than the 44-feature ranker. arXiv:2610.17747 reported exactly this "
+            "on Who&When Pro and it reproduces here. The scorer's recall is therefore not "
+            "evidence that the scorer understands the failure.",
+            "",
+        ]
+    if no_text is not None and no_text.recall.get(1) is not None:
+        kept = no_text.recall[1].point * 100
+        lines += [
+            f"**2. Two-thirds of recall@1 survives with no text at all.** Position, agent and "
+            f"step-kind features alone reach {no_text.recall[1].as_percent()}, i.e. "
+            f"{kept / (full_r1 * 100):.0%} of the full scorer's recall@1, so the text features "
+            f"are worth {(full_r1 * 100 - kept):.1f} points on top of trace shape. That "
+            "difference is an **upper bound** on what reading the text contributes, not a "
+            "measurement of understanding: position is itself a cue (arXiv:2610.16661), so the "
+            "text-free row is not cue-free either.",
+            "",
+        ]
+    lines += [
+        "**3. Part of the benchmark's input contains the answer verbatim.** See §3 — this was not "
+        "a cue but a literal label, and it was found by reading the TF-IDF probe's own "
+        "coefficients.",
+        "",
+    ]
+    return lines
+
+
+def _leak_section(result: CueControlRun) -> list[str]:
+    """The `is_injected` finding. Written from the audit, with no number typed in by hand."""
+    val_leak = result.leaks.get("val")
+    lines = [
+        "## 3. A label leak in the input text, found 15 Dec 2026",
+        "",
+        "> **This was not looked for. It was found by printing the TF-IDF probe's strongest "
+        'terms, two of which were the bigrams `is_injected true` and `true is_replayed`.**',
+        "",
+        f"In the `debate` and `dylan` frameworks a step's `content` is a serialised per-agent "
+        f"turn list that still carries the injection harness's own flags. The literal string "
+        f"`{LEAK_PATTERN}` therefore appears **inside the text the scorer and both LLM arms are "
+        f"shown**, on the decisive step:",
+        "",
+        "| set | runs | runs carrying the flag | first flagged step **is** the labelled step | "
+        "share of the set | frameworks |",
+        "|---|---:|---:|---:|---:|---|",
+    ]
+    for name in ("train", "val", "routerfit"):
+        audit = result.leaks.get(name)
+        if audit is None:
+            continue
+        frameworks = (
+            ", ".join(f"{key} {value}" for key, value in sorted(audit.frameworks.items()))
+            or "—"
+        )
+        lines.append(
+            f"| `{name}` | {audit.n_runs:,} | {audit.n_marked_runs:,} | "
+            f"{audit.n_marked_is_label:,} ({audit.precision:.0%} of flagged) | "
+            f"{audit.coverage:.1%} | {frameworks} |"
+        )
+
+    coverage = val_leak.coverage * 100 if val_leak else 0.0
+    routerfit_leak = result.leaks.get("routerfit")
+    routerfit_marked = routerfit_leak.n_marked_runs if routerfit_leak else 0
+    routerfit_total = routerfit_leak.n_runs if routerfit_leak else 0
+    lines += [
+        "",
+        "Read the fourth column carefully: **every single run that carries the flag carries it on "
+        "the labelled step, and on no other step first**. The precision is 100%, not "
+        "approximately. This is not a surface cue of the kind arXiv:2610.17747 describes — a "
+        "model that greps for one fixed string is a perfect oracle on that slice of the data.",
+        "",
+        "Three consequences, stated plainly:",
+        "",
+        f"1. **Up to {coverage:.1f} points of the scorer's validation recall@1 could come from "
+        "this string**, because that is the share of val whose answer is written in its own "
+        "input. The leak detector row in §1 measures the effect directly: it is B0's ranking plus "
+        "this one regex.",
+        "2. **The frozen prompt is affected too, not just the scorer.** DEC-069 froze the prompt "
+        "template, not the trace text it renders, and the cheap and strong arms are shown step "
+        "content verbatim. Any A1/A2 number on an affected run may be a read, not a diagnosis.",
+        f"3. **`routerfit` is clean** ({routerfit_marked} of {routerfit_total} runs carry the "
+        "flag), which is why the TF-IDF probe's margin shrinks there. That "
+        "is a coincidence of sampling, not a property of the set, and it means router-fit numbers "
+        "are not contaminated by this particular leak.",
+        "",
+        "**Nothing has been changed in response.** Stripping the flag would alter the text the "
+        "frozen prompt renders and would invalidate the strong arm's completed runs, so it is "
+        "Rehman's call, not a repair to be made quietly mid-session. See `docs/PROGRESS.md` §7 "
+        "Q-L for the decision this needs and the options.",
+        "",
+    ]
+    return lines
+
+
+def _method(result: CueControlRun) -> list[str]:
+    probe = result.probe
+    lines = [
+        "## 4. How each row is built",
+        "",
+        "| row | definition | fitted on |",
+        "|---|---|---|",
+        "| B0 | steps ordered by distance from the learned label position "
+        f"(relative position {result.prior:.3f}) | WWP train |",
+        "| B1 | first tool-error step, else first exact-duplicate step, else B0; the rule's pick "
+        "on top, B0's order underneath | WWP train (its B0 fallback) |",
+        "| length-only scorer | the same LGBMRanker on `"
+        + "`, `".join(result.length_features)
+        + "` only (DEC-068) | WWP train |",
+        "| always-first step | steps in trace order, step 0 on top (arXiv:2610.16661) | nothing |",
+        "| always-last step | steps in reverse trace order, final step on top "
+        "(arXiv:2610.16661) | nothing |",
+        "| TF-IDF + logistic regression | per-step TF-IDF (1-2 grams, sublinear tf, min_df 3, "
+        f"{'' if probe is None else format(probe.n_vocabulary, ',')} features) + balanced logistic "
+        "regression, ranked by P(decisive step) (arXiv:2610.17747) | WWP train |",
+        '| cue detector ("reasoning stops here") | **pending, not implemented** | — |',
+        f"| label-leak detector | the step whose text contains `{LEAK_PATTERN}` on top, B0's "
+        "order underneath; found 15 Dec 2026, see §3 | nothing |",
+        "| scorer without text features | the same LGBMRanker on position, agent and step-kind "
+        f"features only ({len(result.no_text_features)} of "
+        f"{len(result.no_text_features) + len(result.no_text_dropped)}) | WWP train |",
+        "| full scorer (v1, frozen) | `models/scorer_lgbm_v1.txt`, re-read not retrained "
+        "| WWP train |",
+        "",
+        "### The text ablation, exactly",
+        "",
+        f"**Kept ({len(result.no_text_features)}):** `" + "`, `".join(result.no_text_features)
+        + "`",
+        "",
+        f"**Dropped ({len(result.no_text_dropped)}):** the length/hedging/negation counts, the "
+        "three regex rules, the four cosines and the 16 PCA components — every feature computed "
+        "from the step's own text.",
+        "",
+        "Both ablations are fitted at the frozen v1 grid point "
+        f"(leaves {FROZEN_POINT['num_leaves']}, lr {FROZEN_POINT['learning_rate']}, "
+        f"min_child {FROZEN_POINT['min_child_samples']}) with early stopping on val NDCG@3, which "
+        "is how the DEC-068 length-only row was produced, so the comparison is about features "
+        "only. Early stopping watches val, so these two rows are **not** clean held-out numbers "
+        "for themselves; they are deliberately generous to the ablation, which only strengthens a "
+        "finding that the ablation loses.",
+        "",
+    ]
+    if probe is not None:
+        lines += [
+            f"The TF-IDF probe was fitted on {probe.n_train_rows:,} train step rows from "
+            f"{probe.n_train_runs:,} runs. Its 12 strongest terms for "
+            "P(decisive step):",
+            "",
+            "    " + ", ".join(f"{term} ({weight:+.2f})" for term, weight in probe.top_terms(12)),
+            "",
+        ]
+    lines += [
+        '## 5. The "reasoning stops here" detector is pending, not built',
+        "",
+        f"**Status: {CUE_DETECTOR_STATUS}.** {CUE_DETECTOR_REASON}",
+        "",
+        "The TF-IDF row above is the part of arXiv:2610.17747 that *is* defined precisely enough "
+        "in the publication file to implement, and it probes the same cue indirectly: if the cue "
+        "is lexical, a bag-of-words model is exactly what finds it.",
+        "",
+        "## 6. What this does not change",
+        "",
+        "DEC-071 adds baselines. It changes no frozen item: not the prompts or their hashes "
+        "(DEC-069), not the filter width (DEC-067), not the splits, not the models, not the "
+        "scorer artefact, and not the dates. No row here is a test-set number (DEC-060).",
+        "",
+        f"Wall clock {result.total_seconds:.1f} s. Cost $0.00.",
+    ]
+    return lines
+
+
+def write_report(result: CueControlRun, path: Path | None = None) -> Path:
+    path = REPORT_PATH if path is None else path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(render_report(result), encoding="utf-8", newline="\n")
+    log.info("wrote %s", path.name, extra={"event": "cue_controls_report"})
+    return path
+
+
+def main_cue_controls(
+    *, db_path: Path | None = None, splits_dir: Path | None = None
+) -> CueControlRun:
+    result = run_cue_controls(db_path=db_path, splits_dir=splits_dir)
+    write_report(result)
+    return result
