@@ -76,6 +76,28 @@ def _cmd_baselines(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_leak_scan(_args: argparse.Namespace) -> int:
+    from agentdoctor.data import db
+    from agentdoctor.data.leak_scan import scan_all
+
+    with db.open_db() as conn:
+        db.add_missing_columns(conn)
+        counts = scan_all(conn)
+
+    print("\n| set | runs | marked | share | leak-free | frameworks |")
+    print("|---|---:|---:|---:|---:|---|")
+    for name, count in counts.items():
+        frameworks = (
+            ", ".join(f"{key} {value}" for key, value in sorted(count.frameworks.items()))
+            or "none"
+        )
+        print(
+            f"| {name} | {count.n_runs} | {count.n_marked} | {count.share:.1%} "
+            f"| {count.n_clean} | {frameworks} |"
+        )
+    return 0
+
+
 def _cmd_cue_controls(_args: argparse.Namespace) -> int:
     from agentdoctor.baselines.run_cue_controls import REPORT_PATH, main_cue_controls
 
@@ -248,6 +270,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="DEC-071 cue-controlled RQ1 baselines on val + routerfit; free, no LLM call",
     )
     p.set_defaults(func=_cmd_cue_controls)
+
+    p = sub.add_parser(
+        "leak-scan",
+        help="DEC-072 is_injected marker scan over every split; text only, reads no label",
+    )
+    p.set_defaults(func=_cmd_leak_scan)
 
     arms = sub.add_parser("arms", help="run the diagnosis arms A1-A4")
     arms_sub = arms.add_subparsers(dest="arms_command", metavar="<subcommand>")

@@ -1,6 +1,6 @@
 # Prompt iteration (M2 part 2)
 
-Re-ran on 2026-12-13 06:56 UTC with DEC-064 to DEC-067 in place.
+Re-ran on 2026-12-15 16:09 UTC with DEC-064 to DEC-067 in place.
 
 **No prompt was frozen and `prompts/diagnoser_v0.md` was not edited.** Every change between the M1 pilot and this run is infrastructure, not prompt text:
 
@@ -37,6 +37,10 @@ Read from the `predictions` table on the same split and the same labels. The sco
 | A2 | `msgbatch_012gp4yaCrmqwf1XQFnPddA9` | 199 s | 0 |
 
 Turnaround is wall-clock from submit to the batch ending. The Batches API promises under 24 h and allows up to that, so a turnaround in minutes is the normal case and not something to plan around — the 184-trace Test A run is the one that matters, and it is a single batch rather than 184 paced calls.
+
+## 1a-leak. The `is_injected` marker on prompt-dev (DEC-072)
+
+DEC-072 requires every affected metric to be reported twice, on all runs and on leak-free runs only. **No metric in this report is affected: all 30 prompt-dev traces are leak-free** (`runs.leak_marker = 0`), so there is no second column to print and the numbers below stand as they are. The check is recorded rather than assumed — re-run it with `agentdoctor leak-scan`. The two frameworks that carry the marker, `debate` and `dylan`, are never multi-agent in Who&When Pro, which is why they cannot reach this sample, Test B or router-fit.
 
 ## 1b. Trimmed against untrimmed prompts (DEC-065)
 

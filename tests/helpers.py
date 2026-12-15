@@ -53,6 +53,11 @@ def seed_runs(conn, frame: pd.DataFrame) -> int:
 
     `step_scores` has a foreign key to `runs`, so scores cannot be stored for a run that does not
     exist — which is the behaviour we want, and means a test has to create the runs first.
+
+    The columns are **named** rather than positional. A bare `INSERT INTO runs VALUES (...)` broke
+    the moment DEC-072 added `runs.leak_marker`, because the placeholder count no longer matched
+    the table — and it would break again on the next migration. Naming them costs four lines and
+    survives any column that is added with a default or a NULL.
     """
     rows = []
     for run_id, group in frame.groupby("run_id", sort=False):
@@ -65,18 +70,19 @@ def seed_runs(conn, frame: pd.DataFrame) -> int:
                 "toy",
                 "g",
                 "q",
-                None,
                 int(group["n_steps_run"].iloc[0]),
                 1,
                 int(group["is_multi_agent"].iloc[0]),
                 "[]",
                 str(group["split"].iloc[0]),
-                None,
-                None,
-                None,
             )
         )
-    conn.executemany("INSERT OR REPLACE INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", rows)
+    conn.executemany(
+        "INSERT OR REPLACE INTO runs (run_id, source, subset, framework, benchmark, group_id, "
+        "task_question, n_steps, n_agents, is_multi_agent, agents_json, split) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        rows,
+    )
     conn.commit()
     return len(rows)
 

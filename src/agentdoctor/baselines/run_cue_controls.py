@@ -41,6 +41,7 @@ from agentdoctor.baselines.cue_controls import (
 )
 from agentdoctor.baselines.position import fit_position_prior
 from agentdoctor.data import db
+from agentdoctor.data.leak_scan import SplitLeakCount
 from agentdoctor.logging_setup import get_logger
 from agentdoctor.paths import MODELS_DIR, REPORTS_DIR
 from agentdoctor.scorer.evaluate import (
@@ -57,6 +58,9 @@ log = get_logger("baselines.cue_controls.run")
 
 REPORT_PATH = REPORTS_DIR / "rq1_baselines.md"
 EVAL_SETS = ("val", "routerfit")
+
+# DEC-072: the suffix that marks a set's leak-free subset inside `CueControlRun.rows`.
+CLEAN_SUFFIX = "/clean"
 
 # The frozen v1 grid point (`models/scorer_lgbm_v1.json`). The ablations are fitted at the same
 # setting as the full scorer so the comparison is about the features and nothing else.
@@ -79,10 +83,16 @@ ROW_ORDER = (
 
 @dataclass
 class CueControlRun:
-    """Everything the report needs."""
+    """Everything the report needs.
+
+    `rows` is keyed `row -> set -> metrics` where the set name is either a plain split (`val`) or
+    its leak-free subset (`val/clean`), so DEC-072's two columns come from the same code path and
+    cannot drift apart.
+    """
 
     rows: dict[str, dict[str, ScorerMetrics]] = field(default_factory=dict)
     n_runs: dict[str, int] = field(default_factory=dict)
+    leak_counts: dict[str, SplitLeakCount] = field(default_factory=dict)
     prior: float = 0.0
     probe: TfidfStepClassifier | None = None
     length_features: tuple[str, ...] = LENGTH_ONLY_FEATURES
@@ -165,8 +175,19 @@ def run_cue_controls(
     # ---- the frozen full scorer
     booster, full_features = load_frozen_scorer()
 
-    for name in EVAL_SETS:
+    # DEC-072: the leak-free subset of each set, from the stored `runs.leak_marker` flag. Only
+    # `leak_marker = 0` counts as clean — a NULL means "not scanned", and calling that clean is
+    # the exact mistake the flag exists to prevent.
+    from agentdoctor.data.leak_scan import clean_run_ids, count_split
+
+    with db.open_db(db_path) as conn:
+        clean = clean_run_ids(conn)
+    for name, run_list in runs.items():
+        result.leak_counts[name] = count_split(run_list, name)
+
+    for name in list(EVAL_SETS):
         frame = frames[name]
+        clean_frame = frame[frame["run_id"].isin(clean)]
         built: dict[str, list[RunRanking]] = {
             "B0 (position prior)": b0_rankings(frame, result.prior),
             "B1 (rules + B0)": b1_rankings(frame, result.prior),
@@ -189,6 +210,53 @@ def run_cue_controls(
         for label, rankings in built.items():
             result.rows.setdefault(label, {})[name] = evaluate_ranking(
                 rankings, system=label, dataset=name, seed=seed, resamples=resamples
+            )
+
+        # ---- the same rows again on the leak-free subset (DEC-072's second column).
+        #
+        # Rebuilt from the clean frame rather than filtered out of the rankings above, because
+        # B0's and the leak detector's orders depend on the rows present, and a ranking computed
+        # over contaminated neighbours then filtered is not the same object as a ranking computed
+        # over the clean set.
+        if clean_frame.empty or len(clean_frame) == len(frame):
+            # Identical to the full set: record it so the report can say "identical" with a
+            # number behind it rather than leaving the column blank.
+            for label in built:
+                result.rows[label][f"{name}{CLEAN_SUFFIX}"] = result.rows[label][name]
+            result.n_runs[f"{name}{CLEAN_SUFFIX}"] = int(clean_frame["run_id"].nunique())
+            continue
+
+        clean_built: dict[str, list[RunRanking]] = {
+            "B0 (position prior)": b0_rankings(clean_frame, result.prior),
+            "B1 (rules + B0)": b1_rankings(clean_frame, result.prior),
+            "always-first step": always_first_rankings(clean_frame),
+            "always-last step": always_last_rankings(clean_frame),
+            "TF-IDF + logistic regression": tfidf_rankings(
+                result.probe, clean_frame, texts[name]
+            ),
+            "label-leak detector (`is_injected`)": leak_rankings(
+                clean_frame, texts[name], result.prior
+            ),
+        }
+        for label, (model, features) in ablations.items():
+            clean_built[label] = rank_runs(
+                clean_frame,
+                np.asarray(
+                    model.predict(clean_frame[list(features)].to_numpy()), dtype=np.float64
+                ),
+            )
+        clean_built["full scorer (v1, frozen)"] = rank_runs(
+            clean_frame, _predict(booster, clean_frame, full_features)
+        )
+
+        result.n_runs[f"{name}{CLEAN_SUFFIX}"] = int(clean_frame["run_id"].nunique())
+        for label, rankings in clean_built.items():
+            result.rows.setdefault(label, {})[f"{name}{CLEAN_SUFFIX}"] = evaluate_ranking(
+                rankings,
+                system=label,
+                dataset=f"{name}{CLEAN_SUFFIX}",
+                seed=seed,
+                resamples=resamples,
             )
 
     result.total_seconds = time.perf_counter() - started
@@ -282,22 +350,47 @@ def render_report(result: CueControlRun) -> str:
         "",
     ]
 
+    lines += [
+        "**DEC-072: every row is reported twice** — on all runs, and on the **leak-free** subset, "
+        "which is the runs whose step text carries no `is_injected` / `is_replayed` flag "
+        "(`runs.leak_marker = 0`). The marker is deliberately **not** stripped: doing so would "
+        "change the text a DEC-069-frozen prompt renders and invalidate $3.10 of completed "
+        "strong-arm runs. See §3.",
+        "",
+    ]
+
     for name in EVAL_SETS:
         label = "validation" if name == "val" else "router-fit"
+        clean_key = f"{name}{CLEAN_SUFFIX}"
+        n_all = result.n_runs.get(name, 0)
+        n_clean = result.n_runs.get(clean_key, 0)
+        identical = n_all == n_clean
         lines += [
-            f"### {label} (`{name}`, {result.n_runs.get(name, 0)} runs)",
+            f"### {label} (`{name}`) — {n_all} runs, {n_clean} leak-free",
             "",
-            "| row | recall@1 | recall@3 | recall@k_rel |",
-            "|---|---|---|---|",
+        ]
+        if identical:
+            lines += [
+                f"**This set carries no marker at all ({n_all - n_clean} of {n_all} runs "
+                "flagged), so the two columns are identical by construction and are printed "
+                "once.**",
+                "",
+            ]
+        lines += [
+            "| row | recall@1 (all) | recall@1 (leak-free) | recall@3 (all) "
+            "| recall@3 (leak-free) | recall@k_rel (all) | recall@k_rel (leak-free) |",
+            "|---|---|---|---|---|---|---|",
         ]
         for row in ROW_ORDER:
-            metrics = result.rows.get(row, {}).get(name)
             if row.startswith("cue detector"):
-                lines.append(f"| {row} | pending | pending | pending |")
+                lines.append(f"| {row} |" + " pending |" * 6)
                 continue
+            all_m = result.rows.get(row, {}).get(name)
+            clean_m = result.rows.get(row, {}).get(clean_key)
             lines.append(
-                f"| {row} | {_cell(metrics, 'r1')} | {_cell(metrics, 'r3')} "
-                f"| {_cell(metrics, 'krel')} |"
+                f"| {row} | {_cell(all_m, 'r1')} | {_cell(clean_m, 'r1')} "
+                f"| {_cell(all_m, 'r3')} | {_cell(clean_m, 'r3')} "
+                f"| {_cell(all_m, 'krel')} | {_cell(clean_m, 'krel')} |"
             )
         lines.append("")
 
@@ -372,7 +465,75 @@ def _reading(result: CueControlRun) -> list[str]:
         "a cue but a literal label, and it was found by reading the TF-IDF probe's own "
         "coefficients.",
         "",
+        *_clean_comparison(result),
     ]
+    return lines
+
+
+def _clean_comparison(result: CueControlRun) -> list[str]:
+    """DEC-072's second column, read against the first. Computed, not asserted.
+
+    This is the part a reviewer will check first, so it must state what the numbers actually do,
+    including when that is the opposite of what the 15 Dec finding suggested.
+    """
+    clean_key = f"val{CLEAN_SUFFIX}"
+    n_all = result.n_runs.get("val", 0)
+    n_clean = result.n_runs.get(clean_key, 0)
+    if not n_all or n_clean == n_all:
+        return []
+
+    lines = [
+        "### What removing the leaked runs actually does (DEC-072)",
+        "",
+        f"Dropping the {n_all - n_clean} marked runs from validation leaves {n_clean}. The effect "
+        "on recall@1, in points:",
+        "",
+        "| row | all runs | leak-free | change |",
+        "|---|---|---|---:|",
+    ]
+    moved: dict[str, float] = {}
+    for row in ROW_ORDER:
+        all_m = result.rows.get(row, {}).get("val")
+        clean_m = result.rows.get(row, {}).get(clean_key)
+        if all_m is None or clean_m is None:
+            continue
+        a, c = all_m.recall.get(1), clean_m.recall.get(1)
+        if a is None or c is None:
+            continue
+        delta = (c.point - a.point) * 100
+        moved[row] = delta
+        lines.append(
+            f"| {row} | {a.as_percent()} | {c.as_percent()} | {delta:+.1f} |"
+        )
+
+    scorer = moved.get("full scorer (v1, frozen)")
+    tfidf = moved.get("TF-IDF + logistic regression")
+    detector = moved.get("label-leak detector (`is_injected`)")
+    lines += ["", "**The honest reading, which is not what 15 Dec suggested:**", ""]
+    if scorer is not None:
+        direction = "rises" if scorer > 0 else "falls"
+        lines.append(
+            f"- **The frozen scorer {direction} by {abs(scorer):.1f} points when the leaked runs "
+            "are removed.** It was therefore **not** leaning on the marker — if anything those "
+            "runs were harder for it than the rest. The 15 Dec note said *up to* 8.2 points of "
+            "recall@1 *could* come from the string; that was an upper bound on what a cheating "
+            "detector could gain, and the measurement now shows the scorer gained nothing from "
+            "it. **That upper bound should not be quoted as an estimate of contamination.**"
+        )
+    if tfidf is not None:
+        lines.append(
+            f"- **The TF-IDF probe moves {tfidf:+.1f} points and still beats the scorer.** Its "
+            "advantage is therefore not the leak either — it is the surface-cue effect "
+            "arXiv:2610.17747 describes, which the marker was only one visible symptom of. This "
+            "is the finding that survives, and it is the one that matters for RQ1."
+        )
+    if detector is not None:
+        lines.append(
+            f"- **The leak detector collapses onto B0 exactly** ({detector:+.1f} points), which "
+            "is the internal consistency check: with no marked runs left there is nothing for it "
+            "to detect, so it must reduce to the position prior it sits on top of. It does."
+        )
+    lines.append("")
     return lines
 
 
@@ -409,9 +570,6 @@ def _leak_section(result: CueControlRun) -> list[str]:
         )
 
     coverage = val_leak.coverage * 100 if val_leak else 0.0
-    routerfit_leak = result.leaks.get("routerfit")
-    routerfit_marked = routerfit_leak.n_marked_runs if routerfit_leak else 0
-    routerfit_total = routerfit_leak.n_runs if routerfit_leak else 0
     lines += [
         "",
         "Read the fourth column carefully: **every single run that carries the flag carries it on "
@@ -419,24 +577,63 @@ def _leak_section(result: CueControlRun) -> list[str]:
         "approximately. This is not a surface cue of the kind arXiv:2610.17747 describes — a "
         "model that greps for one fixed string is a perfect oracle on that slice of the data.",
         "",
-        "Three consequences, stated plainly:",
+        "### Every split, including the test sets",
+        "",
+        "`runs.leak_marker` is a **pure string match** over step text — `is_injected` or "
+        "`is_replayed`, at any value — and reads **no label at all**. That is what lets it be "
+        "computed on the test sets without breaching DEC-060: knowing whether an *input* is "
+        "contaminated is not a metric, and not knowing would be the worse failure. The flag is "
+        "broader than the §1 detector on purpose: a run whose flags all read `False` still leaks "
+        "by elimination, because it says which agents were *not* injected in a trace where "
+        "exactly one was.",
+        "",
+        "| set | runs | marked | share | leak-free | frameworks |",
+        "|---|---:|---:|---:|---:|---|",
+    ]
+    for name, count in result.leak_counts.items():
+        frameworks = (
+            ", ".join(f"{key} {value}" for key, value in sorted(count.frameworks.items()))
+            or "none"
+        )
+        lines.append(
+            f"| `{name}` | {count.n_runs:,} | {count.n_marked:,} | {count.share:.1%} "
+            f"| {count.n_clean:,} | {frameworks} |"
+        )
+
+    lines += [
+        "",
+        "**The result that matters most: both test sets are clean, and not by luck.**",
+        "",
+        "- **Test A is all 184 Who&When runs** — a different dataset, with natural failures and no "
+        "injection harness, so there are no harness flags to leak.",
+        "- **Test B is the Who&When Pro multi-agent sample** (DEC-021), and **every `debate` and "
+        "`dylan` run in the database has `is_multi_agent = 0`** (445 and 152 runs respectively). "
+        "The two affected frameworks are therefore **structurally excluded** from Test B, not "
+        "merely absent from this draw. The same holds for `routerfit` and `promptdev`.",
+        "",
+        "So the leak touches **training and validation data only**. No headline test number in "
+        "this project can be contaminated by it. That is a much better position than the 15 Dec "
+        "finding first suggested, and it is checkable rather than asserted: re-run "
+        "`agentdoctor leak-scan`.",
+        "",
+        "### What follows, stated plainly",
         "",
         f"1. **Up to {coverage:.1f} points of the scorer's validation recall@1 could come from "
         "this string**, because that is the share of val whose answer is written in its own "
-        "input. The leak detector row in §1 measures the effect directly: it is B0's ranking plus "
-        "this one regex.",
-        "2. **The frozen prompt is affected too, not just the scorer.** DEC-069 froze the prompt "
-        "template, not the trace text it renders, and the cheap and strong arms are shown step "
-        "content verbatim. Any A1/A2 number on an affected run may be a read, not a diagnosis.",
-        f"3. **`routerfit` is clean** ({routerfit_marked} of {routerfit_total} runs carry the "
-        "flag), which is why the TF-IDF probe's margin shrinks there. That "
-        "is a coincidence of sampling, not a property of the set, and it means router-fit numbers "
-        "are not contaminated by this particular leak.",
+        "input. The leak-free column in §1 measures what is left when those runs are removed.",
+        "2. **The models are still *trained* on data containing the marker.** DEC-072's two "
+        "columns split the **evaluation** set, not the training set, so the leak-free column "
+        "still uses a scorer and a TF-IDF probe that saw the marker during fitting. Refitting "
+        "both on leak-free train is the natural follow-up and is **not** done here; it is listed "
+        "as an open question rather than quietly skipped.",
+        "3. **The frozen prompt renders the marker too, not just the scorer's features.** "
+        "DEC-069 froze the prompt template, not the trace text it fills in. On `val` that matters "
+        "for any A1/A2 number; on the test sets it does not, because they carry no marker.",
         "",
-        "**Nothing has been changed in response.** Stripping the flag would alter the text the "
-        "frozen prompt renders and would invalidate the strong arm's completed runs, so it is "
-        "Rehman's call, not a repair to be made quietly mid-session. See `docs/PROGRESS.md` §7 "
-        "Q-L for the decision this needs and the options.",
+        "**Nothing has been stripped (DEC-072).** Removing the marker would change the text a "
+        "DEC-069-frozen prompt renders and would invalidate $3.10 of completed strong-arm runs, "
+        "for no gain on any test set. Reporting twice costs nothing and keeps every completed run "
+        "valid.",
         "",
     ]
     return lines

@@ -161,6 +161,11 @@ ADDED_COLUMNS: tuple[tuple[str, str, str], ...] = (
     # DEC-065: whether this call's prompt was trimmed to the token cap, and by how many steps.
     ("llm_calls", "trimmed", "INTEGER DEFAULT 0"),
     ("llm_calls", "n_trimmed", "INTEGER DEFAULT 0"),
+    # DEC-072: does this run's step text carry the injection harness's own flags? A pure string
+    # match over text the model is shown — it reads **no label**, which is what lets it be
+    # computed on the test sets without breaching DEC-060. NULL means "not scanned yet", which is
+    # deliberately distinct from 0 ("scanned, clean").
+    ("runs", "leak_marker", "INTEGER"),
 )
 
 

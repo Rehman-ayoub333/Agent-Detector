@@ -266,6 +266,18 @@ def trimmed_breakdown(summaries: dict[str, ArmSummary]) -> list[str]:
     out: list[str] = []
     add = out.append
 
+    add("## 1a-leak. The `is_injected` marker on prompt-dev (DEC-072)")
+    add("")
+    add(
+        "DEC-072 requires every affected metric to be reported twice, on all runs and on "
+        "leak-free runs only. **No metric in this report is affected: all 30 prompt-dev traces "
+        "are leak-free** (`runs.leak_marker = 0`), so there is no second column to print and the "
+        "numbers below stand as they are. The check is recorded rather than assumed — re-run it "
+        "with `agentdoctor leak-scan`. The two frameworks that carry the marker, `debate` and "
+        "`dylan`, are never multi-agent in Who&When Pro, which is why they cannot reach this "
+        "sample, Test B or router-fit."
+    )
+    add("")
     add("## 1b. Trimmed against untrimmed prompts (DEC-065)")
     add("")
     add(

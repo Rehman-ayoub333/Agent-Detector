@@ -1,6 +1,6 @@
 # RQ1 cue-controlled baselines (DEC-071)
 
-Generated 2026-12-15 14:07 UTC · `agentdoctor cue-controls` · **$0.00, no LLM call, no network**.
+Generated 2026-12-15 16:07 UTC · `agentdoctor cue-controls` · **$0.00, no LLM call, no network**.
 
 Two published audits of this benchmark family say a step ranker must be shown to beat more than chance:
 
@@ -15,35 +15,39 @@ Both claims are quoted from `docs/paper/AgentDoctor_publication_file.pdf` (check
 
 Recall@k, averaged over runs, with a percentile bootstrap 95% CI over runs (DEC-025, 10,000 resamples, seed 42) — **the same `evaluate_ranking` and `bootstrap_ci` the scorer report uses**. `k_rel` is DEC-067's production width, `max(2, ceil(0.10 x n_steps))`, applied per run.
 
-### validation (`val`, 915 runs)
+**DEC-072: every row is reported twice** — on all runs, and on the **leak-free** subset, which is the runs whose step text carries no `is_injected` / `is_replayed` flag (`runs.leak_marker = 0`). The marker is deliberately **not** stripped: doing so would change the text a DEC-069-frozen prompt renders and invalidate $3.10 of completed strong-arm runs. See §3.
 
-| row | recall@1 | recall@3 | recall@k_rel |
-|---|---|---|---|
-| B0 (position prior) | 37.1 [34.0, 40.2] | 75.8 [73.1, 78.6] | 65.1 [62.0, 68.2] |
-| B1 (rules + B0) | 38.1 [35.0, 41.2] | 76.4 [73.5, 79.1] | 65.1 [61.9, 68.3] |
-| length-only scorer | 62.8 [59.7, 65.9] | 88.5 [86.4, 90.6] | 81.7 [79.2, 84.2] |
-| always-first step | 0.0 [0.0, 0.0] | 36.9 [33.8, 39.9] | 12.0 [10.0, 14.2] |
-| always-last step | 36.3 [33.2, 39.4] | 75.8 [73.1, 78.6] | 65.1 [62.0, 68.2] |
-| TF-IDF + logistic regression | 90.5 [88.5, 92.3] | 97.6 [96.5, 98.6] | 96.3 [95.0, 97.5] |
-| cue detector ("reasoning stops here") | pending | pending | pending |
-| label-leak detector (`is_injected`) | 45.3 [42.1, 48.5] | 76.6 [73.7, 79.3] | 70.1 [67.2, 73.1] |
-| scorer without text features | 58.4 [55.1, 61.7] | 87.2 [85.0, 89.3] | 81.5 [79.0, 83.9] |
-| full scorer (v1, frozen) | 84.6 [82.2, 86.9] | 97.0 [95.8, 98.1] | 94.7 [93.2, 96.2] |
+### validation (`val`) — 915 runs, 840 leak-free
 
-### router-fit (`routerfit`, 100 runs)
+| row | recall@1 (all) | recall@1 (leak-free) | recall@3 (all) | recall@3 (leak-free) | recall@k_rel (all) | recall@k_rel (leak-free) |
+|---|---|---|---|---|---|---|
+| B0 (position prior) | 37.1 [34.0, 40.2] | 40.4 [37.1, 43.6] | 75.8 [73.1, 78.6] | 74.5 [71.5, 77.5] | 65.1 [62.0, 68.2] | 67.5 [64.2, 70.6] |
+| B1 (rules + B0) | 38.1 [35.0, 41.2] | 40.5 [37.2, 43.7] | 76.4 [73.5, 79.1] | 75.1 [72.1, 78.1] | 65.1 [61.9, 68.3] | 66.9 [63.8, 70.0] |
+| length-only scorer | 62.8 [59.7, 65.9] | 64.6 [61.4, 67.8] | 88.5 [86.4, 90.6] | 87.5 [85.2, 89.6] | 81.7 [79.2, 84.2] | 80.9 [78.3, 83.6] |
+| always-first step | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 36.9 [33.8, 39.9] | 31.2 [28.1, 34.3] | 12.0 [10.0, 14.2] | 8.6 [6.7, 10.5] |
+| always-last step | 36.3 [33.2, 39.4] | 39.6 [36.2, 42.8] | 75.8 [73.1, 78.6] | 74.5 [71.5, 77.5] | 65.1 [62.0, 68.2] | 67.5 [64.2, 70.6] |
+| TF-IDF + logistic regression | 90.5 [88.5, 92.3] | 90.1 [88.1, 92.1] | 97.6 [96.5, 98.6] | 97.4 [96.2, 98.5] | 96.3 [95.0, 97.5] | 95.9 [94.5, 97.3] |
+| cue detector ("reasoning stops here") | pending | pending | pending | pending | pending | pending |
+| label-leak detector (`is_injected`) | 45.3 [42.1, 48.5] | 40.4 [37.1, 43.6] | 76.6 [73.7, 79.3] | 74.5 [71.5, 77.5] | 70.1 [67.2, 73.1] | 67.5 [64.2, 70.6] |
+| scorer without text features | 58.4 [55.1, 61.7] | 59.1 [55.8, 62.3] | 87.2 [85.0, 89.3] | 86.1 [83.7, 88.3] | 81.5 [79.0, 83.9] | 79.9 [77.0, 82.5] |
+| full scorer (v1, frozen) | 84.6 [82.2, 86.9] | 86.4 [84.0, 88.7] | 97.0 [95.8, 98.1] | 96.8 [95.5, 97.9] | 94.7 [93.2, 96.2] | 94.3 [92.7, 95.7] |
 
-| row | recall@1 | recall@3 | recall@k_rel |
-|---|---|---|---|
-| B0 (position prior) | 24.0 [16.0, 33.0] | 63.0 [54.0, 72.0] | 59.0 [49.0, 68.0] |
-| B1 (rules + B0) | 22.0 [14.0, 30.0] | 63.0 [54.0, 72.0] | 56.0 [46.0, 66.0] |
-| length-only scorer | 64.0 [54.0, 73.0] | 88.0 [81.0, 94.0] | 80.0 [72.0, 87.0] |
-| always-first step | 0.0 [0.0, 0.0] | 32.0 [23.0, 41.0] | 13.0 [7.0, 20.0] |
-| always-last step | 21.0 [13.0, 29.0] | 63.0 [54.0, 72.0] | 59.0 [49.0, 68.0] |
-| TF-IDF + logistic regression | 81.0 [73.0, 88.0] | 95.0 [90.0, 99.0] | 92.0 [86.0, 97.0] |
-| cue detector ("reasoning stops here") | pending | pending | pending |
-| label-leak detector (`is_injected`) | 24.0 [16.0, 33.0] | 63.0 [54.0, 72.0] | 59.0 [49.0, 68.0] |
-| scorer without text features | 65.0 [56.0, 74.0] | 86.0 [79.0, 92.0] | 83.0 [75.0, 90.0] |
-| full scorer (v1, frozen) | 85.0 [78.0, 92.0] | 96.0 [92.0, 99.0] | 93.0 [88.0, 97.0] |
+### router-fit (`routerfit`) — 100 runs, 100 leak-free
+
+**This set carries no marker at all (0 of 100 runs flagged), so the two columns are identical by construction and are printed once.**
+
+| row | recall@1 (all) | recall@1 (leak-free) | recall@3 (all) | recall@3 (leak-free) | recall@k_rel (all) | recall@k_rel (leak-free) |
+|---|---|---|---|---|---|---|
+| B0 (position prior) | 24.0 [16.0, 33.0] | 24.0 [16.0, 33.0] | 63.0 [54.0, 72.0] | 63.0 [54.0, 72.0] | 59.0 [49.0, 68.0] | 59.0 [49.0, 68.0] |
+| B1 (rules + B0) | 22.0 [14.0, 30.0] | 22.0 [14.0, 30.0] | 63.0 [54.0, 72.0] | 63.0 [54.0, 72.0] | 56.0 [46.0, 66.0] | 56.0 [46.0, 66.0] |
+| length-only scorer | 64.0 [54.0, 73.0] | 64.0 [54.0, 73.0] | 88.0 [81.0, 94.0] | 88.0 [81.0, 94.0] | 80.0 [72.0, 87.0] | 80.0 [72.0, 87.0] |
+| always-first step | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 32.0 [23.0, 41.0] | 32.0 [23.0, 41.0] | 13.0 [7.0, 20.0] | 13.0 [7.0, 20.0] |
+| always-last step | 21.0 [13.0, 29.0] | 21.0 [13.0, 29.0] | 63.0 [54.0, 72.0] | 63.0 [54.0, 72.0] | 59.0 [49.0, 68.0] | 59.0 [49.0, 68.0] |
+| TF-IDF + logistic regression | 81.0 [73.0, 88.0] | 81.0 [73.0, 88.0] | 95.0 [90.0, 99.0] | 95.0 [90.0, 99.0] | 92.0 [86.0, 97.0] | 92.0 [86.0, 97.0] |
+| cue detector ("reasoning stops here") | pending | pending | pending | pending | pending | pending |
+| label-leak detector (`is_injected`) | 24.0 [16.0, 33.0] | 24.0 [16.0, 33.0] | 63.0 [54.0, 72.0] | 63.0 [54.0, 72.0] | 59.0 [49.0, 68.0] | 59.0 [49.0, 68.0] |
+| scorer without text features | 65.0 [56.0, 74.0] | 65.0 [56.0, 74.0] | 86.0 [79.0, 92.0] | 86.0 [79.0, 92.0] | 83.0 [75.0, 90.0] | 83.0 [75.0, 90.0] |
+| full scorer (v1, frozen) | 85.0 [78.0, 92.0] | 85.0 [78.0, 92.0] | 96.0 [92.0, 99.0] | 96.0 [92.0, 99.0] | 93.0 [88.0, 97.0] | 93.0 [88.0, 97.0] |
 
 ## 2. What the table says
 
@@ -64,6 +68,28 @@ On validation the full scorer reaches recall@1 **84.6 [82.2, 86.9]**. Every comp
 
 **3. Part of the benchmark's input contains the answer verbatim.** See §3 — this was not a cue but a literal label, and it was found by reading the TF-IDF probe's own coefficients.
 
+### What removing the leaked runs actually does (DEC-072)
+
+Dropping the 75 marked runs from validation leaves 840. The effect on recall@1, in points:
+
+| row | all runs | leak-free | change |
+|---|---|---|---:|
+| B0 (position prior) | 37.1 [34.0, 40.2] | 40.4 [37.1, 43.6] | +3.3 |
+| B1 (rules + B0) | 38.1 [35.0, 41.2] | 40.5 [37.2, 43.7] | +2.5 |
+| length-only scorer | 62.8 [59.7, 65.9] | 64.6 [61.4, 67.8] | +1.8 |
+| always-first step | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | +0.0 |
+| always-last step | 36.3 [33.2, 39.4] | 39.6 [36.2, 42.8] | +3.2 |
+| TF-IDF + logistic regression | 90.5 [88.5, 92.3] | 90.1 [88.1, 92.1] | -0.4 |
+| label-leak detector (`is_injected`) | 45.3 [42.1, 48.5] | 40.4 [37.1, 43.6] | -4.9 |
+| scorer without text features | 58.4 [55.1, 61.7] | 59.1 [55.8, 62.3] | +0.7 |
+| full scorer (v1, frozen) | 84.6 [82.2, 86.9] | 86.4 [84.0, 88.7] | +1.8 |
+
+**The honest reading, which is not what 15 Dec suggested:**
+
+- **The frozen scorer rises by 1.8 points when the leaked runs are removed.** It was therefore **not** leaning on the marker — if anything those runs were harder for it than the rest. The 15 Dec note said *up to* 8.2 points of recall@1 *could* come from the string; that was an upper bound on what a cheating detector could gain, and the measurement now shows the scorer gained nothing from it. **That upper bound should not be quoted as an estimate of contamination.**
+- **The TF-IDF probe moves -0.4 points and still beats the scorer.** Its advantage is therefore not the leak either — it is the surface-cue effect arXiv:2610.17747 describes, which the marker was only one visible symptom of. This is the finding that survives, and it is the one that matters for RQ1.
+- **The leak detector collapses onto B0 exactly** (-4.9 points), which is the internal consistency check: with no marked runs left there is nothing for it to detect, so it must reduce to the position prior it sits on top of. It does.
+
 ## 3. A label leak in the input text, found 15 Dec 2026
 
 > **This was not looked for. It was found by printing the TF-IDF probe's strongest terms, two of which were the bigrams `is_injected true` and `true is_replayed`.**
@@ -78,13 +104,30 @@ In the `debate` and `dylan` frameworks a step's `content` is a serialised per-ag
 
 Read the fourth column carefully: **every single run that carries the flag carries it on the labelled step, and on no other step first**. The precision is 100%, not approximately. This is not a surface cue of the kind arXiv:2610.17747 describes — a model that greps for one fixed string is a perfect oracle on that slice of the data.
 
-Three consequences, stated plainly:
+### Every split, including the test sets
 
-1. **Up to 8.2 points of the scorer's validation recall@1 could come from this string**, because that is the share of val whose answer is written in its own input. The leak detector row in §1 measures the effect directly: it is B0's ranking plus this one regex.
-2. **The frozen prompt is affected too, not just the scorer.** DEC-069 froze the prompt template, not the trace text it renders, and the cheap and strong arms are shown step content verbatim. Any A1/A2 number on an affected run may be a read, not a diagnosis.
-3. **`routerfit` is clean** (0 of 100 runs carry the flag), which is why the TF-IDF probe's margin shrinks there. That is a coincidence of sampling, not a property of the set, and it means router-fit numbers are not contaminated by this particular leak.
+`runs.leak_marker` is a **pure string match** over step text — `is_injected` or `is_replayed`, at any value — and reads **no label at all**. That is what lets it be computed on the test sets without breaching DEC-060: knowing whether an *input* is contaminated is not a metric, and not knowing would be the worse failure. The flag is broader than the §1 detector on purpose: a run whose flags all read `False` still leaks by elimination, because it says which agents were *not* injected in a trace where exactly one was.
 
-**Nothing has been changed in response.** Stripping the flag would alter the text the frozen prompt renders and would invalidate the strong arm's completed runs, so it is Rehman's call, not a repair to be made quietly mid-session. See `docs/PROGRESS.md` §7 Q-L for the decision this needs and the options.
+| set | runs | marked | share | leak-free | frameworks |
+|---|---:|---:|---:|---:|---|
+| `train` | 4,376 | 420 | 9.6% | 3,956 | debate 311, dylan 109 |
+| `val` | 915 | 75 | 8.2% | 840 | debate 60, dylan 15 |
+| `routerfit` | 100 | 0 | 0.0% | 100 | none |
+
+**The result that matters most: both test sets are clean, and not by luck.**
+
+- **Test A is all 184 Who&When runs** — a different dataset, with natural failures and no injection harness, so there are no harness flags to leak.
+- **Test B is the Who&When Pro multi-agent sample** (DEC-021), and **every `debate` and `dylan` run in the database has `is_multi_agent = 0`** (445 and 152 runs respectively). The two affected frameworks are therefore **structurally excluded** from Test B, not merely absent from this draw. The same holds for `routerfit` and `promptdev`.
+
+So the leak touches **training and validation data only**. No headline test number in this project can be contaminated by it. That is a much better position than the 15 Dec finding first suggested, and it is checkable rather than asserted: re-run `agentdoctor leak-scan`.
+
+### What follows, stated plainly
+
+1. **Up to 8.2 points of the scorer's validation recall@1 could come from this string**, because that is the share of val whose answer is written in its own input. The leak-free column in §1 measures what is left when those runs are removed.
+2. **The models are still *trained* on data containing the marker.** DEC-072's two columns split the **evaluation** set, not the training set, so the leak-free column still uses a scorer and a TF-IDF probe that saw the marker during fitting. Refitting both on leak-free train is the natural follow-up and is **not** done here; it is listed as an open question rather than quietly skipped.
+3. **The frozen prompt renders the marker too, not just the scorer's features.** DEC-069 froze the prompt template, not the trace text it fills in. On `val` that matters for any A1/A2 number; on the test sets it does not, because they carry no marker.
+
+**Nothing has been stripped (DEC-072).** Removing the marker would change the text a DEC-069-frozen prompt renders and would invalidate $3.10 of completed strong-arm runs, for no gain on any test set. Reporting twice costs nothing and keeps every completed run valid.
 
 ## 4. How each row is built
 
@@ -123,4 +166,4 @@ The TF-IDF row above is the part of arXiv:2610.17747 that *is* defined precisely
 
 DEC-071 adds baselines. It changes no frozen item: not the prompts or their hashes (DEC-069), not the filter width (DEC-067), not the splits, not the models, not the scorer artefact, and not the dates. No row here is a test-set number (DEC-060).
 
-Wall clock 183.4 s. Cost $0.00.
+Wall clock 192.3 s. Cost $0.00.
