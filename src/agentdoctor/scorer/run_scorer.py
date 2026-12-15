@@ -98,14 +98,25 @@ def b0r_rankings(frame: pd.DataFrame, *, seed: int = 42) -> list[RunRanking]:
 def store_scores(
     conn, frame: pd.DataFrame, scores: np.ndarray, version: str
 ) -> int:
-    """Write per-step scores and within-run ranks into `step_scores`."""
+    """Write per-step scores and within-run ranks into `step_scores`.
+
+    The stale-row delete is scoped to the **runs being written**, not to the whole
+    `scorer_version`. `run_scorer_v1` calls this once per split with the same version, so a
+    version-wide delete made each split wipe the one before it — the table ended up holding only
+    the last split in `SCORED_SPLITS`, which is exactly what was found on 15 Dec 2026 (184 testA
+    runs present, train/val/test gone). `trim.py` reads this table to build the filtered view, so
+    the loss was silent and would have surfaced as a broken A3/A4 in M3.
+    """
     working = frame[["run_id", "idx"]].copy()
     working["score"] = scores
     working["rank"] = (
         working.groupby("run_id")["score"].rank(ascending=False, method="first").astype(int)
     )
 
-    conn.execute("DELETE FROM step_scores WHERE scorer_version = ?", (version,))
+    conn.executemany(
+        "DELETE FROM step_scores WHERE scorer_version = ? AND run_id = ?",
+        [(version, str(run_id)) for run_id in working["run_id"].unique()],
+    )
     conn.executemany(
         "INSERT OR REPLACE INTO step_scores (run_id, idx, scorer_version, score, rank) "
         "VALUES (?,?,?,?,?)",

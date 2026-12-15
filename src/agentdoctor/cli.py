@@ -84,6 +84,14 @@ def _cmd_cue_controls(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_router_headroom(_args: argparse.Namespace) -> int:
+    from agentdoctor.router.run_router import REPORT_PATH, main_router_headroom
+
+    main_router_headroom()
+    print(f"wrote {REPORT_PATH}")
+    return 0
+
+
 def _cmd_arms_run(args: argparse.Namespace) -> int:
     from agentdoctor.diagnose.arms import main_arm
 
@@ -296,6 +304,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     router = sub.add_parser("router", help="router fitting and tau sweep (M3)")
     router_sub = router.add_subparsers(dest="router_command", metavar="<subcommand>")
+    p = router_sub.add_parser(
+        "headroom",
+        help="reference routers + exploratory fit on routerfit; free, freezes nothing",
+    )
+    p.set_defaults(func=_cmd_router_headroom)
     p = router_sub.add_parser("fit", help="fit the escalation model, sweep tau (M3)")
     p.add_argument("--set", default="routerfit", dest="set_name")
     p.set_defaults(func=_todo("Milestone 3", "router fit"))

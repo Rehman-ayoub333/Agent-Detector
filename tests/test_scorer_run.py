@@ -99,6 +99,45 @@ def test_store_scores_writes_scores_and_within_run_ranks(conn: sqlite3.Connectio
     assert second_run[0]["idx"] == 1
 
 
+def test_storing_one_split_does_not_wipe_another(conn: sqlite3.Connection) -> None:
+    """Regression, 15 Dec 2026.
+
+    `run_scorer_v1` calls `store_scores` once per split with the same `scorer_version`. The stale
+    -row delete used to be version-wide, so each split erased the one before it and the table
+    ended up holding only the last split in `SCORED_SPLITS` — found with 184 `testA` runs present
+    and train/val/test gone. `trim.py` reads this table to build the filtered view, so the loss
+    was silent.
+    """
+    first = toy_frame(n_runs=2, n_steps=4, split="val")
+    second = toy_frame(n_runs=2, n_steps=4, split="testA")
+    seed_runs(conn, first)
+    seed_runs(conn, second)
+
+    store_scores(conn, first, np.zeros(len(first)), "v1")
+    store_scores(conn, second, np.zeros(len(second)), "v1")
+
+    runs = {
+        row["run_id"]
+        for row in conn.execute("SELECT DISTINCT run_id FROM step_scores WHERE scorer_version='v1'")
+    }
+    assert {"val_0000", "val_0001", "testA_0000", "testA_0001"} == runs
+
+
+def test_restoring_the_same_run_replaces_rather_than_duplicates(conn: sqlite3.Connection) -> None:
+    """The per-run delete must still clear that run's stale rows, or scores would accumulate."""
+    frame = toy_frame(n_runs=1, n_steps=4, split="val")
+    seed_runs(conn, frame)
+
+    store_scores(conn, frame, np.zeros(len(frame)), "v1")
+    store_scores(conn, frame, np.ones(len(frame)), "v1")
+
+    rows = conn.execute(
+        "SELECT score FROM step_scores WHERE scorer_version = 'v1'"
+    ).fetchall()
+    assert len(rows) == 4
+    assert all(row["score"] == 1.0 for row in rows), "the second write must win"
+
+
 def test_ranks_restart_within_each_run(conn: sqlite3.Connection) -> None:
     frame = toy_frame(n_runs=3, n_steps=5, split="val")
     seed_runs(conn, frame)
