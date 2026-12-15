@@ -540,3 +540,92 @@ def test_projection_skips_roles_with_no_profile() -> None:
     projection = project_plan({"cheap": cheap_profile()}, on="2026-12-11")
     assert {line.arm for line in projection.lines} == {"A1", "A3"}
     assert projection.assumptions
+
+
+# ------------------------------------------------- DEC-070 daily runner: prediction accumulation
+
+
+def _arm_result(runs: list[tuple[str, int]], *, dataset: str = "testB") -> Any:
+    """An ArmResult carrying just the predictions a single invocation produced."""
+    from agentdoctor.diagnose.arms import ArmResult
+
+    result = ArmResult(arm="A1", dataset=dataset, model="m", prompt_hash="71f39b0e3c38")
+    result.predictions = [
+        (run_id, seed, 3, "agent_0", "reasoning", 0.8, False) for run_id, seed in runs
+    ]
+    return result
+
+
+def _seed_runs(conn: sqlite3.Connection, run_ids: list[str]) -> None:
+    """`predictions.run_id` is a foreign key, so the runs have to exist first."""
+    conn.executemany(
+        "INSERT OR IGNORE INTO runs (run_id, source, n_steps, n_agents, is_multi_agent, "
+        "agents_json) VALUES (?,?,?,?,?,?)",
+        [(run_id, "wwp", 6, 2, 1, "[]") for run_id in run_ids],
+    )
+    conn.commit()
+
+
+def _stored(conn: sqlite3.Connection, seed: int = 0) -> set[str]:
+    return {
+        row["run_id"]
+        for row in conn.execute(
+            "SELECT run_id FROM predictions WHERE system = 'A1' AND COALESCE(seed, 0) = ?",
+            (seed,),
+        )
+    }
+
+
+def test_a_later_daily_slice_does_not_wipe_an_earlier_one(conn: sqlite3.Connection) -> None:
+    """Regression, 15 Dec 2026.
+
+    DEC-070's runner calls the arm once a day on a *slice* of a set. The stale-row delete used to
+    cover the whole (arm, set, seed), while the insert only covered the current invocation, so
+    each day erased the previous days' rows: Test B went from 34 stored to 23 on 15 Dec. DEC-070
+    promises the runner is resume-safe and skips a set whose predictions are all stored for that
+    seed, so the wide delete broke a documented guarantee, not just tidiness.
+    """
+    from agentdoctor.diagnose.arms import _store_arm_predictions
+
+    _seed_runs(conn, ["r1", "r2", "r3", "r4"])
+    _store_arm_predictions(conn, _arm_result([("r1", 0), ("r2", 0)]))
+    _store_arm_predictions(conn, _arm_result([("r3", 0), ("r4", 0)]))
+
+    assert _stored(conn) == {"r1", "r2", "r3", "r4"}, "day 2 must not erase day 1"
+
+
+def test_rewriting_the_same_run_replaces_rather_than_duplicates(conn: sqlite3.Connection) -> None:
+    """The per-run delete must still clear that run's stale row, or a replay would double it."""
+    from agentdoctor.diagnose.arms import _store_arm_predictions
+
+    _seed_runs(conn, ["r1"])
+    _store_arm_predictions(conn, _arm_result([("r1", 0)]))
+    _store_arm_predictions(conn, _arm_result([("r1", 0)]))
+
+    rows = conn.execute(
+        "SELECT COUNT(*) AS n FROM predictions WHERE run_id = 'r1' AND system = 'A1'"
+    ).fetchone()
+    assert rows["n"] == 1
+
+
+def test_one_seed_does_not_disturb_another(conn: sqlite3.Connection) -> None:
+    """DEC-033's three seeds are run in separate sessions, so they must not overwrite each other."""
+    from agentdoctor.diagnose.arms import _store_arm_predictions
+
+    _seed_runs(conn, ["r1", "r2"])
+    _store_arm_predictions(conn, _arm_result([("r1", 0), ("r2", 0)]))
+    _store_arm_predictions(conn, _arm_result([("r1", 1), ("r2", 1)]))
+
+    assert _stored(conn, seed=0) == {"r1", "r2"}
+    assert _stored(conn, seed=1) == {"r1", "r2"}
+
+
+def test_one_set_does_not_disturb_another(conn: sqlite3.Connection) -> None:
+    """`config_hash` carries the dataset, so routerfit's rows must survive a testB write."""
+    from agentdoctor.diagnose.arms import _store_arm_predictions
+
+    _seed_runs(conn, ["r1", "r2"])
+    _store_arm_predictions(conn, _arm_result([("r1", 0)], dataset="routerfit"))
+    _store_arm_predictions(conn, _arm_result([("r2", 0)], dataset="testB"))
+
+    assert _stored(conn) == {"r1", "r2"}

@@ -514,16 +514,26 @@ def _run_batched_arm(
 
 def _store_arm_predictions(conn: sqlite3.Connection, result: ArmResult) -> None:
     config_hash = f"{result.dataset}:{result.prompt_hash}"
-    # Delete only the seeds this run produced. DEC-033 wants 3 seeds on the cheap arms, and at
-    # ~1.4 calls/minute under the 8,000 TPM budget they have to be run in separate sessions — a
-    # blanket delete would throw away the seeds already stored each time another one finished.
-    seeds = sorted({seed for _, seed, *_ in result.predictions})
-    if seeds:
-        placeholders = ",".join("?" * len(seeds))
-        conn.execute(
-            f"DELETE FROM predictions WHERE system = ? AND config_hash = ? "
-            f"AND COALESCE(seed, 0) IN ({placeholders})",
-            (result.arm, config_hash, *seeds),
+    # Delete only the **(run, seed) pairs this invocation is about to write**.
+    #
+    # Two earlier scopes were both too wide. A blanket delete threw away the other seeds each
+    # time one finished (DEC-033 wants 3, and at ~1.4 calls/minute under the 8,000 TPM budget
+    # they have to run in separate sessions). Narrowing it to the seed was still too wide once
+    # DEC-070's daily runner existed: that runner calls this once a day on a *slice* of a set,
+    # so a seed-wide delete wiped the previous days' rows and reinserted only today's slice —
+    # Test B went 34 stored -> 23 on 15 Dec 2026 for exactly that reason. DEC-070 promises the
+    # runner is resume-safe and skips "a set whose predictions are all stored for that seed",
+    # which assumes these rows accumulate across days, so the wide delete broke a documented
+    # guarantee rather than merely being untidy.
+    #
+    # Nothing paid for was ever lost: every answer stays in the `llm_calls` cache, so a replay
+    # rebuilds the rows for $0. What was lost was the derived table the reports read.
+    pairs = sorted({(run_id, seed) for run_id, seed, *_ in result.predictions})
+    if pairs:
+        conn.executemany(
+            "DELETE FROM predictions WHERE system = ? AND config_hash = ? "
+            "AND run_id = ? AND COALESCE(seed, 0) = ?",
+            [(result.arm, config_hash, run_id, seed) for run_id, seed in pairs],
         )
     conn.executemany(
         "INSERT INTO predictions (pred_id, run_id, system, seed, agent, step, family, "
