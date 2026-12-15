@@ -18,3 +18,5 @@ are deliberately limited to what a run *cost* and how it behaved.
 
 *Rows marked `(reconstructed)` were added from the database after the fact: the run log was written partway through the 13 December session, so earlier runs did not record themselves. The two batch rows are costed from their own `experiments` row rather than from the purpose total, because `test_arms` covers Test B and Test A together and a purpose total would count Test A twice. `—` marks a column the database cannot answer retrospectively.*
 | 2026-12-14 09:02 | A1 | routerfit | `71f39b0e3c38` | 89 | 89 | 49 | 0 | 0 | 0.0300 | 0.0300 | — |
+| 2026-12-15 13:58 | A1 | routerfit | `71f39b0e3c38` | 100 | 100 | 89 | 0 | 0 | 0.0071 | 0.0071 | — |
+| 2026-12-15 14:36 | A1 | testB | `71f39b0e3c38` | 34 | 34 | 0 | 0 | 0 | 0.0296 | 0.0296 | — |
