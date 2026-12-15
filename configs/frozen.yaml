@@ -44,6 +44,35 @@ prompts:
 not_prompts:
   - prompts/.gitkeep
 
+# The trained scorer artefacts (DEC-073, answering Q-M; Rehman 15 Dec 2026).
+#
+# Why these are here: `step_scores` had to be repopulated, and the obvious way to do that was to
+# re-run the scorer — which retrains and overwrites these files. The recall@1 of 84.6% (86.4% on
+# the leak-free subset, DEC-072) is quoted in four reports and in the paper draft, so the artefact
+# that produced it is a frozen object, not a rebuildable intermediate. Hashing it makes "the model
+# has not changed" checkable rather than assumed.
+#
+# Consequence, on purpose: `agentdoctor scorer score` now repopulates `step_scores` by **loading**
+# this booster, never by retraining, so the table can be rebuilt for $0 without touching the
+# frozen bytes. Retraining is still allowed, but it is a new scorer version with a new DEC.
+models:
+  models/scorer_lgbm_v1.txt:
+    sha256: a49d9a13b16d611b98392f644c9f0c825b895d053e787229f389f1f16dbafdbd
+    bytes: 626886
+    short: a49d9a13b16d
+  models/scorer_lgbm_v1.json:
+    sha256: 0f2229cc1f3cc810867e876a5545ca77085f2b33d22ab397634463917b5a3e05
+    bytes: 1212
+    short: 0f2229cc1f3c
+  models/scorer_logreg_v1.pkl:
+    sha256: 7227a9760ada18d6afdc89c9aba64ea43e352404f765dc64b6f920cb12fc030e
+    bytes: 1071
+    short: 7227a9760ada
+  models/scorer_logreg_v1.json:
+    sha256: 33ff3064b90af0069ed3a9397b46f4f2df63cb189008edbbaf34e73fe89408b7
+    bytes: 1147
+    short: 33ff3064b90a
+
 # The settings a frozen result was produced under (DEC-061, DEC-065, DEC-067). `freeze.py` checks
 # these against the live config, so changing one after the freeze is caught instead of silently
 # making old and new results incomparable.

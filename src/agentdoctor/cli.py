@@ -76,6 +76,13 @@ def _cmd_baselines(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_scorer_score(args: argparse.Namespace) -> int:
+    from agentdoctor.scorer.score_splits import main_score_splits
+
+    main_score_splits(version=args.version)
+    return 0
+
+
 def _cmd_leak_scan(_args: argparse.Namespace) -> int:
     from agentdoctor.data import db
     from agentdoctor.data.leak_scan import scan_all
@@ -261,9 +268,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="also run the S1-S3 shift-risk checks (val only, $0)",
     )
     p.set_defaults(func=_cmd_scorer_run)
-    p = scorer_sub.add_parser("score", help="score every step (M2)")
-    p.add_argument("--split", default="all")
-    p.set_defaults(func=_todo("Milestone 2", "scorer score"))
+    p = scorer_sub.add_parser(
+        "score",
+        help="repopulate step_scores for every split with the FROZEN scorer (DEC-073); free",
+    )
+    p.add_argument("--version", default="v1")
+    p.set_defaults(func=_cmd_scorer_score)
 
     p = sub.add_parser(
         "cue-controls",

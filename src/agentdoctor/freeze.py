@@ -95,23 +95,35 @@ def verify(
 
     root = REPO_ROOT if repo_root is None else repo_root
 
-    for relative, entry in (frozen.get("prompts") or {}).items():
-        target = root / relative
-        report.checked.append(relative)
-        if not target.is_file():
-            report.violations.append(f"{relative} is frozen but missing from the repository")
-            continue
-        actual = sha256_of(target)
-        expected = str(entry.get("sha256", ""))
-        if actual != expected:
-            report.violations.append(
-                # Plain ASCII on purpose: this message is read on a console that may not be
-                # UTF-8, and a mangled character in a failure message costs trust exactly when
-                # something has already gone wrong.
-                f"{relative} has changed since the freeze: expected sha256 {expected[:12]}..., "
-                f"found {actual[:12]}... ({target.stat().st_size} bytes). DEC-024 does not allow "
-                "editing a frozen prompt; add a new version instead."
-            )
+    # `models` is checked exactly like `prompts` (DEC-073): the trained scorer is a frozen object
+    # because its recall is quoted in four reports and in the paper draft, and the only way to
+    # repopulate `step_scores` used to be a retrain that overwrote it.
+    for section, hint in (
+        ("prompts", "DEC-024 does not allow editing a frozen prompt; add a new version instead."),
+        (
+            "models",
+            "DEC-073 freezes the scorer artefact. Repopulate `step_scores` with "
+            "`agentdoctor scorer score`, which loads this model instead of retraining it; a "
+            "genuine retrain is a new scorer version with a new DEC.",
+        ),
+    ):
+        for relative, entry in (frozen.get(section) or {}).items():
+            target = root / relative
+            report.checked.append(relative)
+            if not target.is_file():
+                report.violations.append(f"{relative} is frozen but missing from the repository")
+                continue
+            actual = sha256_of(target)
+            expected = str(entry.get("sha256", ""))
+            if actual != expected:
+                report.violations.append(
+                    # Plain ASCII on purpose: this message is read on a console that may not be
+                    # UTF-8, and a mangled character in a failure message costs trust exactly when
+                    # something has already gone wrong.
+                    f"{relative} has changed since the freeze: expected sha256 "
+                    f"{expected[:12]}..., found {actual[:12]}... "
+                    f"({target.stat().st_size} bytes). {hint}"
+                )
 
     # A prompt file that appeared after the freeze is a violation too: using it would mean running
     # on text the freeze never covered.

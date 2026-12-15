@@ -27,6 +27,25 @@ FROZEN_HASHES = {
     ),
 }
 
+# DEC-073 (Rehman, 15 Dec 2026), answering Q-M. Repeated here for the same reason as the prompt
+# hashes: editing the manifest as well as the model must still fail. The reason the scorer is
+# frozen at all is that repopulating `step_scores` used to mean retraining it, and the recall it
+# produced is quoted in four reports and in the paper draft.
+FROZEN_MODEL_HASHES = {
+    "models/scorer_lgbm_v1.txt": (
+        "a49d9a13b16d611b98392f644c9f0c825b895d053e787229f389f1f16dbafdbd"
+    ),
+    "models/scorer_lgbm_v1.json": (
+        "0f2229cc1f3cc810867e876a5545ca77085f2b33d22ab397634463917b5a3e05"
+    ),
+    "models/scorer_logreg_v1.pkl": (
+        "7227a9760ada18d6afdc89c9aba64ea43e352404f765dc64b6f920cb12fc030e"
+    ),
+    "models/scorer_logreg_v1.json": (
+        "33ff3064b90af0069ed3a9397b46f4f2df63cb189008edbbaf34e73fe89408b7"
+    ),
+}
+
 
 def test_frozen_prompt_hashes_are_unchanged() -> None:
     """Fails if any frozen prompt's bytes change. DEC-069."""
@@ -54,7 +73,7 @@ def test_the_repository_matches_the_freeze() -> None:
     """The live config must still match the frozen settings (DEC-061, DEC-065, DEC-067)."""
     report = freeze.verify()
     assert report.ok, report.describe()
-    assert set(report.checked) == set(FROZEN_HASHES)
+    assert set(report.checked) == set(FROZEN_HASHES) | set(FROZEN_MODEL_HASHES)
 
 
 def test_require_frozen_passes_on_a_clean_repository() -> None:
@@ -69,7 +88,8 @@ def test_require_frozen_passes_on_a_clean_repository() -> None:
 def sandbox(tmp_path: Path) -> Path:
     """A copy of the frozen files, so the failure paths can be exercised without touching them."""
     (tmp_path / "prompts").mkdir()
-    for relative in FROZEN_HASHES:
+    (tmp_path / "models").mkdir()
+    for relative in (*FROZEN_HASHES, *FROZEN_MODEL_HASHES):
         shutil.copy(REPO_ROOT / relative, tmp_path / relative)
     (tmp_path / "prompts" / ".gitkeep").write_text("", encoding="utf-8")
     (tmp_path / "configs").mkdir()
@@ -177,3 +197,70 @@ def test_the_run_log_carries_no_accuracy_column() -> None:
         assert forbidden not in columns, f"run log must not offer a {forbidden!r} column"
     for expected in ("list $", "paid $", "trimmed", "invalid"):
         assert expected in columns
+
+
+# --------------------------------------------------------- DEC-073: the frozen scorer artefact
+
+
+def test_frozen_scorer_hashes_are_unchanged() -> None:
+    """Fails if the trained scorer's bytes change. DEC-073, answering Q-M.
+
+    This is the test that makes "step_scores was rebuilt without retraining the model" a checkable
+    claim instead of a promise. `agentdoctor scorer score` loads the booster; if it ever retrains,
+    this test goes red.
+    """
+    for relative, expected in FROZEN_MODEL_HASHES.items():
+        path = REPO_ROOT / relative
+        assert path.is_file(), f"{relative} is frozen but missing"
+        actual = freeze.sha256_of(path)
+        assert actual == expected, (
+            f"{relative} has changed since the scorer freeze. "
+            f"frozen {expected}, now {actual}. "
+            "Repopulate step_scores with `agentdoctor scorer score`, which loads this model "
+            "rather than retraining it. A genuine retrain is a new scorer version and a new DEC."
+        )
+
+
+def test_the_manifest_agrees_with_the_test_for_models() -> None:
+    frozen = freeze.load_freeze()
+    recorded = {name: entry["sha256"] for name, entry in frozen["models"].items()}
+    assert recorded == FROZEN_MODEL_HASHES
+
+
+def test_an_edited_scorer_is_a_violation(sandbox: Path) -> None:
+    """The point of Q-M: a silently retrained model must not pass as the frozen one."""
+    target = sandbox / "models/scorer_lgbm_v1.txt"
+    target.write_bytes(target.read_bytes() + b"retrained")
+
+    report = freeze.verify(
+        sandbox / "configs/frozen.yaml", repo_root=sandbox, check_settings=False
+    )
+    assert not report.ok
+    assert any("scorer_lgbm_v1.txt has changed" in v for v in report.violations)
+    assert any("new scorer version" in v for v in report.violations)
+
+    with pytest.raises(freeze.FreezeViolation, match="has changed since the freeze"):
+        freeze.require_frozen(sandbox / "configs/frozen.yaml", repo_root=sandbox)
+
+
+def test_a_missing_scorer_is_a_violation(sandbox: Path) -> None:
+    (sandbox / "models/scorer_lgbm_v1.txt").unlink()
+
+    report = freeze.verify(
+        sandbox / "configs/frozen.yaml", repo_root=sandbox, check_settings=False
+    )
+    assert not report.ok
+    assert any("scorer_lgbm_v1.txt is frozen but missing" in v for v in report.violations)
+
+
+def test_the_scoring_path_loads_rather_than_trains() -> None:
+    """`score_splits` must never import a trainer. Checked as source, not at run time."""
+    source = (
+        REPO_ROOT / "src/agentdoctor/scorer/score_splits.py"
+    ).read_text(encoding="utf-8")
+    for forbidden in ("train_ranker", "sweep_ranker", "train_logreg", "save_scorer"):
+        assert forbidden not in source, (
+            f"score_splits.py refers to {forbidden}: repopulating step_scores must load the "
+            "frozen booster, never retrain it (DEC-073)"
+        )
+    assert "load_frozen_scorer" in source
