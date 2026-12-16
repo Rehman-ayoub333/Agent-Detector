@@ -11,8 +11,8 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table,
                                 TableStyle, KeepTogether)
 
 # ---------------------------------------------------------------- CONTENT
-REPORT_NO = 3
-REPORT_DATE = "15 December 2026"
+REPORT_NO = 4
+REPORT_DATE = "16 December 2026"
 TITLE = ("AgentDoctor: When Is a Cheap Model Enough? Cost-Aware Escalation "
          "for Failure Attribution in LLM Multi-Agent Systems")
 AUTHOR = "Rehman Ayoub - BS Computer Science (Final Year), GCU Faisalabad"
@@ -35,12 +35,12 @@ RQS = [
 
 PROGRESS = [  # milestone, weight, % done, note
     ("M1 Data, ledger, baselines", 10, 100, "Done 12 Dec (target 16 Dec)"),
-    ("M2 Scorer + LLM arms", 15, 90, "Router-fit complete; cheap arm on test sets daily, finish ~11 Jan"),
-    ("M3 Router", 15, 10, "Router module + headroom analysis built (not frozen)"), ("M4", 15, 0, ""), ("M5 Paper draft", 15, 7, "6 of 9 sections drafted, 28 references"),
+    ("M2 Scorer + LLM arms", 15, 95, "Cheap arm on test sets daily (Test B 73/120), finish ~12 Jan"),
+    ("M3 Router", 15, 12, "Router module + headroom analysis built (not frozen)"), ("M4", 15, 0, ""), ("M5 Paper draft", 15, 7, "6 of 9 sections drafted, 28 references"),
     ("M6", 10, 0, ""), ("M7", 10, 0, ""), ("M8", 10, 0, ""),
 ]
-OVERALL = "26.1%"
-PAPER_TRACK = "37.2%"
+OVERALL = "27.1%"
+PAPER_TRACK = "38.7%"
 
 DONE = [
     "Data pipeline, cost ledger and baselines built and tested (Milestone 1, four days early).",
@@ -56,7 +56,9 @@ DONE = [
     "Router module built to the frozen design, with a headroom analysis: an ideal router reaches 91% at 34% of strong-model cost.",
     "Reviewer-proof baselines added for RQ1 (position, length, TF-IDF text probe, ablations).",
     "Paper draft started: 6 of 9 sections written; 28-reference bibliography.",
-    "737 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
+    "Leak audit completed: both test sets are clean; every affected metric now reported on all runs and leak-free runs.",
+    "Step scorer frozen by file hash; scores rebuilt for all splits without retraining.",
+    "766 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
 ]
 
 RESULT_TABLES = [
@@ -65,7 +67,9 @@ RESULT_TABLES = [
      [["recall@1", "84.6%"], ["recall@3", "97.0%"], ["MRR", "0.909"],
       ["recall@k, relative k = max(2, 10% of steps)", "94.7% [93.2, 96.2]"],
       ["Length-only baseline", "62.8%"],
-      ["TF-IDF text probe (may use the leaked marker; leak-free check pending)", "90.5% [88.5, 92.3]"]]),
+      ["TF-IDF text probe", "90.5% [88.5, 92.3]"],
+      ["Step scorer, leak-free runs only", "86.4% [84.0, 88.7]"],
+      ["TF-IDF text probe, leak-free runs only", "90.1% [88.1, 92.1]"]]),
     ("Router headroom (100 clean router-fit traces)",
      ["Strategy", "Step accuracy", "Strong-model use", "Cost vs always-strong"],
      [["Always cheap", "76.0% [67.0, 84.0]", "0%", "12.7%"],
@@ -85,7 +89,7 @@ RESULT_NOTE = (
     "signal, not a finding. Real results come from the held-out test sets after "
     "the router is frozen.")
 
-BUDGET = [["Spent so far", "USD 3.36 of 20.00"],
+BUDGET = [["Spent so far", "USD 3.39 of 20.00"],
           ["Test arms", "USD 2.24 of 8.00 cap"],
           ["Router-fit arms", "USD 0.67 of 3.00 cap"],
           ["Projected full plan", "about USD 6-12 (well inside the cap)"]]
@@ -104,9 +108,13 @@ PROBLEMS = [  # problem, solution, status
     ("Strong model cannot be made deterministic (no temperature setting).",
      "Every answer is stored once in the ledger and never re-run; stated in the paper.", "Managed"),
     ("Groq free tier: 200,000 tokens/day. Cheap arm needs about 28 days for three seeds.",
-     "Kept free: daily-quota runner finishes about 11 Jan (deadline 17 Jan). Checkpoint 1 Jan: if behind, upgrade (about USD 1).", "In progress"),
+     "Kept free: daily-quota runner finishes about 12 Jan (deadline 17 Jan). Checkpoint 1 Jan: if behind, upgrade (about USD 1).", "In progress"),
     ("Ground-truth marker 'is_injected: True' found inside step text of 8-10% of Who&When Pro train/val runs (a dataset leak).",
-     "Every affected metric reported twice (all runs / leak-free); test sets audited for the marker; finding documented for the paper.", "Managed"),
+     "Every affected metric reported twice. Both test sets are clean; the scorer improves without the marked runs (84.6% to 86.4%).", "Solved"),
+    ("A simple TF-IDF text model beats the step scorer on validation (90.1% vs 86.4%, leak-free).",
+     "Reported as a benchmark finding: injected faults leave surface word cues. Headline RQ1 claim will come from Who&When (natural faults).", "Managed"),
+    ("Anthropic credit (USD 0.14) is below the next strong-model run (about USD 1.46).",
+     "One USD 5 top-up planned for mid-January, before Milestone 3 starts.", "Planned"),
     ("Scorer scores for earlier splits were being overwritten.",
      "Fixed with tests; scores to be regenerated at no cost.", "Solved"),
     ("A run ending mid-set discarded answers already paid for.",
@@ -116,7 +124,7 @@ PROBLEMS = [  # problem, solution, status
 ]
 
 NEXT = [
-    "Finish the cheap arm (three seeds) on router-fit and test sets - estimated 11 Jan 2027 (M2 deadline 17 Jan).",
+    "Finish the cheap arm (three seeds) on router-fit and test sets - estimated 12 Jan 2027 (M2 deadline 17 Jan).",
     "Fit and freeze the router, then compute test results for the first time.",
     "Paper draft gate: 26 March 2027. Final FYP submission: June 2027.",
 ]
@@ -125,6 +133,7 @@ CHANGELOG = [
     ("13 Dec 2026", "Report 1 created: M1 done, M2 at 80%, prompt frozen, strong arm complete."),
     ("14 Dec 2026", "Report 2: free-tier daily runner for cheap arm, cost audit, specs synced, M2 85%."),
     ("15 Dec 2026", "Report 3: router headroom, RQ1 baselines, paper draft started, dataset leak found and handled."),
+    ("16 Dec 2026", "Report 4: leak audit closed (tests clean), scorer frozen by hash, M2 95%."),
 ]
 # ---------------------------------------------------------------- LAYOUT
 NAVY = colors.HexColor("#1F3A5F")
