@@ -1,6 +1,6 @@
 # Router headroom on router-fit (M3 prep) — **exploratory, not frozen**
 
-Generated 2026-12-15 14:29 UTC · `agentdoctor router headroom` · **$0.00, no API call**.
+Generated 2026-12-16 10:18 UTC · `agentdoctor router headroom` · **$0.00, no API call**.
 
 > **Nothing in this report is frozen.** No τ is written to `configs/frozen.yaml`, no test set is touched (DEC-060), and the router freeze remains the 7 Feb 2027 gate (DEC-045, ADR-5). Every number is on `routerfit` and is reused from predictions that were already paid for.
 
@@ -11,7 +11,7 @@ Generated 2026-12-15 14:29 UTC · `agentdoctor router headroom` · **$0.00, no A
 - **100 router-fit runs** with both a cheap (`A1`, seed 0) and a strong (`A2`) answer stored.
 - **Cheap arm: 76 of 100 step-exact** (76.0%), with 1 abstention(s).
 - **Strong arm: 85 of 100 step-exact** (85.0%).
-- **Per-run list price from the ledger (DEC-014): cheap $0.000809, strong $0.006368** — the strong arm costs **7.9x** the cheap one.
+- **Per-run list price from the ledger (DEC-014): cheap $0.000848, strong $0.006368** — the strong arm costs **7.5x** the cheap one.
 
 ## 2. Headroom table (04 §3.6)
 
@@ -19,15 +19,15 @@ Step-exact accuracy with a percentile bootstrap 95% CI over runs (DEC-025, 10,00
 
 | router | step accuracy | escalation rate | $ / run | % of always-strong cost | what it is |
 |---|---|---:|---:|---:|---|
-| always-cheap | 76.0 [67.0, 84.0] | 0% | $0.000809 | 12.7% | the cheap arm alone; the floor and the cheapest point |
+| always-cheap | 76.0 [67.0, 84.0] | 0% | $0.000848 | 13.3% | the cheap arm alone; the floor and the cheapest point |
 | always-strong | 85.0 [78.0, 92.0] | 100% | $0.006368 | 100.0% | the strong arm alone; what routing is measured against |
-| oracle router | 91.0 [85.0, 96.0] | 24% | $0.002143 | 33.7% | escalates iff the cheap answer is wrong; uses the label, so unreachable |
-| random router @ 24% | 78.0 [70.7, 85.1] | 24% | $0.002143 | 33.7% | 1,000 draws at a matched escalation rate; the control [28] asks for |
+| oracle router | 91.0 [85.0, 96.0] | 24% | $0.002173 | 34.1% | escalates iff the cheap answer is wrong; uses the label, so unreachable |
+| random router @ 24% | 78.0 [70.7, 85.1] | 24% | $0.002173 | 34.1% | 1,000 draws at a matched escalation rate; the control [28] asks for |
 
 ### Reading
 
 - **The gap routing has to work with is +9.0 points** (76.0 [67.0, 84.0] cheap vs 85.0 [78.0, 92.0] strong). That gap, not the absolute accuracy, is the whole budget RQ2 can spend.
-- **The oracle reaches 91.0 [85.0, 96.0] at 33.7% of always-strong cost**, escalating 24% of runs — +6.0 points *above* always-strong, because the cheap arm gets some runs the strong arm misses. A real router cannot reach this; it is the ceiling.
+- **The oracle reaches 91.0 [85.0, 96.0] at 34.1% of always-strong cost**, escalating 24% of runs — +6.0 points *above* always-strong, because the cheap arm gets some runs the strong arm misses. A real router cannot reach this; it is the ceiling.
 - **Random at the same 24% rate reaches 78.0 [70.7, 85.1].** A fitted router must beat *this*, not always-cheap, or it has spent money to learn nothing (arXiv:2610.07354).
 - ⚠️ **The oracle's and the random control's intervals overlap at n = 100**, so router-fit alone cannot separate a good router from a lucky one. ADR-5's revisit trigger (val CI width > 20 points → grow router-fit to 150) is the relevant rule, and this is evidence for it.
 
@@ -37,8 +37,8 @@ L2 logistic regression, target = *is the cheap answer step-exact correct*, 5-fol
 
 | router | signals | τ | escalation rate | step accuracy | $ / run | target met? |
 |---|---:|---:|---:|---|---:|---|
-| pre | 5 | 0.39 | 6% | 77.0% | $0.001143 | yes |
-| cascade | 9 | 0.26 | 5% | 77.0% | $0.001128 | yes |
+| pre | 5 | 0.39 | 6% | 77.0% | $0.001179 | yes |
+| cascade | 9 | 0.26 | 5% | 77.0% | $0.001167 | yes |
 
 ### How much of that is the router?
 
@@ -64,6 +64,6 @@ A positive coefficient raises P(the cheap answer is correct), i.e. argues *again
 
 1. **A3 and A4** — the filtered-view arms the frozen design actually routes between. They need the cheap arm to finish (est. 11-12 Jan 2027) and a strong filtered run.
 2. **Three cheap seeds** (DEC-033). Everything here is seed 0, so none of it speaks to the cheap arm's stability.
-3. **`step_scores` rebuilt for every split.** It held only `testA` on 15 Dec 2026; the write path is fixed but the table has not been repopulated, and `trim.py` needs it to build the filtered view.
+3. ~~`step_scores` rebuilt for every split.~~ **Done 15 Dec 2026 (DEC-073).** The table held only `testA`; it now carries 48,146 rows over all 6,418 runs, rebuilt by **loading** the frozen scorer rather than retraining it, so `trim.py` can build the filtered view. This report does not depend on that table either way — it computes the scorer signals in memory from the same frozen booster.
 
-Wall clock 138.7 s. Cost $0.00.
+Wall clock 303.2 s. Cost $0.00.
