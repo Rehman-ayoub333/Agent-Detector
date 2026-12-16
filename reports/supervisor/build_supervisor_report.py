@@ -11,8 +11,8 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table,
                                 TableStyle, KeepTogether)
 
 # ---------------------------------------------------------------- CONTENT
-REPORT_NO = 1
-REPORT_DATE = "13 December 2026"
+REPORT_NO = 3
+REPORT_DATE = "15 December 2026"
 TITLE = ("AgentDoctor: When Is a Cheap Model Enough? Cost-Aware Escalation "
          "for Failure Attribution in LLM Multi-Agent Systems")
 AUTHOR = "Rehman Ayoub - BS Computer Science (Final Year), GCU Faisalabad"
@@ -35,12 +35,12 @@ RQS = [
 
 PROGRESS = [  # milestone, weight, % done, note
     ("M1 Data, ledger, baselines", 10, 100, "Done 12 Dec (target 16 Dec)"),
-    ("M2 Scorer + LLM arms", 15, 80, "Strong arm complete; cheap arm in progress"),
-    ("M3", 15, 0, ""), ("M4", 15, 0, ""), ("M5", 15, 0, ""),
+    ("M2 Scorer + LLM arms", 15, 90, "Router-fit complete; cheap arm on test sets daily, finish ~11 Jan"),
+    ("M3 Router", 15, 10, "Router module + headroom analysis built (not frozen)"), ("M4", 15, 0, ""), ("M5 Paper draft", 15, 7, "6 of 9 sections drafted, 28 references"),
     ("M6", 10, 0, ""), ("M7", 10, 0, ""), ("M8", 10, 0, ""),
 ]
-OVERALL = "22.0%"
-PAPER_TRACK = "31.4%"
+OVERALL = "26.1%"
+PAPER_TRACK = "37.2%"
 
 DONE = [
     "Data pipeline, cost ledger and baselines built and tested (Milestone 1, four days early).",
@@ -50,7 +50,13 @@ DONE = [
     "Robustness checks on the scorer (length-only model, relative shortlist size, long-trace shift).",
     "Prompt frozen on 13 Dec 2026 (26 days before the deadline). Frozen files are hash-locked: any change stops the paid runs.",
     "Strong arm run on all router-fit and test traces: 404 of 404 calls valid. Only predictions stored - no test scores computed yet, to avoid tuning on test data.",
-    "644 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
+    "Cheap arm moved to a free-tier daily runner: resume-safe, stops at the daily quota, schedulable with Windows Task Scheduler. Day 1: 40 calls, 0 errors; router-fit 89/100 done, 1.1% abstain (limit 5%).",
+    "Cost ledger audited: USD 3.10 strong-arm spend matches tokens x batch price to the cent.",
+    "All design specs synchronised with decisions DEC-064 to DEC-070.",
+    "Router module built to the frozen design, with a headroom analysis: an ideal router reaches 91% at 34% of strong-model cost.",
+    "Reviewer-proof baselines added for RQ1 (position, length, TF-IDF text probe, ablations).",
+    "Paper draft started: 6 of 9 sections written; 28-reference bibliography.",
+    "737 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
 ]
 
 RESULT_TABLES = [
@@ -58,7 +64,14 @@ RESULT_TABLES = [
      ["Metric", "Value"],
      [["recall@1", "84.6%"], ["recall@3", "97.0%"], ["MRR", "0.909"],
       ["recall@k, relative k = max(2, 10% of steps)", "94.7% [93.2, 96.2]"],
-      ["Length-only baseline gap", "13.0 points below full scorer"]]),
+      ["Length-only baseline", "62.8%"],
+      ["TF-IDF text probe (may use the leaked marker; leak-free check pending)", "90.5% [88.5, 92.3]"]]),
+    ("Router headroom (100 clean router-fit traces)",
+     ["Strategy", "Step accuracy", "Strong-model use", "Cost vs always-strong"],
+     [["Always cheap", "76.0% [67.0, 84.0]", "0%", "12.7%"],
+      ["Always strong", "85.0% [78.0, 92.0]", "100%", "100%"],
+      ["Ideal (oracle) router", "91.0% [85.0, 96.0]", "24%", "33.7%"],
+      ["Random router (control)", "78.0% [70.7, 85.1]", "24%", "33.7%"]]),
     ("LLM arms on prompt-development set (30 traces; not test results)",
      ["Arm", "Step exact", "Agent correct", "Invalid"],
      [["B0 baseline", "23.3%", "-", "-"],
@@ -72,7 +85,7 @@ RESULT_NOTE = (
     "signal, not a finding. Real results come from the held-out test sets after "
     "the router is frozen.")
 
-BUDGET = [["Spent so far", "USD 3.28 of 20.00"],
+BUDGET = [["Spent so far", "USD 3.36 of 20.00"],
           ["Test arms", "USD 2.24 of 8.00 cap"],
           ["Router-fit arms", "USD 0.67 of 3.00 cap"],
           ["Projected full plan", "about USD 6-12 (well inside the cap)"]]
@@ -90,20 +103,28 @@ PROBLEMS = [  # problem, solution, status
      "All metrics are reported separately for trimmed and untrimmed traces.", "Managed"),
     ("Strong model cannot be made deterministic (no temperature setting).",
      "Every answer is stored once in the ledger and never re-run; stated in the paper.", "Managed"),
-    ("Groq free tier: 200,000 tokens/day. Cheap arm would need about 28 days for three seeds.",
-     "Upgrade to Groq's pay-as-you-go Developer tier (estimated about USD 1 for all three seeds).", "Open"),
+    ("Groq free tier: 200,000 tokens/day. Cheap arm needs about 28 days for three seeds.",
+     "Kept free: daily-quota runner finishes about 11 Jan (deadline 17 Jan). Checkpoint 1 Jan: if behind, upgrade (about USD 1).", "In progress"),
+    ("Ground-truth marker 'is_injected: True' found inside step text of 8-10% of Who&When Pro train/val runs (a dataset leak).",
+     "Every affected metric reported twice (all runs / leak-free); test sets audited for the marker; finding documented for the paper.", "Managed"),
+    ("Scorer scores for earlier splits were being overwritten.",
+     "Fixed with tests; scores to be regenerated at no cost.", "Solved"),
+    ("A run ending mid-set discarded answers already paid for.",
+     "Fixed: cached answers are always saved before the daily stop.", "Solved"),
     ("Hidden bugs: retries on dropped connections, tests writing fake rows into results.",
      "Found and fixed; regression tests added.", "Solved"),
 ]
 
 NEXT = [
-    "Finish the cheap arm (three seeds) on router-fit and test sets - target before 17 Jan 2027 (M2 deadline).",
+    "Finish the cheap arm (three seeds) on router-fit and test sets - estimated 11 Jan 2027 (M2 deadline 17 Jan).",
     "Fit and freeze the router, then compute test results for the first time.",
     "Paper draft gate: 26 March 2027. Final FYP submission: June 2027.",
 ]
 
 CHANGELOG = [
     ("13 Dec 2026", "Report 1 created: M1 done, M2 at 80%, prompt frozen, strong arm complete."),
+    ("14 Dec 2026", "Report 2: free-tier daily runner for cheap arm, cost audit, specs synced, M2 85%."),
+    ("15 Dec 2026", "Report 3: router headroom, RQ1 baselines, paper draft started, dataset leak found and handled."),
 ]
 # ---------------------------------------------------------------- LAYOUT
 NAVY = colors.HexColor("#1F3A5F")

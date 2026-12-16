@@ -6,6 +6,13 @@
 # local sync bundle from planning sessions (retired by DEC-050)
 _git_sync/
 
+# private, never committed: the repository is going public, and this directory holds material
+# that is planning rather than research. AgentDoctor_publication_file.pdf lives here because its
+# Parts 1 and 3 are career planning - scholarship deadlines, travel, a possible co-author and
+# questions for the director. Its literature content is already reflected, with attribution, in
+# docs/paper/draft.md and docs/paper/references.bib, so nothing citable is lost by keeping it out.
+docs/private/
+
 # python / uv
 .venv/
 __pycache__/
