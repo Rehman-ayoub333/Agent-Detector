@@ -67,24 +67,38 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 | Milestone | Scope | Share done |
 |---|---|---|
 | M1 | Data foundation, schema, splits, LLM client, cost ledger, first baselines | 100% |
-| M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 65% |
-| M3 | Router and threshold sweep (RQ2) | 0% |
+| M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 90% |
+| M3 | Router and threshold sweep (RQ2) | 10% |
 | M4 | Final runs and results | 0% |
-| M5 | Paper draft (due 26 March 2027) | 0% |
+| M5 | Paper draft (due 26 March 2027) | 7% |
 | M6 | RQ3 and ResearchDesk | 0% |
 | M7 | Dashboard | 0% |
 | M8 | Final submission | 0% |
 
-**Overall 19.8%; paper track (M1–M5) 28.2%.** The prompt is frozen as of 13 December 2026
-(`prompt-freeze-v1`), which is the gate that allows the test-set runs to begin.
-`docs/PROGRESS.md` is the authoritative status file.
+**Overall 26.1%; paper track (M1-M5) 37.2%.** `docs/PROGRESS.md` is the authoritative status file.
+
+What those partial numbers do and do not mean:
+
+- **M2 at 90%** - the step scorer is trained, gated and frozen by hash; the prompt is frozen
+  (`prompt-freeze-v1`, 13 December 2026); the strong arm has run on all three sets; the cheap arm
+  is running one free-tier day at a time and is **not finished** (seed 0: router-fit complete at
+  100/100, Test B 33 of 120 answered, Test A not started; two further seeds not started; estimated
+  completion 11 January 2027).
+- **M3 at 10%** - the router module is built to the frozen specification and unit-tested, and the
+  headroom below is measured. **No router has been fitted and no threshold is frozen.** The
+  filtered-view arms the router is designed to route between do not exist yet.
+- **M5 at 7%** - six of the paper draft's nine sections are written and all 28 references are in
+  place. The abstract, the RQ2 results and the conclusion are placeholders.
+
+No test-set accuracy has been computed, for any system, by design.
 
 ## Results so far
 
-> **These are prompt-development results on 30 traces, not test results.** They exist to show the
-> pipeline works end to end and to check the invalid-answer rate before the prompt freeze. No
-> test-set number is reported here, and none has been computed: the project's own rules hold test
-> metrics back until after the router freeze, so that nothing can be tuned against them.
+> **No test-set number appears below, and none has been computed for any system.** The project's
+> own rules hold every test metric back until after the router threshold is frozen, so that
+> nothing can be tuned against them, and the evaluation code raises an exception rather than
+> scoring a test split. What follows is: diagnosis results on 30 prompt-development traces, and
+> step-scorer results on the validation split. Both are in-domain.
 
 Diagnosis on the 30 prompt-development traces, with 95% bootstrap confidence intervals
 (`reports/prompt_dev.md`):
@@ -97,19 +111,85 @@ Diagnosis on the 30 prompt-development traces, with 95% bootstrap confidence int
 | B0 last-step prior | 23.3% [10.0, 40.0] | 36.7% [20.0, 53.3] | — |
 | B0r random step | 10.0% [0.0, 23.3] | 30.0% [13.3, 46.7] | — |
 
-Step scorer on the validation split, no LLM calls and no cost (`reports/scorer_v1.md`):
+### RQ1: the step scorer against cue-controlled baselines
 
-| System | recall@1 | recall@3 | recall@k, relative k |
+Validation split, 915 runs, no LLM calls and no cost. Recall@1 with a 95% bootstrap confidence
+interval over runs. Every row is a ranking over the run's steps, measured with the same code, so
+the rows are comparable. Reported twice: on all runs, and on the 840 runs whose text carries no
+injection-harness marker (see Research integrity below). Source: `reports/rq1_baselines.md`.
+
+| Row | recall@1 (all runs) | recall@1 (leak-free) |
+|---|---|---|
+| Always-first step (arXiv:2610.16661) | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] |
+| Always-last step (arXiv:2610.16661) | 36.3 [33.2, 39.4] | 39.6 [36.2, 42.8] |
+| B0, position prior | 37.1 [34.0, 40.2] | 40.4 [37.1, 43.6] |
+| B1, rules then B0 | 38.1 [35.0, 41.2] | 40.5 [37.2, 43.7] |
+| Scorer without text features (14 of 44) | 58.4 [55.1, 61.7] | 59.1 [55.8, 62.3] |
+| Length-only ablation (3 features) | 62.8 [59.7, 65.9] | 64.6 [61.4, 67.8] |
+| **Step scorer (LightGBM, 44 features)** | **84.6 [82.2, 86.9]** | **86.4 [84.0, 88.7]** |
+| TF-IDF plus logistic regression (arXiv:2610.17747) | **90.5 [88.5, 92.3]** | **90.1 [88.1, 92.1]** |
+
+Three findings are reported here rather than left for a reviewer to notice:
+
+1. **A TF-IDF bag of words beats the step scorer**, 90.5 against 84.6 at recall@1, with
+   non-overlapping intervals. No position, no embeddings, no gradient boosting. The published
+   audit arXiv:2610.17747 predicts exactly this on Who&When Pro and it reproduces here. The
+   scorer's recall is therefore not evidence that the scorer understands the failure.
+2. **Most of the recall survives with no text at all.** Position, agent and step-kind features
+   alone reach 58.4, which is 69% of the full scorer's recall@1. Reading the text is worth at most
+   26 points on top of trace shape, and that is an upper bound rather than a measurement, because
+   position is itself a cue.
+3. **These are in-domain numbers.** The same B0 baseline that reaches 36.9% on this validation
+   split reaches 2.7% on Who&When, so the out-of-domain figure will be substantially lower.
+
+### Headroom for routing (router-fit, 100 runs, no marker present)
+
+What routing could gain, measured from answers already paid for, at ledger list prices. The
+escalation decision is per run. Source: `reports/router_headroom.md`.
+
+| Reference router | Step accuracy | Escalation rate | $ per run | Share of always-strong cost |
+|---|---|---|---|---|
+| Always cheap | 76.0 [67.0, 84.0] | 0% | $0.000809 | 12.7% |
+| Always strong | 85.0 [78.0, 92.0] | 100% | $0.006368 | 100% |
+| Oracle router (uses the label; unreachable) | 91.0 [85.0, 96.0] | 24% | $0.002143 | 33.7% |
+| Random router at the same 24% rate | 78.0 [70.7, 85.1] | 24% | $0.002143 | 33.7% |
+
+The strong model costs 7.9 times the cheap one per run, and the gap routing has to work with is
+9.0 points. The oracle sits 6.0 points above always-strong, because the cheap model gets some runs
+the strong model misses. At 100 runs the oracle's interval and the random control's interval
+overlap, so router-fit alone cannot distinguish a good router from a lucky one. **An exploratory
+fit was run and is reported as no evidence that the signals work**: it clears the project's
+threshold rule only because always-cheap is already at 99.3% of that threshold, it gains 1.0 point
+by escalating 5 to 6% of runs, and it lands inside the random control's interval.
+
+## Research integrity
+
+Two things found in this project's own data are reported here because a reader should not have to
+find them in a decision log.
+
+**A label marker inside the model's input.** The string `'is_injected': True` appears in the step
+text that both the scorer and the language models are shown, on the labelled step, in the `debate`
+and `dylan` frameworks - those serialise the fault-injection harness's own flags into a step's
+content. It was found by printing the strongest coefficients of the TF-IDF baseline above. Counts
+from `agentdoctor leak-scan`, a pure string match that reads no labels:
+
+| Set | Runs | Carrying the marker | Share |
 |---|---|---|---|
-| LightGBM ranker | 84.6% [82.2, 86.9] | 97.0% [95.8, 98.1] | 94.7% [93.2, 96.2] |
-| Length-only ablation | 62.8% [59.7, 65.9] | 88.5% [86.4, 90.6] | 81.7% [79.2, 84.2] |
-| B0 last-step prior | 37.1% [34.0, 40.2] | 75.8% [73.1, 78.6] | 65.1% [62.0, 68.2] |
+| train | 4,376 | 420 | 9.6% |
+| val | 915 | 75 | 8.2% |
+| Who&When Pro test | 943 | 102 | 10.8% |
+| router-fit, prompt-dev, Test A, Test B | 434 | 0 | 0% |
 
-Two caveats are reported with these numbers rather than discovered later. First, they are
-in-domain: the same baseline that reaches 36.9% on this validation split reaches 2.7% on Who&When,
-because the two datasets place their failures differently, so the out-of-domain figure will be
-substantially lower. Second, three length features alone recover much of the scorer's ranking
-ability, which is why the length-only ablation is a required row in every scorer report.
+**Both test sets are clean by construction, not by luck.** Test A is Who&When, a different dataset
+with natural failures and no injection harness. Test B is the Who&When Pro multi-agent sample, and
+every `debate` and `dylan` run in the database is single-agent, so the two affected frameworks are
+structurally excluded from it. The marker is deliberately **not** stripped, because removing it
+would change the text a frozen prompt renders and invalidate completed, paid-for runs for no
+test-set benefit; instead every affected metric is reported twice, as above.
+
+**And the honest correction:** removing the marked runs makes the scorer *better*, not worse
+(84.6 to 86.4). The scorer was not leaning on the marker. What survives is the first finding in
+RQ1 above, which is about surface cues in general and not about this one string.
 
 ## Cost control
 
@@ -122,8 +202,12 @@ The budget is a hard constraint, not an estimate.
 - **List-price accounting.** Reported cost is always the published list price, with dated prices in
   `configs/pricing.yaml` carrying their source URL and check date, so a provider's repricing
   cannot silently rewrite history. Batch-API calls are costed at the batch list price.
-- **Spent so far: $0.3729 of $20** across 128 calls. The remaining plan projects **$5.77**, from
-  per-call tokens measured in the ledger rather than estimated.
+- **Spent so far: $3.3572 of $20** across 701 calls, leaving $16.64. By model:
+  `claude-sonnet-5-5` $3.1026 (437 calls, at the Batch API's half price, reconciled against the
+  provider's own figures to the cent) and `openai/gpt-oss-20b` $0.1543 (233 calls), plus $0.1003
+  on a model retired in December. No per-purpose cap has been breached.
+- **The cheap arm's $0.1543 is list price, not money spent**: it runs on a free tier that bills
+  $0. It is counted against the cap anyway, which is conservative in the right direction.
 
 Run `agentdoctor budget` for the live figure and `agentdoctor strong project` for the projection;
 neither makes an API call.
@@ -159,11 +243,28 @@ Useful commands, none of which spend money unless stated:
 uv run agentdoctor data download         # fetch both datasets into data/raw/
 uv run agentdoctor data build            # parse into SQLite, remove overlap, write splits
 uv run agentdoctor scorer run --shift-checks   # train and evaluate the step scorer ($0)
+uv run agentdoctor scorer score          # rebuild step_scores from the frozen scorer ($0)
 uv run agentdoctor baselines             # the no-LLM baselines ($0)
-uv run agentdoctor freeze                # verify the prompt freeze; non-zero on a violation
+uv run agentdoctor cue-controls          # the RQ1 cue-controlled baselines ($0)
+uv run agentdoctor leak-scan             # the is_injected marker count per split ($0)
+uv run agentdoctor router headroom       # reference routers on router-fit ($0)
+uv run agentdoctor freeze                # verify the freeze; non-zero on a violation
 uv run agentdoctor budget                # spend so far, by purpose and by model
 uv run agentdoctor arms run --arm A1 --set promptdev --dry-run   # project a run, call nothing
 ```
+
+### See one diagnosis
+
+To look at a single trace and the diagnoses already stored for it, with no API call and no cost:
+
+```bash
+uv run python scripts/callforge_show_diagnosis.py
+uv run python scripts/callforge_show_diagnosis.py bigcodebench_macnet_0005
+```
+
+It opens the local database read-only and prints the trace, the scorer's ranking and what each
+model arm answered. It needs `agentdoctor data build` to have been run first, because the database
+is not committed.
 
 ## Repository layout
 
@@ -183,10 +284,15 @@ uv run agentdoctor arms run --arm A1 --set promptdev --dry-run   # project a run
 
 ## Reproducibility notes
 
-- **The prompt is frozen and the freeze is enforced.** `configs/frozen.yaml` records the SHA-256 of
-  every prompt file; a paid run verifies them before spending anything, and the test suite fails if
-  any frozen file changes. The output budgets, retry limits, pacing, prompt cap and filter width are
-  frozen alongside the prompt, because each of them changes what the model sees.
+- **The prompt and the trained scorer are frozen, and the freeze is enforced.**
+  `configs/frozen.yaml` records the SHA-256 of both prompt files and all four scorer artefacts; a
+  paid run verifies them before spending anything, and the test suite repeats the hashes
+  independently of the manifest, so editing a file *and* updating the manifest still fails. The
+  output budgets, retry limits, pacing, prompt cap and filter width are frozen alongside, because
+  each of them changes what the model sees. Verify with `agentdoctor freeze`.
+- **Rebuilding never retrains.** `agentdoctor scorer score` repopulates the stored step rankings by
+  loading the frozen model, never by refitting it, and a test reads that module's source to make
+  sure it cannot. The frozen hashes still verifying after a rebuild is what proves it.
 - **Deterministic where it can be.** Splits use seed 42 and their SHA-256 sums are committed and
   reproduced byte-identically; the scorer's grid search, PCA and scaler are fitted on the training
   split only. `temperature` is **not sent** to the strong model: Claude Sonnet 5.5 rejects a
