@@ -447,32 +447,57 @@ USD 3.10 is the strong arm (437 calls, Batch API) and USD 0.12 is the cheap arm'
 
 ## 5. Results
 
-> **Only RQ1 validation results exist. Everything else is a placeholder.**
+> **Only RQ1 validation results and the router-fit headroom analysis exist. Everything else is a
+> placeholder.** Every table below carries its **set** and its **status** in the subsection
+> heading. §5.1 is validation, in-domain. §5.2 is validation and train (plus the input-side counts
+> for every other split). §5.3 is router-fit only and exploratory, with no τ frozen. **§5.4–§5.6
+> are placeholders and will stay placeholders until after the router freeze of 7 Feb 2027
+> (DEC-060): no test-set number appears anywhere in this draft.**
 
 ### 5.1 RQ1 — step scorer and cue-controlled baselines (**validation, in-domain**)
 
-Who&When Pro validation split, 915 runs. Recall@k averaged over runs with a percentile bootstrap
-95% CI over runs (10,000 resamples, seed 42). `k_rel` is the production width of §3.3. Source:
-`reports/rq1_baselines.md` and `reports/scorer_v1.md`.
+Who&When Pro validation split, **915 runs, of which 840 are leak-free**. Recall@k averaged over
+runs with a percentile bootstrap 95% CI over runs (10,000 resamples, seed 42). `k_rel` is the
+production width of §3.3. Source: `reports/rq1_baselines.md` and `reports/scorer_v1.md`.
+**Status: validation, in-domain, not frozen as a result — the scorer artefact is frozen, the
+comparison is not a test-set claim.**
 
-| row | recall@1 | recall@3 | recall@k_rel |
-|---|---|---|---|
-| B0 (position prior) | 37.1 [34.0, 40.2] | 75.8 [73.1, 78.6] | 65.1 [62.0, 68.2] |
-| B0r (random order) | 20.4 [17.8, 23.0] | 59.4 [56.3, 62.6] | 38.8 [35.8, 42.0] |
-| B1 (rules + B0) | 38.1 [35.0, 41.2] | 76.4 [73.5, 79.1] | 65.1 [61.9, 68.3] |
-| always-first step [20] | 0.0 [0.0, 0.0] | 36.9 [33.8, 39.9] | 12.0 [10.0, 14.2] |
-| always-last step [20] | 36.3 [33.2, 39.4] | 75.8 [73.1, 78.6] | 65.1 [62.0, 68.2] |
-| length-only scorer | 62.8 [59.7, 65.9] | 88.5 [86.4, 90.6] | 81.7 [79.2, 84.2] |
-| scorer without text features | 58.4 [55.1, 61.7] | 87.2 [85.0, 89.3] | 81.5 [79.0, 83.9] |
-| label-leak detector (§5.2) | 45.3 [42.1, 48.5] | 76.6 [73.7, 79.3] | 70.1 [67.2, 73.1] |
-| **TF-IDF + logistic regression [21]** | **90.5 [88.5, 92.3]** | 97.6 [96.5, 98.6] | 96.3 [95.0, 97.5] |
-| LogReg scorer | 62.9 [59.7, 66.0] | 89.6 [87.5, 91.6] | 82.9 [80.4, 85.3] |
-| **full scorer (LightGBM, v1)** | **84.6 [82.2, 86.9]** | 97.0 [95.8, 98.1] | 94.7 [93.2, 96.2] |
+**Every row is reported twice** (§5.2): on **all** runs, and on the **leak-free** subset — the runs
+whose step text carries no `is_injected` / `is_replayed` flag. The marker is deliberately **not**
+stripped; both columns come from one code path so they cannot drift.
+
+| row | recall@1 (all) | recall@1 (leak-free) | recall@3 (all) | recall@3 (leak-free) | recall@k_rel (all) | recall@k_rel (leak-free) |
+|---|---|---|---|---|---|---|
+| B0 (position prior) | 37.1 [34.0, 40.2] | 40.4 [37.1, 43.6] | 75.8 [73.1, 78.6] | 74.5 [71.5, 77.5] | 65.1 [62.0, 68.2] | 67.5 [64.2, 70.6] |
+| B0r (random order) | 20.4 [17.8, 23.0] | † | 59.4 [56.3, 62.6] | † | 38.8 [35.8, 42.0] | † |
+| B1 (rules + B0) | 38.1 [35.0, 41.2] | 40.5 [37.2, 43.7] | 76.4 [73.5, 79.1] | 75.1 [72.1, 78.1] | 65.1 [61.9, 68.3] | 66.9 [63.8, 70.0] |
+| always-first step [20] | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] | 36.9 [33.8, 39.9] | 31.2 [28.1, 34.3] | 12.0 [10.0, 14.2] | 8.6 [6.7, 10.5] |
+| always-last step [20] | 36.3 [33.2, 39.4] | 39.6 [36.2, 42.8] | 75.8 [73.1, 78.6] | 74.5 [71.5, 77.5] | 65.1 [62.0, 68.2] | 67.5 [64.2, 70.6] |
+| length-only scorer | 62.8 [59.7, 65.9] | 64.6 [61.4, 67.8] | 88.5 [86.4, 90.6] | 87.5 [85.2, 89.6] | 81.7 [79.2, 84.2] | 80.9 [78.3, 83.6] |
+| scorer without text features | 58.4 [55.1, 61.7] | 59.1 [55.8, 62.3] | 87.2 [85.0, 89.3] | 86.1 [83.7, 88.3] | 81.5 [79.0, 83.9] | 79.9 [77.0, 82.5] |
+| cue detector of [21] | pending | pending | pending | pending | pending | pending |
+| label-leak detector (§5.2) | 45.3 [42.1, 48.5] | 40.4 [37.1, 43.6] | 76.6 [73.7, 79.3] | 74.5 [71.5, 77.5] | 70.1 [67.2, 73.1] | 67.5 [64.2, 70.6] |
+| **TF-IDF + logistic regression [21]** | **90.5 [88.5, 92.3]** | **90.1 [88.1, 92.1]** | 97.6 [96.5, 98.6] | 97.4 [96.2, 98.5] | 96.3 [95.0, 97.5] | 95.9 [94.5, 97.3] |
+| LogReg scorer | 62.9 [59.7, 66.0] | † | 89.6 [87.5, 91.6] | † | 82.9 [80.4, 85.3] | † |
+| **full scorer (LightGBM, v1, frozen)** | **84.6 [82.2, 86.9]** | **86.4 [84.0, 88.7]** | 97.0 [95.8, 98.1] | 96.8 [95.5, 97.9] | 94.7 [93.2, 96.2] | 94.3 [92.7, 95.7] |
+
+† B0r and the LogReg scorer come from `reports/scorer_v1.md`, which is outside the two-column code
+path, so no leak-free figure exists for them. Marked rather than estimated.
+
+**What the second column does, and it is the opposite of what we expected.** Removing the leaked
+runs moves the frozen scorer **up 1.8 points** (84.6 → 86.4) and the TF-IDF probe **down 0.4**
+(90.5 → 90.1), so the probe's advantage narrows to 3.7 points but survives with non-overlapping
+intervals. The leak detector **collapses onto B0 exactly** (45.3 → 40.4 against B0's 40.4), which
+is the internal consistency check: with the flagged runs gone it has nothing left but position.
+**The scorer was therefore not leaning on the marker.** Any statement that the leak inflates our
+recall by "up to 8.2 points" is an upper bound on what a *cheating* detector could gain and must
+not be read as an estimate of contamination.
 
 Three readings, all of which must appear beside any quotation of the 84.6%:
 
 1. **The TF-IDF probe beats our scorer.** 90.5 [88.5, 92.3] against 84.6 [82.2, 86.9] at recall@1,
-   with non-overlapping intervals. A bag of words over each step's text — no position, no agent,
+   with non-overlapping intervals — and **90.1 against 86.4 on the leak-free subset**, where the
+   intervals still do not overlap. A bag of words over each step's text — no position, no agent,
    no embeddings, no boosting — localises the decisive step better than the 44-feature ranker.
    [21] reported this pattern on Who&When Pro and it reproduces here. Our scorer's recall is
    therefore not evidence that it understands the failure.
@@ -514,7 +539,22 @@ per-agent turn list that still carries the injection harness's own flags.
 |---|---:|---:|---:|---:|
 | `train` | 4,376 | 420 | 420 (100%) | 9.6% |
 | `val` | 915 | 75 | 75 (100%) | 8.2% |
+| WWP `test` (pool) | 943 | 102 | 102 (100%) | 10.8% |
 | `routerfit` | 100 | 0 | — | 0.0% |
+| `promptdev` | 30 | 0 | — | 0.0% |
+| **Test B** (WWP sample) | 120 | **0** | — | **0.0%** |
+| **Test A** (Who&When) | 184 | **0** | — | **0.0%** |
+
+Every split is listed, including the two test sets, because the flag is a **string match over text
+the model is shown and reads no label at all** — knowing whether an *input* is contaminated is not
+a test-set metric, and not knowing would have been the worse failure (§4.4).
+
+**Both test sets are clean, and by construction rather than by luck.** Test A is Who&When, a
+different dataset with natural failures and no injection harness at all. Test B is the Who&When Pro
+**multi-agent** sample, and every `debate` and `dylan` run in the corpus is single-agent (445 and
+152 runs), so the only two affected frameworks are structurally excluded from Test B, router-fit
+and prompt-dev. **The leak touches training and validation data only, and no headline test number
+in this paper can be contaminated by it.**
 
 The precision is 100%, not approximately: every run that carries the flag carries it on the
 labelled step and on no earlier step. A detector that greps for one fixed string is a perfect
@@ -523,15 +563,24 @@ by printing the TF-IDF probe's strongest coefficients, two of which were the big
 `is_injected true` and `true is_replayed`.
 
 This is distinct from the surface cue [21] describes: it is not a stylistic regularity left by
-injection, it is the ground-truth label inside the input. We have **changed nothing** in response
-within this draft, because stripping the flag alters the text a frozen prompt renders and would
-invalidate the completed strong-arm runs. §7 states what follows for every number in this paper.
+injection, it is the ground-truth label inside the input. **The +8.2 points is what a detector that
+greps for the string gains over B0 — it is a measure of the oracle, not of how much our own numbers
+are inflated.** The second column of §5.1 answers that question directly and the answer is *none*:
+the scorer gains 1.8 points when the flagged runs are removed.
 
-### 5.3 Headroom for routing (**router-fit only, exploratory**)
+We **do not strip the flag**. Stripping it would alter the text a frozen prompt renders, requiring
+a new prompt freeze, and would invalidate completed strong-arm runs — to correct a contamination
+that no test set has and that is not inflating the validation numbers either. We report both
+columns instead, which costs nothing and is checkable by re-running the scan. §7 states what
+follows for every number in this paper.
+
+### 5.3 Headroom for routing (**router-fit only, leak-free, exploratory, not frozen**)
 
 Router-fit, 100 runs, cheap arm seed 0 against the strong arm, priced at ledger list prices.
-Source: `reports/router_headroom.md`. **Exploratory: no τ is frozen and these are the full-log
-arms A1/A2, not the filtered A3/A4 the router design routes between.**
+Source: `reports/router_headroom.md`. **All 100 router-fit runs are leak-free** (§5.2), so this
+table has no second column — the all-runs and leak-free figures are the same numbers.
+**Exploratory: no τ is frozen and these are the full-log arms A1/A2, not the filtered A3/A4 the
+router design routes between. Nothing here is a test-set result.**
 
 | router | step accuracy | escalation rate | $ / run | % of always-strong cost |
 |---|---|---:|---:|---:|
