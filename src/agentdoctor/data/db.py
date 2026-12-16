@@ -236,11 +236,32 @@ def write_runs(conn: sqlite3.Connection, runs: Iterable[Run], *, batch: int = 50
         nonlocal written
         if not run_rows:
             return
+        # The columns are **named**, not positional. A bare `INSERT INTO runs VALUES (...)` broke
+        # the moment DEC-072 added `runs.leak_marker`, because the placeholder count no longer
+        # matched the table — and `data build` would have failed on any fresh database. Naming
+        # them survives every future column that arrives with a default or a NULL.
+        #
+        # `leak_marker` is deliberately **not** written here: `data build` parses runs, it does
+        # not scan them, and leaving the column NULL is what makes "not scanned yet" distinct from
+        # "scanned, clean". `agentdoctor leak-scan` fills it in.
         conn.executemany(
-            "INSERT OR REPLACE INTO runs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", run_rows
+            "INSERT OR REPLACE INTO runs (run_id, source, subset, framework, benchmark, "
+            "group_id, task_question, reference_answer, n_steps, n_agents, is_multi_agent, "
+            "agents_json, split, excluded_reason, label_route, raw_hash) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            run_rows,
         )
-        conn.executemany("INSERT OR REPLACE INTO steps VALUES (?,?,?,?,?,?,?,?)", step_rows)
-        conn.executemany("INSERT OR REPLACE INTO labels VALUES (?,?,?,?,?,?,?,?)", label_rows)
+        # Named for the same reason, before they become the next thing a migration breaks.
+        conn.executemany(
+            "INSERT OR REPLACE INTO steps (run_id, idx, agent, kind, content, tool_name, "
+            "tool_args, reasoning) VALUES (?,?,?,?,?,?,?,?)",
+            step_rows,
+        )
+        conn.executemany(
+            "INSERT OR REPLACE INTO labels (run_id, agent, step, mode, family, step_valid, "
+            "raw_step, reason) VALUES (?,?,?,?,?,?,?,?)",
+            label_rows,
+        )
         written += len(run_rows)
         run_rows.clear()
         step_rows.clear()
