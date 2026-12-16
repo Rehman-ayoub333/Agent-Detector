@@ -178,12 +178,15 @@ def run_cue_controls(
     # DEC-072: the leak-free subset of each set, from the stored `runs.leak_marker` flag. Only
     # `leak_marker = 0` counts as clean — a NULL means "not scanned", and calling that clean is
     # the exact mistake the flag exists to prevent.
-    from agentdoctor.data.leak_scan import clean_run_ids, count_split
+    # Counts come from the **stored** flag so the table covers every split, including the test
+    # sets. Deriving them from `runs` would only ever cover the three splits this report loads,
+    # which is how the prose came to assert that the test sets were clean while the table showed
+    # three rows.
+    from agentdoctor.data.leak_scan import clean_run_ids, counts_from_db
 
     with db.open_db(db_path) as conn:
         clean = clean_run_ids(conn)
-    for name, run_list in runs.items():
-        result.leak_counts[name] = count_split(run_list, name)
+        result.leak_counts = counts_from_db(conn, splits_dir=splits_dir)
 
     for name in list(EVAL_SETS):
         frame = frames[name]

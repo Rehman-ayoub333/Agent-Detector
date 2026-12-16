@@ -1,6 +1,6 @@
 # RQ1 cue-controlled baselines (DEC-071)
 
-Generated 2026-12-15 16:07 UTC · `agentdoctor cue-controls` · **$0.00, no LLM call, no network**.
+Generated 2026-12-16 10:36 UTC · `agentdoctor cue-controls` · **$0.00, no LLM call, no network**.
 
 Two published audits of this benchmark family say a step ranker must be shown to beat more than chance:
 
@@ -112,7 +112,11 @@ Read the fourth column carefully: **every single run that carries the flag carri
 |---|---:|---:|---:|---:|---|
 | `train` | 4,376 | 420 | 9.6% | 3,956 | debate 311, dylan 109 |
 | `val` | 915 | 75 | 8.2% | 840 | debate 60, dylan 15 |
+| `test` | 943 | 102 | 10.8% | 841 | debate 74, dylan 28 |
 | `routerfit` | 100 | 0 | 0.0% | 100 | none |
+| `promptdev` | 30 | 0 | 0.0% | 30 | none |
+| `testB` | 120 | 0 | 0.0% | 120 | none |
+| `testA` | 184 | 0 | 0.0% | 184 | none |
 
 **The result that matters most: both test sets are clean, and not by luck.**
 
@@ -166,4 +170,4 @@ The TF-IDF row above is the part of arXiv:2610.17747 that *is* defined precisely
 
 DEC-071 adds baselines. It changes no frozen item: not the prompts or their hashes (DEC-069), not the filter width (DEC-067), not the splits, not the models, not the scorer artefact, and not the dates. No row here is a test-set number (DEC-060).
 
-Wall clock 192.3 s. Cost $0.00.
+Wall clock 355.4 s. Cost $0.00.

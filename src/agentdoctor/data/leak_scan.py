@@ -121,6 +121,51 @@ def clean_run_ids(conn: sqlite3.Connection) -> set[str]:
     }
 
 
+def counts_from_db(
+    conn: sqlite3.Connection, *, splits_dir=None, sets: tuple[str, ...] = SCANNED_SETS
+) -> dict[str, SplitLeakCount]:
+    """Per-split counts read from the **stored** `leak_marker` flag.
+
+    Used by reports that only load some splits into memory. `count_split` needs the parsed `Run`
+    objects, so a report that loads train/val/routerfit could only ever tabulate those three — and
+    `reports/rq1_baselines.md` was asserting the test sets were clean in prose while its own table
+    showed three rows. Reading the stored flag covers every split for the price of one query, so
+    the table now carries the numbers the prose depends on.
+
+    A split whose runs have never been scanned (`leak_marker IS NULL`) is reported with
+    `n_runs = 0` rather than as clean, which is the same three-state rule as `clean_run_ids`.
+    """
+    from agentdoctor.data.splits import read_split
+
+    out: dict[str, SplitLeakCount] = {}
+    for name in sets:
+        if name in {"train", "val", "test"}:
+            rows = conn.execute(
+                "SELECT framework, leak_marker FROM runs WHERE split = ?", (name,)
+            ).fetchall()
+        else:
+            run_ids = read_split(name, splits_dir)
+            if not run_ids:
+                continue
+            placeholders = ",".join("?" * len(run_ids))
+            rows = conn.execute(
+                f"SELECT framework, leak_marker FROM runs WHERE run_id IN ({placeholders})",  # noqa: S608
+                tuple(run_ids),
+            ).fetchall()
+
+        scanned = [row for row in rows if row["leak_marker"] is not None]
+        count = SplitLeakCount(set_name=name, n_runs=len(scanned))
+        for row in scanned:
+            if not row["leak_marker"]:
+                continue
+            count.n_marked += 1
+            framework = str(row["framework"] or "<unknown>")
+            count.frameworks[framework] = count.frameworks.get(framework, 0) + 1
+        if count.n_runs:
+            out[name] = count
+    return out
+
+
 def scan_all(
     conn: sqlite3.Connection, *, splits_dir=None, sets: tuple[str, ...] = SCANNED_SETS
 ) -> dict[str, SplitLeakCount]:
