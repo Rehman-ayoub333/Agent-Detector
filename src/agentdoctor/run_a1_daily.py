@@ -21,8 +21,9 @@ Two details worth knowing before trusting the arithmetic:
 
 * The budget is spent against the **ledger**, which only records tokens for calls that returned.
   A call that failed at the provider still consumed Groq's quota but is logged with zero tokens,
-  so the ledger under-counts. `RESERVE_TOKENS` is held back from every day to absorb that; it is
-  a margin, not a measurement.
+  so the ledger under-counts. `daily_limits.groq_reserve_tokens` is held back from every day to
+  absorb that; it is a margin, not a measurement, and DEC-074 raised it from 8,000 to 16,000 after
+  a day on which Groq counted 14,692 tokens more than the ledger did.
 * The day boundary is UTC midnight. Nothing Groq returns says when its daily counters actually
   reset (see `configs/models.yaml`), so if the real boundary is later, the first calls of the new
   day get a 429 and `DailyQuotaExhausted` stops the session on it.
@@ -84,8 +85,11 @@ FALLBACK_OUTPUT_TOKENS = 535
 MIN_CALLS_FOR_MEAN = 20
 
 #: Held back from every day's quota. Covers the tokens a failed call burns at Groq but does not
-#: report to the ledger, and keeps the last call of the day well clear of the limit.
-RESERVE_TOKENS = 8000
+#: report to the ledger, and keeps the last call of the day well clear of the limit. The
+#: authoritative value lives in `configs/models.yaml: daily_limits.groq_reserve_tokens`
+#: (DEC-074 raised it from 8,000 to 16,000); this constant is only the fallback for a config
+#: that does not name it, and is kept equal to it on purpose.
+RESERVE_TOKENS = 16_000
 
 
 class DailyQuotaExhausted(RuntimeError):
@@ -219,9 +223,7 @@ class DailyReport:
 # --------------------------------------------------------------------------- reading the ledger
 
 
-def tokens_used_today(
-    conn: sqlite3.Connection, *, day: date, provider: str = PROVIDER
-) -> int:
+def tokens_used_today(conn: sqlite3.Connection, *, day: date, provider: str = PROVIDER) -> int:
     """Tokens the ledger says `provider` has metered today (UTC).
 
     Input + output, because that is what Groq's tokens-per-day counter adds up. Cache hits are not
@@ -429,7 +431,7 @@ def run_daily(
     sets: Sequence[tuple[str, str]] = DEFAULT_SETS,
     client: LlmClient | None = None,
     limits: dict[str, Any] | None = None,
-    reserve: int = RESERVE_TOKENS,
+    reserve: int | None = None,
     status_only: bool = False,
     run_log: Path | None = None,
 ) -> DailyReport:
@@ -446,10 +448,13 @@ def run_daily(
             "inside. Measure it before running (DEC-070)."
         )
 
+    # DEC-074: the reserve is a configured parameter, not a code constant. An explicit argument
+    # still wins, which is how the tests pin a reserve of 0.
+    if reserve is None:
+        reserve = int(limits.get("groq_reserve_tokens") or RESERVE_TOKENS)
+
     today = now().astimezone(UTC).date()
-    budget = DailyBudget(
-        limit=tpd, used=tokens_used_today(conn, day=today), reserve=reserve
-    )
+    budget = DailyBudget(limit=tpd, used=tokens_used_today(conn, day=today), reserve=reserve)
     report = DailyReport(day=today, budget=budget)
 
     prompt = load_prompt()

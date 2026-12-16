@@ -25,6 +25,7 @@ from agentdoctor.llm.providers import ProviderResponse, RateLimited
 from agentdoctor.run_a1_daily import (
     ARM,
     DEFAULT_SEEDS,
+    RESERVE_TOKENS,
     DailyBudget,
     DailyQuotaExhausted,
     Item,
@@ -101,9 +102,7 @@ def clock_at(day: str) -> Any:
 
 
 def make_client(conn: sqlite3.Connection, provider: FakeProvider, slept: list[float]) -> LlmClient:
-    return LlmClient(
-        conn=conn, providers={"groq": provider}, sleep=slept.append, clock=lambda: 0.0
-    )
+    return LlmClient(conn=conn, providers={"groq": provider}, sleep=slept.append, clock=lambda: 0.0)
 
 
 def cost_of_each(conn: sqlite3.Connection, seed: int = 0) -> list[int]:
@@ -177,12 +176,39 @@ def test_plan_item_covers_a_set_whose_calls_are_all_cached_but_unstored() -> Non
 
 
 def test_the_reserve_is_held_back_from_every_day() -> None:
-    budget = DailyBudget(limit=200_000, used=0, reserve=8_000)
+    budget = DailyBudget(limit=200_000, used=0, reserve=16_000)
 
-    assert budget.usable == 192_000
-    assert budget.remaining == 192_000
+    assert budget.usable == 184_000
+    assert budget.remaining == 184_000
     budget.spend(2_000)
-    assert budget.remaining == 190_000
+    assert budget.remaining == 182_000
+
+
+def test_the_reserve_is_read_from_the_config_not_hardcoded(
+    conn: sqlite3.Connection,
+) -> None:
+    """DEC-074 made the reserve a `daily_limits` parameter, so the config must win."""
+    report = run_daily(
+        conn,
+        now=clock_at("2026-12-01"),
+        seeds=(0,),
+        sets=(),
+        limits={"groq_tpd": 200_000, "groq_reserve_tokens": 12_345},
+        status_only=True,
+    )
+
+    assert report.budget.reserve == 12_345
+    assert report.budget.usable == 187_655
+
+
+def test_the_shipped_config_holds_dec_074s_sixteen_thousand() -> None:
+    """The 16 Dec 429 showed Groq counting 14,692 tokens more than the ledger (DEC-074)."""
+    limits = daily_limits()
+
+    assert limits["groq_reserve_tokens"] == 16_000
+    assert limits["groq_reserve_tokens"] == RESERVE_TOKENS, (
+        "the code fallback must stay equal to the configured value"
+    )
 
 
 def test_tokens_used_today_counts_only_today_and_only_groq(conn: sqlite3.Connection) -> None:
@@ -305,9 +331,7 @@ def test_a_finished_day_calls_nothing_at_all(
     assert "complete" in report.describe()
 
 
-def test_status_only_reports_without_calling(
-    conn: sqlite3.Connection, three_runs: int
-) -> None:
+def test_status_only_reports_without_calling(conn: sqlite3.Connection, three_runs: int) -> None:
     report = run_daily(
         conn,
         now=clock_at("2026-12-01"),

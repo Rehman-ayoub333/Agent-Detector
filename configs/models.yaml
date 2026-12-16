@@ -83,6 +83,13 @@ daily_limits:
   groq_tpd: 200000
   groq_rpd: 1000
   groq_tpm: 8000
+  # Held back from every day's quota (DEC-074, raised from DEC-070's 8,000 on 16 Dec evidence).
+  # A call that fails at the provider still spends Groq's quota but reaches our ledger with zero
+  # tokens, so the ledger under-counts. On 16 Dec the ledger said 183,525 used while Groq's own
+  # 429 said "Limit 200000, Used 198217" — a 14,692-token gap against an 8,000 reserve, so the
+  # runner hit the provider's refusal instead of stopping on its own arithmetic. It is a margin,
+  # not a measurement; 16,000 covers that day's gap and costs about one call a day.
+  groq_reserve_tokens: 16000
   # Nothing Groq returns says when the daily counters reset. The runner treats the day as UTC
   # midnight-to-midnight because the ledger's `created_at` is UTC; if the real boundary is later,
   # the first calls of a new "day" get a 429 and the runner stops cleanly on it instead of
