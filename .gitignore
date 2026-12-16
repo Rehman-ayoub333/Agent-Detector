@@ -39,6 +39,11 @@ data/*.db-shm
 # scorer feature cache: regenerable from the DB with `agentdoctor scorer features`
 data/features/
 
+# hand-off exports: these carry raw trace text (task and step content) lifted out of the DB, so
+# they follow the DB's rule and not the reports' one. Regenerable - e.g. the error-analysis sheet
+# comes from `scripts/export_umair_error_analysis.py`.
+data/exports/
+
 # logs (folder kept via .gitkeep)
 logs/*
 !logs/.gitkeep
