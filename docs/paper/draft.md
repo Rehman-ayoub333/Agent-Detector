@@ -487,6 +487,23 @@ On the 100-run router-fit set the same ordering holds with wider intervals: full
 85.0 [78.0, 92.0], TF-IDF 81.0 [73.0, 88.0], text-free 65.0 [56.0, 74.0], always-last
 21.0 [13.0, 29.0].
 
+**Which words the probe reads (validation, in-domain).** Because reading 1 above requires
+knowing what the cue *is*, we inspected the probe's strongest coefficients on the leak-free
+validation subset (840 runs, 6,292 steps; `reports/rq1_surface_cues.md`), excluding the leak
+bigrams of §5.2. The top 30 n-grams fall into eight groups. The largest is a **reasoning frame** —
+`thought ll`, `thought to`, `thought since`, i.e. the trace printing *"Thought: I'll …"* — which
+marks a step as *having a written rationale at all* rather than as being wrong (`thought since`:
+4.6% of decisive steps against 0.0% of others, lift 127). Next come **justification connectives**
+(`since`, `so`, `already`), **conclusion verbs** (`yields`, `suggestion`, `identified`) and, the
+cleanest signal in the table, **stated confidence**: `confident` and `am confident` occur in 7.0%
+of decisive steps and in **none** of the 5,453 others, so declaring certainty predicts being wrong.
+Three groups are framework- or task-specific and cannot be expected to transfer — agent names
+(`websurfer`), domain tooling (`df`, `code web_search`) and a **harness-written annotation**
+(`repetitive loop`, from observation text the generator itself labelled; §7). Six of the 30 terms
+are function words (`the`, `that`, `in`) whose large coefficients come with lift ≈ 1: with
+`sublinear_tf` the fit compensates for small dense values, so a coefficient ranking without
+occurrence counts would have reported the regulariser as a finding.
+
 ### 5.2 A label leak in Who&When Pro (**validation and train**)
 
 The literal string `'is_injected': True` appears in the step text that both the scorer and the LLM
@@ -635,6 +652,22 @@ and the decision about it are outstanding.
 production width, 21.8 and 13.0 points behind the full scorer. Position alone (always-last) reaches
 36.3%. Most of what the scorer knows is trace shape, which is the regularity fault injection
 creates [20].
+
+**3a. The surface cues are nameable, and three of eight groups will not transfer.** §5.1 lists the
+30 strongest n-grams of the TF-IDF probe on leak-free validation (`reports/rq1_surface_cues.md`).
+The largest group is a **reasoning frame** (*"Thought: I'll …"*) that marks a step as having a
+written rationale rather than as being wrong, and three groups are properties of the data rather
+than of the failure: **agent names** (`websurfer`), **task tooling** (`df`, `code web_search`) and
+a **harness-written annotation** — `repetitive loop`, from a string the trace generator wrote into
+the observation text (*"Repetitive loop: repeating 'go to microwave 1' 3 times"*). That annotation
+is a second, much weaker instance of limitation 2: it is the generator describing the fault inside
+the input, it affects 5 of 839 decisive validation steps (0.6%) against 0 of 5,453 others, and it
+is **not** covered by the `is_injected` / `is_replayed` flag of §5.2, so those runs count as
+leak-free in every table in this paper. We state it rather than correct it: re-defining the
+leak-free subset over 5 validation runs would change a quantity §5.1, §5.2 and three reports
+already carry, and the leak-free refit planned as a labelled diagnostic is where it belongs.
+Nothing in §5 is affected at the reported precision, and no test-set number can be affected,
+because both test sets are structurally free of the injection harness (§5.2).
 
 **4. Trimming changes the question.** 20% of Test A prompts exceed the cheap provider's cap and
 have context removed before the model sees them. Every metric is reported split by trimmed and
