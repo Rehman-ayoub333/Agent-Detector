@@ -154,6 +154,22 @@ def _cmd_build_fewshot(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_analysis(args: argparse.Namespace) -> int:
+    """M4's analysis. Only `--dry` is available while DEC-060 holds the test-set metrics."""
+    from agentdoctor.eval.analysis_inputs import main_analysis_dry
+
+    if not args.dry:
+        print(
+            "agentdoctor analysis: only --dry is available until the router freeze "
+            "(7 Feb 2027). DEC-060 holds every test-set metric until then, and the "
+            "analysis plan itself is in src/agentdoctor/eval/analysis.py, tested on "
+            "synthetic data."
+        )
+        return 2
+    print(main_analysis_dry())
+    return 0
+
+
 def _cmd_promptdev_report(_args: argparse.Namespace) -> int:
     from agentdoctor.eval.prompt_dev import build_report
 
@@ -361,6 +377,17 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("eval", help="metrics, bootstrap CIs, results tables")
     p.add_argument("--sets", default="testA,testB")
     p.set_defaults(func=_todo("Milestone 1 task 9", "eval"))
+
+    p = sub.add_parser(
+        "analysis",
+        help="M4's pre-registered analysis (03 §8.1, 04 §6.6); --dry reports missing inputs",
+    )
+    p.add_argument(
+        "--dry",
+        action="store_true",
+        help="print which inputs are present or missing; reads no label, computes no metric",
+    )
+    p.set_defaults(func=_cmd_analysis)
 
     p = sub.add_parser(
         "keys", help="API key status: set/missing/placeholder, prefix and length only"
