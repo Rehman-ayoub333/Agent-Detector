@@ -1,6 +1,6 @@
 # RQ1 cue-controlled baselines (DEC-071)
 
-Generated 2026-12-16 10:36 UTC · `agentdoctor cue-controls` · **$0.00, no LLM call, no network**.
+Generated 2026-12-17 10:58 UTC · `agentdoctor cue-controls` · **$0.00, no LLM call, no network**.
 
 Two published audits of this benchmark family say a step ranker must be shown to beat more than chance:
 
@@ -32,6 +32,8 @@ Recall@k, averaged over runs, with a percentile bootstrap 95% CI over runs (DEC-
 | scorer without text features | 58.4 [55.1, 61.7] | 59.1 [55.8, 62.3] | 87.2 [85.0, 89.3] | 86.1 [83.7, 88.3] | 81.5 [79.0, 83.9] | 79.9 [77.0, 82.5] |
 | full scorer (v1, frozen) | 84.6 [82.2, 86.9] | 86.4 [84.0, 88.7] | 97.0 [95.8, 98.1] | 96.8 [95.5, 97.9] | 94.7 [93.2, 96.2] | 94.3 [92.7, 95.7] |
 
+† **"Leak-free" means free of the `is_injected` / `is_replayed` marker only.** A second, weaker leak is known and **not** covered by `runs.leak_marker`: the trace harness writes *"Repetitive loop: repeating …"* into the observation text, so those runs are counted as leak-free above — **5 of 839 decisive leak-free validation steps (0.6%) against 0 of 5,453 others, and both test sets are unaffected** (`reports/rq1_surface_cues.md`). Scheduled for the M4 leak-free refit (Q-N), flagged rather than changed here.
+
 ### router-fit (`routerfit`) — 100 runs, 100 leak-free
 
 **This set carries no marker at all (0 of 100 runs flagged), so the two columns are identical by construction and are printed once.**
@@ -48,6 +50,8 @@ Recall@k, averaged over runs, with a percentile bootstrap 95% CI over runs (DEC-
 | label-leak detector (`is_injected`) | 24.0 [16.0, 33.0] | 24.0 [16.0, 33.0] | 63.0 [54.0, 72.0] | 63.0 [54.0, 72.0] | 59.0 [49.0, 68.0] | 59.0 [49.0, 68.0] |
 | scorer without text features | 65.0 [56.0, 74.0] | 65.0 [56.0, 74.0] | 86.0 [79.0, 92.0] | 86.0 [79.0, 92.0] | 83.0 [75.0, 90.0] | 83.0 [75.0, 90.0] |
 | full scorer (v1, frozen) | 85.0 [78.0, 92.0] | 85.0 [78.0, 92.0] | 96.0 [92.0, 99.0] | 96.0 [92.0, 99.0] | 93.0 [88.0, 97.0] | 93.0 [88.0, 97.0] |
+
+† **"Leak-free" means free of the `is_injected` / `is_replayed` marker only.** A second, weaker leak is known and **not** covered by `runs.leak_marker`: the trace harness writes *"Repetitive loop: repeating …"* into the observation text, so those runs are counted as leak-free above — **5 of 839 decisive leak-free validation steps (0.6%) against 0 of 5,453 others, and both test sets are unaffected** (`reports/rq1_surface_cues.md`). Scheduled for the M4 leak-free refit (Q-N), flagged rather than changed here.
 
 ## 2. What the table says
 
@@ -83,6 +87,8 @@ Dropping the 75 marked runs from validation leaves 840. The effect on recall@1, 
 | label-leak detector (`is_injected`) | 45.3 [42.1, 48.5] | 40.4 [37.1, 43.6] | -4.9 |
 | scorer without text features | 58.4 [55.1, 61.7] | 59.1 [55.8, 62.3] | +0.7 |
 | full scorer (v1, frozen) | 84.6 [82.2, 86.9] | 86.4 [84.0, 88.7] | +1.8 |
+
+† **"Leak-free" means free of the `is_injected` / `is_replayed` marker only.** A second, weaker leak is known and **not** covered by `runs.leak_marker`: the trace harness writes *"Repetitive loop: repeating …"* into the observation text, so those runs are counted as leak-free above — **5 of 839 decisive leak-free validation steps (0.6%) against 0 of 5,453 others, and both test sets are unaffected** (`reports/rq1_surface_cues.md`). Scheduled for the M4 leak-free refit (Q-N), flagged rather than changed here.
 
 **The honest reading, which is not what 15 Dec suggested:**
 
@@ -170,4 +176,4 @@ The TF-IDF row above is the part of arXiv:2610.17747 that *is* defined precisely
 
 DEC-071 adds baselines. It changes no frozen item: not the prompts or their hashes (DEC-069), not the filter width (DEC-067), not the splits, not the models, not the scorer artefact, and not the dates. No row here is a test-set number (DEC-060).
 
-Wall clock 355.4 s. Cost $0.00.
+Wall clock 490.0 s. Cost $0.00.

@@ -40,6 +40,20 @@ log = get_logger("data.leak_scan")
 # value, so `'is_injected': False` fires too — see the module docstring for why that is wanted.
 LEAK_MARKERS: tuple[str, ...] = ("is_injected", "is_replayed")
 
+#: Printed under every leak-free table in every report. `leak_marker` covers the two markers above
+#: and nothing else, and a second, weaker annotation leak is known to exist but is deliberately not
+#: folded into the flag yet (Q-N, M4 — changing the flag would move a DEC-072 quantity that four
+#: reports and the paper draft quote). Saying so under each table is the point: nobody may read
+#: that column as "clean of everything we know about".
+LEAK_FOOTNOTE = (
+    "† **\"Leak-free\" means free of the `is_injected` / `is_replayed` marker only.** A second, "
+    "weaker leak is known and **not** covered by `runs.leak_marker`: the trace harness writes "
+    "*\"Repetitive loop: repeating …\"* into the observation text, so those runs are counted as "
+    "leak-free above — **5 of 839 decisive leak-free validation steps (0.6%) against 0 of 5,453 "
+    "others, and both test sets are unaffected** (`reports/rq1_surface_cues.md`). Scheduled for "
+    "the M4 leak-free refit (Q-N), flagged rather than changed here."
+)
+
 SCANNED_SETS: tuple[str, ...] = (
     "train",
     "val",

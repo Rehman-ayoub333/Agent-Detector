@@ -41,7 +41,7 @@ from agentdoctor.baselines.cue_controls import (
 )
 from agentdoctor.baselines.position import fit_position_prior
 from agentdoctor.data import db
-from agentdoctor.data.leak_scan import SplitLeakCount
+from agentdoctor.data.leak_scan import LEAK_FOOTNOTE, SplitLeakCount
 from agentdoctor.logging_setup import get_logger
 from agentdoctor.paths import MODELS_DIR, REPORTS_DIR
 from agentdoctor.scorer.evaluate import (
@@ -61,6 +61,7 @@ EVAL_SETS = ("val", "routerfit")
 
 # DEC-072: the suffix that marks a set's leak-free subset inside `CueControlRun.rows`.
 CLEAN_SUFFIX = "/clean"
+
 
 # The frozen v1 grid point (`models/scorer_lgbm_v1.json`). The ablations are fitted at the same
 # setting as the full scorer so the comparison is about the features and nothing else.
@@ -395,7 +396,7 @@ def render_report(result: CueControlRun) -> str:
                 f"| {_cell(all_m, 'r3')} | {_cell(clean_m, 'r3')} "
                 f"| {_cell(all_m, 'krel')} | {_cell(clean_m, 'krel')} |"
             )
-        lines.append("")
+        lines += ["", LEAK_FOOTNOTE, ""]
 
     lines += _reading(result)
     lines += _leak_section(result)
@@ -512,7 +513,8 @@ def _clean_comparison(result: CueControlRun) -> list[str]:
     scorer = moved.get("full scorer (v1, frozen)")
     tfidf = moved.get("TF-IDF + logistic regression")
     detector = moved.get("label-leak detector (`is_injected`)")
-    lines += ["", "**The honest reading, which is not what 15 Dec suggested:**", ""]
+    lines += ["", LEAK_FOOTNOTE, ""]
+    lines += ["**The honest reading, which is not what 15 Dec suggested:**", ""]
     if scorer is not None:
         direction = "rises" if scorer > 0 else "falls"
         lines.append(

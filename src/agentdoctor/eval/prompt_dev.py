@@ -14,6 +14,7 @@ from pathlib import Path
 
 from agentdoctor.baselines.run_baselines import metrics_from_db
 from agentdoctor.data import db
+from agentdoctor.data.leak_scan import LEAK_FOOTNOTE
 from agentdoctor.eval.metrics import Metrics
 from agentdoctor.logging_setup import get_logger
 from agentdoctor.paths import REPORTS_DIR
@@ -277,6 +278,8 @@ def trimmed_breakdown(summaries: dict[str, ArmSummary]) -> list[str]:
         "`dylan`, are never multi-agent in Who&When Pro, which is why they cannot reach this "
         "sample, Test B or router-fit."
     )
+    add("")
+    add(LEAK_FOOTNOTE)
     add("")
     add("## 1b. Trimmed against untrimmed prompts (DEC-065)")
     add("")

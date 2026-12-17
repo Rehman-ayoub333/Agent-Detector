@@ -1,6 +1,6 @@
 # Prompt iteration (M2 part 2)
 
-Re-ran on 2026-12-15 16:09 UTC with DEC-064 to DEC-067 in place.
+Re-ran on 2026-12-17 10:27 UTC with DEC-064 to DEC-067 in place.
 
 **No prompt was frozen and `prompts/diagnoser_v0.md` was not edited.** Every change between the M1 pilot and this run is infrastructure, not prompt text:
 
@@ -41,6 +41,8 @@ Turnaround is wall-clock from submit to the batch ending. The Batches API promis
 ## 1a-leak. The `is_injected` marker on prompt-dev (DEC-072)
 
 DEC-072 requires every affected metric to be reported twice, on all runs and on leak-free runs only. **No metric in this report is affected: all 30 prompt-dev traces are leak-free** (`runs.leak_marker = 0`), so there is no second column to print and the numbers below stand as they are. The check is recorded rather than assumed — re-run it with `agentdoctor leak-scan`. The two frameworks that carry the marker, `debate` and `dylan`, are never multi-agent in Who&When Pro, which is why they cannot reach this sample, Test B or router-fit.
+
+† **"Leak-free" means free of the `is_injected` / `is_replayed` marker only.** A second, weaker leak is known and **not** covered by `runs.leak_marker`: the trace harness writes *"Repetitive loop: repeating …"* into the observation text, so those runs are counted as leak-free above — **5 of 839 decisive leak-free validation steps (0.6%) against 0 of 5,453 others, and both test sets are unaffected** (`reports/rq1_surface_cues.md`). Scheduled for the M4 leak-free refit (Q-N), flagged rather than changed here.
 
 ## 1b. Trimmed against untrimmed prompts (DEC-065)
 
@@ -135,11 +137,11 @@ The same prompts, rebuilt through the cap. **The acceptance check is that `over 
 
 | set | runs | trimmed prompts | steps dropped | max after | over cap |
 |---|---:|---:|---:|---:|---:|
-| promptdev | 30 | 2 (7%) | 9 | 7,198 | **0** |
-| routerfit | 100 | 3 (3%) | 15 | 7,203 | **0** |
-| testB | 120 | 1 (1%) | 9 | 7,095 | **0** |
+| promptdev | 30 | 2 (7%) | 12 | 6,854 | **0** |
+| routerfit | 100 | 3 (3%) | 15 | 6,893 | **0** |
+| testB | 120 | 1 (1%) | 9 | 6,810 | **0** |
 | testA | 184 | 37 (20%) | 1,631 | 7,219 | **0** |
-| val | 915 | 31 (3%) | 131 | 7,219 | **0** |
+| val | 915 | 31 (3%) | 134 | 7,211 | **0** |
 
 Largest runs per set:
 

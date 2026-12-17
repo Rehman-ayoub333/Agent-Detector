@@ -484,6 +484,8 @@ stripped; both columns come from one code path so they cannot drift.
 † B0r and the LogReg scorer come from `reports/scorer_v1.md`, which is outside the two-column code
 path, so no leak-free figure exists for them. Marked rather than estimated.
 
+‡ **"Leak-free" means free of the `is_injected` / `is_replayed` marker only.** A second, weaker leak is known and **not** covered by that flag — the trace harness writes *"Repetitive loop: repeating …"* into the observation text — so those runs are counted as leak-free here: **5 of 839 decisive leak-free validation steps (0.6%) against 0 of 5,453 others, and both test sets are unaffected** (§7, limitation 3a; `reports/rq1_surface_cues.md`).
+
 **What the second column does, and it is the opposite of what we expected.** Removing the leaked
 runs moves the frozen scorer **up 1.8 points** (84.6 → 86.4) and the TF-IDF probe **down 0.4**
 (90.5 → 90.1), so the probe's advantage narrows to 3.7 points but survives with non-overlapping
@@ -556,6 +558,8 @@ different dataset with natural failures and no injection harness at all. Test B 
 and prompt-dev. **The leak touches training and validation data only, and no headline test number
 in this paper can be contaminated by it.**
 
+‡ **"Leak-free" means free of the `is_injected` / `is_replayed` marker only.** A second, weaker leak is known and **not** covered by that flag — the trace harness writes *"Repetitive loop: repeating …"* into the observation text — so those runs are counted as leak-free here: **5 of 839 decisive leak-free validation steps (0.6%) against 0 of 5,453 others, and both test sets are unaffected** (§7, limitation 3a; `reports/rq1_surface_cues.md`).
+
 The precision is 100%, not approximately: every run that carries the flag carries it on the
 labelled step and on no earlier step. A detector that greps for one fixed string is a perfect
 oracle on that slice, worth **+8.2 points over B0** on validation (table in §5.1). This was found
@@ -579,6 +583,8 @@ follows for every number in this paper.
 Router-fit, 100 runs, cheap arm seed 0 against the strong arm, priced at ledger list prices.
 Source: `reports/router_headroom.md`. **All 100 router-fit runs are leak-free** (§5.2), so this
 table has no second column — the all-runs and leak-free figures are the same numbers.
+
+‡ **"Leak-free" means free of the `is_injected` / `is_replayed` marker only.** A second, weaker leak is known and **not** covered by that flag — the trace harness writes *"Repetitive loop: repeating …"* into the observation text — so those runs are counted as leak-free here: **5 of 839 decisive leak-free validation steps (0.6%) against 0 of 5,453 others, and both test sets are unaffected** (§7, limitation 3a; `reports/rq1_surface_cues.md`).
 **Exploratory: no τ is frozen and these are the full-log arms A1/A2, not the filtered A3/A4 the
 router design routes between. Nothing here is a test-set result.**
 
