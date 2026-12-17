@@ -2,8 +2,10 @@
 
 **When is a cheap model enough? Cost-aware escalation for failure attribution in LLM multi-agent systems.**
 
+[![CI](https://github.com/Rehman-ayoub333/Agent-Detector/actions/workflows/ci.yml/badge.svg)](https://github.com/Rehman-ayoub333/Agent-Detector/actions/workflows/ci.yml)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Prompt freeze](https://img.shields.io/badge/prompt%20freeze-v1-informational.svg)](configs/frozen.yaml)
 ![Status](https://img.shields.io/badge/status-active%20research-orange.svg)
 
@@ -18,6 +20,19 @@ when the evidence says the cheap answer cannot be trusted. Every number is repor
 than as a single accuracy figure, and the whole study runs under a hard $20 budget with a
 list-price ledger behind every call. The work is a BS Computer Science final year project at
 Government College University Faisalabad, with a paper draft due March 2027.
+
+## Why this matters
+
+Failure attribution is the step between "the agent system failed" and "here is what to change", and
+right now it is expensive enough that nobody runs it twice. The published methods reach about
+50-55% exact-step accuracy on Who&When by spending *more* frontier-model calls, and several report
+no cost at all — so a practitioner cannot tell whether a method is better or merely more expensive,
+and a team running a thousand failed traces a week cannot act on any of it. The cheap model here
+costs **7.5x less per run** than the strong one and is only **9.0 points** behind it on the
+calibration set. If an escalation policy can tell which runs fall in that 9-point gap, diagnosis
+becomes something you run on every failure instead of on the ones you can afford. If it cannot,
+that is worth knowing too, and this repository is set up to report that outcome with the same care
+as a positive one.
 
 ## Research questions
 
@@ -74,7 +89,7 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 | Milestone | Scope | Share done |
 |---|---|---|
 | M1 | Data foundation, schema, splits, LLM client, cost ledger, first baselines | 100% |
-| M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 90% |
+| M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 95% |
 | M3 | Escalation policy and threshold sweep (RQ2) | 10% |
 | M4 | Final runs and results | 0% |
 | M5 | Paper draft (due 26 March 2027) | 7% |
@@ -82,21 +97,22 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 | M7 | Dashboard | 0% |
 | M8 | Final submission | 0% |
 
-**Overall 26.1%; paper track (M1-M5) 37.2%.** `docs/PROGRESS.md` is the authoritative status file.
+**Overall 29.4%; paper track (M1-M5) 41.9%.** `docs/PROGRESS.md` is the authoritative status file.
 
 What those partial numbers do and do not mean:
 
-- **M2 at 90%** - the step scorer is trained, gated and frozen by hash; the prompt is frozen
+- **M2 at 95%** - the step scorer is trained, gated and frozen by hash; the prompt is frozen
   (`prompt-freeze-v1`, 13 December 2026); the strong arm has run on all three sets; the cheap arm
-  is running one free-tier day at a time and is **not finished** (seed 0: router-fit complete at
-  100/100, Test B 33 of 120 answered, Test A not started; two further seeds not started; estimated
-  completion 11 January 2027).
+  is running one free-tier day at a time and is **not finished** (seed 0: calibration set complete
+  at 100/100 and Test B complete at 120/120, Test A not started; two further seeds not started;
+  estimated completion 12 January 2027). What remains in M2 is calendar time, not work.
 - **M3 at 10%** - the escalation-policy module is built to the frozen specification and
   unit-tested, and the headroom below is measured. **No escalation policy has been fitted and no
   threshold is frozen.** The filtered-view arms the policy is designed to choose between were
   built on 17 December 2026 and have not yet been run on real traces.
 - **M5 at 7%** - six of the paper draft's nine sections are written and all 28 references are in
-  place. The abstract, the RQ2 results and the conclusion are placeholders.
+  place, with every arXiv ID verified against the arXiv API (`reports/reference_check.md`). The
+  abstract, the RQ2 results and the conclusion are placeholders.
 
 No test-set accuracy has been computed, for any system, by design.
 
@@ -107,6 +123,15 @@ No test-set accuracy has been computed, for any system, by design.
 > nothing can be tuned against them, and the evaluation code raises an exception rather than
 > scoring a test split. What follows is: diagnosis results on 30 prompt-development traces, and
 > step-scorer results on the validation split. Both are in-domain.
+
+Every result below, at a glance — **split, size and what it is allowed to support**:
+
+| Result | Split | n | Status |
+|---|---|---:|---|
+| Diagnosis accuracy, both arms | prompt-dev (a sample of validation) | 30 | in-domain, **not test** |
+| RQ1 step-scorer ranking | validation | 915 | in-domain, **not test** |
+| Escalation headroom | calibration set (router-fit) | 100 | exploratory, no threshold frozen, **not test** |
+| Anything on Test A or Test B | — | — | **not computed, by rule** |
 
 Diagnosis on the 30 prompt-development traces, with 95% bootstrap confidence intervals
 (`reports/prompt_dev.md`):
@@ -210,12 +235,13 @@ The budget is a hard constraint, not an estimate.
 - **List-price accounting.** Reported cost is always the published list price, with dated prices in
   `configs/pricing.yaml` carrying their source URL and check date, so a provider's repricing
   cannot silently rewrite history. Batch-API calls are costed at the batch list price.
-- **Spent so far: $3.3572 of $20** across 701 calls, leaving $16.64. By model:
+- **Spent so far: $3.4298 of $20** across 804 calls, leaving $16.57. By model:
   `claude-sonnet-5-5` $3.1026 (437 calls, at the Batch API's half price, reconciled against the
-  provider's own figures to the cent) and `openai/gpt-oss-20b` $0.1543 (233 calls), plus $0.1003
+  provider's own figures to the cent) and `openai/gpt-oss-20b` $0.2269 (336 calls), plus $0.1003
   on a model retired in December. No per-purpose cap has been breached.
-- **The cheap arm's $0.1543 is list price, not money spent**: it runs on a free tier that bills
-  $0. It is counted against the cap anyway, which is conservative in the right direction.
+- **The cheap arm's $0.2269 is list price, not money spent**: it runs on a free tier that bills
+  $0. It is counted against the cap anyway, which is conservative in the right direction and keeps
+  one number meaningful instead of two.
 
 Run `agentdoctor budget` for the live figure and `agentdoctor strong project` for the projection;
 neither makes an API call.
@@ -289,6 +315,13 @@ is not committed.
 | `results/` | experiment outputs |
 | `app/` | reserved for ResearchDesk (RQ3, from April 2027) and the dashboard; empty so far |
 | `logs/` | JSONL run logs (git-ignored) |
+| `scripts/` | standalone helpers: the daily runner's scheduled task, the diagnosis viewer |
+| `.github/` | CI workflow, issue templates, pull-request template |
+
+Repository documentation: [CONTRIBUTING.md](CONTRIBUTING.md) (setup, tests, commit style),
+[SECURITY.md](SECURITY.md) (how keys are handled and how to report a problem),
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [CHANGELOG.md](CHANGELOG.md) (milestones and the
+decisions behind them) and [CITATION.cff](CITATION.cff).
 
 ## Reproducibility notes
 
@@ -316,8 +349,10 @@ is not committed.
 
 | Date | Milestone |
 |---|---|
-| January 2027 | Escalation policy fitted and threshold swept; policy freeze 7 February |
-| February 2027 | Final runs on Who&When and Who&When Pro; results frozen 28 February |
+| 12 January 2027 | Cheap arm finishes all three seeds on the free tier (estimated, one day at a time) |
+| 18 January – 7 February 2027 | Escalation policy fitted and threshold swept; **policy freeze 7 February** |
+| 1 February 2027 | Novelty re-check against new publications |
+| 8 – 28 February 2027 | Final runs on Who&When and Who&When Pro; **results frozen 28 February** |
 | **26 March 2027** | **Paper draft (RQ1, RQ2)** |
 | April–May 2027 | ResearchDesk and the fix-and-rerun loop (RQ3) |
 | May 2027 | Dashboard |
@@ -325,7 +360,10 @@ is not committed.
 
 ## Citation
 
-The paper is in preparation. Until it appears, please cite the repository:
+The paper is in preparation and is not yet citable. Until it appears, please cite the software.
+GitHub reads [`CITATION.cff`](CITATION.cff), so the *Cite this repository* button on the sidebar
+gives you APA or BibTeX directly; that file is the authoritative metadata and the BibTeX below is
+kept in step with it by hand.
 
 ```bibtex
 @misc{ayoub2027agentdoctor,

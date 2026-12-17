@@ -1,0 +1,50 @@
+# Optional local hooks. Install with:
+#   uv tool install pre-commit && pre-commit install
+#
+# Every `rev` is pinned to a tag, never to a branch, so the hooks cannot change under a
+# contributor between two commits. The ruff pin matches the `ruff==0.17.4` in pyproject.toml's dev
+# group: if the two drift, the hook and CI would disagree about the same file, which is worse than
+# having no hook.
+#
+# These hooks are the same checks CI runs, so a clean `pre-commit run --all-files` means CI will
+# not fail on style.
+
+default_language_version:
+  python: python3.12
+
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.4
+    hooks:
+      - id: ruff
+        name: ruff (lint, autofix)
+        args: [--fix, --exit-non-zero-on-fix]
+      # Checked, never applied. The repository is not fully ruff-formatted, and reformatting it in
+      # one pass would bury real changes in diff noise — including in files whose provenance
+      # matters, such as the advisor's report scripts.
+      - id: ruff-format
+        name: ruff (format, check only)
+        args: [--check]
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: end-of-file-fixer
+        # Generated reports and the dataset manifest are written by code; let the writer decide.
+        exclude: ^(reports/.*\.md|data/raw/MANIFEST\.json|results/arm_runs\.md)$
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+        exclude: ^(reports/.*\.md|data/raw/MANIFEST\.json|results/arm_runs\.md)$
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      # The database is 100+ MB and the scorer artefacts are 6.7 MB; both are git-ignored, and
+      # this is the backstop for the day someone adds them with `git add -f`.
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+      - id: detect-private-key
+      - id: mixed-line-ending
+        # The frozen prompt files are hashed as committed, so their line endings must not move.
+        args: [--fix=no]
