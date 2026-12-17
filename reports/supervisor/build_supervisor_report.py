@@ -11,8 +11,8 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table,
                                 TableStyle, KeepTogether)
 
 # ---------------------------------------------------------------- CONTENT
-REPORT_NO = 4
-REPORT_DATE = "16 December 2026"
+REPORT_NO = 5
+REPORT_DATE = "16 December 2026 (evening)"
 TITLE = ("AgentDoctor: When Is a Cheap Model Enough? Cost-Aware Escalation "
          "for Failure Attribution in LLM Multi-Agent Systems")
 AUTHOR = "Rehman Ayoub - BS Computer Science (Final Year), GCU Faisalabad"
@@ -36,11 +36,11 @@ RQS = [
 PROGRESS = [  # milestone, weight, % done, note
     ("M1 Data, ledger, baselines", 10, 100, "Done 12 Dec (target 16 Dec)"),
     ("M2 Scorer + LLM arms", 15, 95, "Cheap arm on test sets daily (Test B 73/120), finish ~12 Jan"),
-    ("M3 Router", 15, 12, "Router module + headroom analysis built (not frozen)"), ("M4", 15, 0, ""), ("M5 Paper draft", 15, 7, "6 of 9 sections drafted, 28 references"),
+    ("M3 Router", 15, 12, "Router module + headroom analysis built (not frozen)"), ("M4", 15, 0, ""), ("M5 Paper draft", 15, 9, "Results section started with validation and router-fit tables"),
     ("M6", 10, 0, ""), ("M7", 10, 0, ""), ("M8", 10, 0, ""),
 ]
-OVERALL = "27.1%"
-PAPER_TRACK = "38.7%"
+OVERALL = "27.4%"
+PAPER_TRACK = "39.1%"
 
 DONE = [
     "Data pipeline, cost ledger and baselines built and tested (Milestone 1, four days early).",
@@ -58,7 +58,9 @@ DONE = [
     "Paper draft started: 6 of 9 sections written; 28-reference bibliography.",
     "Leak audit completed: both test sets are clean; every affected metric now reported on all runs and leak-free runs.",
     "Step scorer frozen by file hash; scores rebuilt for all splits without retraining.",
-    "766 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
+    "Surface-cue analysis written: which words let a simple text model find injected faults.",
+    "Team brief and error-analysis sheet prepared for Umair Saddiqui (34 traces to categorise).",
+    "771 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
 ]
 
 RESULT_TABLES = [
@@ -134,6 +136,7 @@ CHANGELOG = [
     ("14 Dec 2026", "Report 2: free-tier daily runner for cheap arm, cost audit, specs synced, M2 85%."),
     ("15 Dec 2026", "Report 3: router headroom, RQ1 baselines, paper draft started, dataset leak found and handled."),
     ("16 Dec 2026", "Report 4: leak audit closed (tests clean), scorer frozen by hash, M2 95%."),
+    ("16 Dec 2026", "Report 5: surface-cue analysis, team brief for Umair, paper results section started."),
 ]
 # ---------------------------------------------------------------- LAYOUT
 NAVY = colors.HexColor("#1F3A5F")

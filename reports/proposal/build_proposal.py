@@ -167,7 +167,7 @@ def build(path):
             "strong one?</b>", callout)]
     glance = [["What is built", "A working research pipeline: data loader, a learned step scorer, "
                "a cheap and a strong LLM diagnoser, a cost ledger, and a router module (in "
-               "progress). 737 automated tests pass."],
+               "progress). 771 automated tests pass."],
               ["What is measured", "Accuracy <i>and</i> money for every diagnosis, from tokens "
                "x list price, so each method sits on a cost-accuracy curve."],
               ["Key result so far", "On 100 clean router-fit traces, an ideal router would "
@@ -175,7 +175,7 @@ def build(path):
                "the strong model alone (85%). Our task is to learn to get as close to this as "
                "possible."],
               ["Budget", "Hard cap of USD 20 for all API use, enforced in code. "
-               "USD 3.36 spent so far."],
+               "USD 3.39 spent so far."],
               ["Publication target", "A journal paper in <b>TMLR</b> (2027), with an arXiv "
                "preprint first; open code."]]
     t = table(glance, [3.6 * cm, W - 3.6 * cm], header=False)
@@ -310,19 +310,21 @@ def build(path):
            ["Length-only model", "62.8%", "shows how much length alone explains"],
            ["Scorer without text features", "58.4% [55.1, 61.7]", "ablation"],
            ["<b>AgentDoctor step scorer</b>", "<b>84.6% [82.2, 86.9]</b>", "frozen v1"],
-           ["TF-IDF text probe", "90.5% [88.5, 92.3]", "under investigation: may exploit the "
-            "leaked marker (Section 7)"]]
+           ["TF-IDF text probe", "90.5% [88.5, 92.3]", "word-cue probe (Section 7)"],
+           ["<b>Scorer, leak-free runs</b>", "<b>86.4% [84.0, 88.7]</b>", "improves without "
+            "the marked runs"],
+           ["TF-IDF probe, leak-free runs", "90.1% [88.1, 92.1]", "injected faults leave word cues"]]
     s += [table(rq1, [5.4 * cm, 4.2 * cm, W - 9.6 * cm], bold_rows=(5,)),
-          P("These validation numbers include runs affected by the leak described in Section 7. "
-            "Leak-free versions are being computed and will be reported beside them.", cap)]
+          P("All rows are reported on all runs and on leak-free runs (Section 7). The headline "
+            "RQ1 claim will come from Who&amp;When, whose faults occurred naturally.", cap)]
     s += [P("6.4 Engineering and research quality", h2)]
     eng = [H(["Indicator", "Value"]),
-           ["Automated tests", "737 passed, 7 skipped (15 Dec 2026)"],
-           ["API spend", "USD 3.36 of the USD 20 cap"],
+           ["Automated tests", "771 passed, 7 skipped (16 Dec 2026)"],
+           ["API spend", "USD 3.39 of the USD 20 cap"],
            ["Strong-model calls valid", "404 of 404 (router-fit, Test A, Test B)"],
            ["Cheap-model invalid rate", "1.0% on router-fit (limit 5%)"],
            ["Prompt freeze", "13 Dec 2026, 26 days before the deadline"],
-           ["Decisions log", "71 recorded design decisions, each with its reason"]]
+           ["Decisions log", "74 recorded design decisions, each with its reason"]]
     s += [table(eng, [6.0 * cm, W - 6.0 * cm])]
 
     # ---------------- 7 integrity
@@ -331,10 +333,16 @@ def build(path):
             "<font face='Courier'>is_injected: True</font> is printed inside the step text of "
             "about 8–10% of Who&amp;When Pro training and validation runs, always on the guilty "
             "step. This means a model can read the answer instead of reasoning about it. "
-            "Router-fit is clean."),
+            "Router-fit, prompt-development and <b>both test sets are clean</b>, and our step "
+            "scorer actually improves without the marked runs (84.6% to 86.4%), so it never "
+            "relied on the marker."),
+          P("A second finding matters more for the paper: a simple word-count (TF-IDF) model "
+            "still beats the scorer on leak-free validation runs (90.1% vs 86.4%). Our analysis "
+            "shows that injected faults leave surface word cues (for example the phrase "
+            "\"am confident\" appears in 7% of guilty steps and in none of 5,453 others). "
+            "This is a useful warning for anyone evaluating on injected-fault benchmarks."),
           P("<b>How we handle it:</b> every affected metric is reported twice, on all runs and on "
-            "leak-free runs only. The test sets are checked for the marker without looking at "
-            "their labels. We document the finding so other researchers can avoid it. Finding "
+            "leak-free runs only. We document the finding so other researchers can avoid it. Finding "
             "and reporting this kind of problem is exactly what strong reviewers expect, and it "
             "makes the final results more trustworthy.")]
 
@@ -375,9 +383,9 @@ def build(path):
               "Dataset guide: what a multi-agent trace is, explained with real examples like "
               "the potato trace, plus dataset counts"],
              ["Models &amp; system", "Step scorer, LLM diagnoser, cost ledger, router, tests",
-              "Manual error analysis: reads about 40 traces where the cheap model failed but the "
-              "strong one succeeded, and sorts the reasons in a spreadsheet (used in the "
-              "paper's discussion)"],
+              "Manual error analysis: reads all 34 development traces where the cheap model "
+              "failed (22 of them fixed by the strong model) and sorts the reasons in a "
+              "spreadsheet, used in the paper's discussion"],
              ["Experiments", "Running arms, router fitting, final evaluation",
               "Cost report: monthly summary of spending per method from the budget tool"],
              ["Product", "Dashboard development (Streamlit)",
