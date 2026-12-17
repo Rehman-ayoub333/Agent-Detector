@@ -6,7 +6,8 @@ One table, one width convention, one CI estimator, so the rows can honestly be c
     cue detector (pending) · scorer without text features · full scorer
 
 Free and offline. **val and routerfit only** — DEC-060 forbids any test-set metric until after
-the router freeze, and `guard_against_test_sets` refuses rather than trusting this docstring.
+the escalation-policy freeze, and `guard_against_test_sets` refuses rather than trusting this
+docstring.
 
 Nothing here changes a frozen item (DEC-069 prompts, DEC-067 width, the v1 scorer artefact).
 Baselines are added; the scorer is re-read from `models/scorer_lgbm_v1.txt`, not retrained.
@@ -341,7 +342,7 @@ def render_report(result: CueControlRun) -> str:
         "here**.",
         "",
         "> **Validation, in-domain.** Every number below is on Who&When Pro `val` and `routerfit`. "
-        "DEC-060 holds every test-set metric until after the router freeze, and "
+        "DEC-060 holds every test-set metric until after the escalation-policy freeze, and "
         "`guard_against_test_sets` enforces it in code. M1 already measured B0 collapsing from "
         "36.9% on val to 2.7% on Who&When, so these are an upper bound on what transfers.",
         "",
@@ -364,7 +365,7 @@ def render_report(result: CueControlRun) -> str:
     ]
 
     for name in EVAL_SETS:
-        label = "validation" if name == "val" else "router-fit"
+        label = "validation" if name == "val" else "calibration set (router-fit)"
         clean_key = f"{name}{CLEAN_SUFFIX}"
         n_all = result.n_runs.get(name, 0)
         n_clean = result.n_runs.get(clean_key, 0)

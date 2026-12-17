@@ -1,6 +1,6 @@
 # RQ1 cue-controlled baselines (DEC-071)
 
-Generated 2026-12-17 10:58 UTC · `agentdoctor cue-controls` · **$0.00, no LLM call, no network**.
+Generated 2026-12-17 14:49 UTC · `agentdoctor cue-controls` · **$0.00, no LLM call, no network**.
 
 Two published audits of this benchmark family say a step ranker must be shown to beat more than chance:
 
@@ -9,7 +9,7 @@ Two published audits of this benchmark family say a step ranker must be shown to
 
 Both claims are quoted from `docs/paper/AgentDoctor_publication_file.pdf` (checked 14 Dec 2026), Part 2 §1; the figures are **as reported by those authors and not re-run here**.
 
-> **Validation, in-domain.** Every number below is on Who&When Pro `val` and `routerfit`. DEC-060 holds every test-set metric until after the router freeze, and `guard_against_test_sets` enforces it in code. M1 already measured B0 collapsing from 36.9% on val to 2.7% on Who&When, so these are an upper bound on what transfers.
+> **Validation, in-domain.** Every number below is on Who&When Pro `val` and `routerfit`. DEC-060 holds every test-set metric until after the escalation-policy freeze, and `guard_against_test_sets` enforces it in code. M1 already measured B0 collapsing from 36.9% on val to 2.7% on Who&When, so these are an upper bound on what transfers.
 
 ## 1. The table
 
@@ -34,7 +34,7 @@ Recall@k, averaged over runs, with a percentile bootstrap 95% CI over runs (DEC-
 
 † **"Leak-free" means free of the `is_injected` / `is_replayed` marker only.** A second, weaker leak is known and **not** covered by `runs.leak_marker`: the trace harness writes *"Repetitive loop: repeating …"* into the observation text, so those runs are counted as leak-free above — **5 of 839 decisive leak-free validation steps (0.6%) against 0 of 5,453 others, and both test sets are unaffected** (`reports/rq1_surface_cues.md`). Scheduled for the M4 leak-free refit (Q-N), flagged rather than changed here.
 
-### router-fit (`routerfit`) — 100 runs, 100 leak-free
+### calibration set (router-fit) (`routerfit`) — 100 runs, 100 leak-free
 
 **This set carries no marker at all (0 of 100 runs flagged), so the two columns are identical by construction and are printed once.**
 
@@ -176,4 +176,4 @@ The TF-IDF row above is the part of arXiv:2610.17747 that *is* defined precisely
 
 DEC-071 adds baselines. It changes no frozen item: not the prompts or their hashes (DEC-069), not the filter width (DEC-067), not the splits, not the models, not the scorer artefact, and not the dates. No row here is a test-set number (DEC-060).
 
-Wall clock 490.0 s. Cost $0.00.
+Wall clock 344.6 s. Cost $0.00.

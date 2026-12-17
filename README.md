@@ -13,8 +13,8 @@ When a multi-agent LLM system fails, someone has to work out which agent went wr
 step. Published methods answer that question with large language models and report accuracy while
 leaving the cost of the diagnosis itself unmeasured. AgentDoctor treats cost as a first-class
 result: a free gradient-boosted step scorer narrows a trace to a handful of candidate steps, a
-cheap model diagnoses most runs, and a router escalates to a strong model only when the evidence
-says the cheap answer cannot be trusted. Every number is reported on a cost–accuracy curve rather
+cheap model diagnoses most runs, and an **escalation policy** sends a run to a strong model only
+when the evidence says the cheap answer cannot be trusted. Every number is reported on a cost–accuracy curve rather
 than as a single accuracy figure, and the whole study runs under a hard $20 budget with a
 list-price ledger behind every call. The work is a BS Computer Science final year project at
 Government College University Faisalabad, with a paper draft due March 2027.
@@ -24,7 +24,7 @@ Government College University Faisalabad, with a paper draft due March 2027.
 | | Question | Measured by |
 |---|---|---|
 | **RQ1** | How well can a cheap step scorer, with no LLM calls, narrow down the failing step? | recall@k against position-only and rule-based baselines, and against a length-only ablation |
-| **RQ2** (main) | Using the scorer's confidence and the cheap model's answer to decide when to escalate, what cost–accuracy trade-off is reachable, compared with cheap-only, strong-only and fixed top-k filtering? | dollars per run against step and agent accuracy, swept over the router threshold |
+| **RQ2** (main) | Using the scorer's confidence and the cheap model's answer to decide when to escalate, what cost–accuracy trade-off is reachable, compared with cheap-only, strong-only and fixed top-k filtering? | dollars per run against step and agent accuracy, swept over the escalation threshold |
 | **RQ3** | On a re-runnable test application, do attribution-guided fixes repair failures more often than simply re-running the task? | fix success rate on the project's own app only |
 
 RQ1 and RQ2 belong to the March 2027 paper. RQ3 belongs to the June 2027 final report.
@@ -36,7 +36,7 @@ flowchart LR
     T["Failed run<br/>task + agent steps"] --> S["Step scorer<br/>LightGBM ranker<br/>44 features, no LLM"]
     S --> F["Top-k filter<br/>k = max(2, ceil(0.10 n))"]
     F --> C["Cheap model<br/>Groq gpt-oss-20b"]
-    C --> R{"Router<br/>escalate?"}
+    C --> R{"Escalation policy<br/>escalate?"}
     R -- "confident" --> O["Diagnosis<br/>agent, step, failure type"]
     R -- "uncertain" --> G["Strong model<br/>Claude Sonnet 5.5<br/>Message Batches API"]
     G --> O
@@ -47,14 +47,21 @@ The scorer is trained once and costs nothing to run. The filtered view keeps the
 list, the scorer's top-k steps and their neighbours, with original step numbers preserved so a
 filtered answer stays comparable with a full-log answer. Prompts are capped and trimmed to a
 measured token budget, identically for both model arms, so the comparison between them is about
-the models and not about the prompt. The router is the subject of RQ2 and is built in Milestone 3.
+the models and not about the prompt. The escalation policy is the subject of RQ2 and is built in
+Milestone 3. Two variants are studied: a **pre-call escalation policy**, which decides from the
+scorer's signals alone whether to skip the cheap model entirely, and a **post-call (cascade)
+escalation policy**, which reads the cheap model's own answer before deciding.
+
+> ML papers call this a *router* [RouteLLM]; it is a software decision rule, not a network device.
+> The code, the CLI (`agentdoctor router ...`), the database values and the split file
+> `routerfit.txt` keep the shorter name, because those artefacts are frozen for reproducibility.
 
 ## Datasets
 
 | Dataset | Role here | Size used | Source | Licence |
 |---|---|---|---|---|
 | Who&When | **Test only.** Never trained on, never tuned against. | 184 runs, 4,092 steps | [Kevin355/Who_and_When](https://huggingface.co/datasets/Kevin355/Who_and_When) | See the dataset card; not independently recorded in this repository |
-| Who&When Pro (text split) | Train, validation, router fitting, prompt development | 6,257 runs, 44,212 steps | [Leoxx/whowhen_pro](https://huggingface.co/datasets/Leoxx/whowhen_pro) | CC BY 4.0 (confirmed on the card, `reports/week1_checks.md` §1.9) |
+| Who&When Pro (text split) | Train, validation, the calibration set (router-fit), prompt development | 6,257 runs, 44,212 steps | [Leoxx/whowhen_pro](https://huggingface.co/datasets/Leoxx/whowhen_pro) | CC BY 4.0 (confirmed on the card, `reports/week1_checks.md` §1.9) |
 | ResearchDesk | The project's own re-runnable app, for RQ3 | Not built yet; from April 2027 | This repository (`app/`) | MIT, as the code |
 
 Splits are grouped by seed task and stratified by benchmark, so no task appears on both sides of
@@ -68,7 +75,7 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 |---|---|---|
 | M1 | Data foundation, schema, splits, LLM client, cost ledger, first baselines | 100% |
 | M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 90% |
-| M3 | Router and threshold sweep (RQ2) | 10% |
+| M3 | Escalation policy and threshold sweep (RQ2) | 10% |
 | M4 | Final runs and results | 0% |
 | M5 | Paper draft (due 26 March 2027) | 7% |
 | M6 | RQ3 and ResearchDesk | 0% |
@@ -84,9 +91,10 @@ What those partial numbers do and do not mean:
   is running one free-tier day at a time and is **not finished** (seed 0: router-fit complete at
   100/100, Test B 33 of 120 answered, Test A not started; two further seeds not started; estimated
   completion 11 January 2027).
-- **M3 at 10%** - the router module is built to the frozen specification and unit-tested, and the
-  headroom below is measured. **No router has been fitted and no threshold is frozen.** The
-  filtered-view arms the router is designed to route between do not exist yet.
+- **M3 at 10%** - the escalation-policy module is built to the frozen specification and
+  unit-tested, and the headroom below is measured. **No escalation policy has been fitted and no
+  threshold is frozen.** The filtered-view arms the policy is designed to choose between were
+  built on 17 December 2026 and have not yet been run on real traces.
 - **M5 at 7%** - six of the paper draft's nine sections are written and all 28 references are in
   place. The abstract, the RQ2 results and the conclusion are placeholders.
 
@@ -95,7 +103,7 @@ No test-set accuracy has been computed, for any system, by design.
 ## Results so far
 
 > **No test-set number appears below, and none has been computed for any system.** The project's
-> own rules hold every test metric back until after the router threshold is frozen, so that
+> own rules hold every test metric back until after the escalation threshold is frozen, so that
 > nothing can be tuned against them, and the evaluation code raises an exception rather than
 > scoring a test split. What follows is: diagnosis results on 30 prompt-development traces, and
 > step-scorer results on the validation split. Both are in-domain.
@@ -142,22 +150,22 @@ Three findings are reported here rather than left for a reviewer to notice:
 3. **These are in-domain numbers.** The same B0 baseline that reaches 36.9% on this validation
    split reaches 2.7% on Who&When, so the out-of-domain figure will be substantially lower.
 
-### Headroom for routing (router-fit, 100 runs, no marker present)
+### Headroom for escalation (calibration set (router-fit), 100 runs, no marker present)
 
-What routing could gain, measured from answers already paid for, at ledger list prices. The
+What escalation could gain, measured from answers already paid for, at ledger list prices. The
 escalation decision is per run. Source: `reports/router_headroom.md`.
 
-| Reference router | Step accuracy | Escalation rate | $ per run | Share of always-strong cost |
+| Reference policy | Step accuracy | Escalation rate | $ per run | Share of always-strong cost |
 |---|---|---|---|---|
-| Always cheap | 76.0 [67.0, 84.0] | 0% | $0.000809 | 12.7% |
+| Always cheap | 76.0 [67.0, 84.0] | 0% | $0.000848 | 13.3% |
 | Always strong | 85.0 [78.0, 92.0] | 100% | $0.006368 | 100% |
-| Oracle router (uses the label; unreachable) | 91.0 [85.0, 96.0] | 24% | $0.002143 | 33.7% |
-| Random router at the same 24% rate | 78.0 [70.7, 85.1] | 24% | $0.002143 | 33.7% |
+| Oracle policy (uses the label; unreachable) | 91.0 [85.0, 96.0] | 24% | $0.002173 | 34.1% |
+| Random policy at the same 24% rate | 78.0 [70.7, 85.1] | 24% | $0.002173 | 34.1% |
 
-The strong model costs 7.9 times the cheap one per run, and the gap routing has to work with is
+The strong model costs 7.5 times the cheap one per run, and the gap escalation has to work with is
 9.0 points. The oracle sits 6.0 points above always-strong, because the cheap model gets some runs
 the strong model misses. At 100 runs the oracle's interval and the random control's interval
-overlap, so router-fit alone cannot distinguish a good router from a lucky one. **An exploratory
+overlap, so the calibration set alone cannot distinguish a good policy from a lucky one. **An exploratory
 fit was run and is reported as no evidence that the signals work**: it clears the project's
 threshold rule only because always-cheap is already at 99.3% of that threshold, it gains 1.0 point
 by escalating 5 to 6% of runs, and it lands inside the random control's interval.
@@ -178,7 +186,7 @@ from `agentdoctor leak-scan`, a pure string match that reads no labels:
 | train | 4,376 | 420 | 9.6% |
 | val | 915 | 75 | 8.2% |
 | Who&When Pro test | 943 | 102 | 10.8% |
-| router-fit, prompt-dev, Test A, Test B | 434 | 0 | 0% |
+| calibration set (router-fit), prompt-dev, Test A, Test B | 434 | 0 | 0% |
 
 **Both test sets are clean by construction, not by luck.** Test A is Who&When, a different dataset
 with natural failures and no injection harness. Test B is the Who&When Pro multi-agent sample, and
@@ -247,7 +255,7 @@ uv run agentdoctor scorer score          # rebuild step_scores from the frozen s
 uv run agentdoctor baselines             # the no-LLM baselines ($0)
 uv run agentdoctor cue-controls          # the RQ1 cue-controlled baselines ($0)
 uv run agentdoctor leak-scan             # the is_injected marker count per split ($0)
-uv run agentdoctor router headroom       # reference routers on router-fit ($0)
+uv run agentdoctor router headroom       # reference escalation policies, calibration set ($0)
 uv run agentdoctor freeze                # verify the freeze; non-zero on a violation
 uv run agentdoctor budget                # spend so far, by purpose and by model
 uv run agentdoctor arms run --arm A1 --set promptdev --dry-run   # project a run, call nothing
@@ -301,14 +309,14 @@ is not committed.
 - **Results are not re-run to look better.** Reports are rebuilt from the database rather than from
   a transcript, so any number can be regenerated for free and traced to the calls that produced it.
   Failed calls stay in the ledger at $0 with their provider error text.
-- **Test metrics are withheld by rule** until after the router freeze, so no modelling choice can be
+- **Test metrics are withheld by rule** until after the escalation-policy freeze, so no modelling choice can be
   made while a test number is visible.
 
 ## Roadmap
 
 | Date | Milestone |
 |---|---|
-| January 2027 | Router fitted and threshold swept; router freeze 7 February |
+| January 2027 | Escalation policy fitted and threshold swept; policy freeze 7 February |
 | February 2027 | Final runs on Who&When and Who&When Pro; results frozen 28 February |
 | **26 March 2027** | **Paper draft (RQ1, RQ2)** |
 | April–May 2027 | ResearchDesk and the fix-and-rerun loop (RQ3) |

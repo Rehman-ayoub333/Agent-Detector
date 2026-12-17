@@ -318,8 +318,8 @@ def test_headroom_returns_the_four_references_in_order() -> None:
     strong = np.array([1, 1, 1, 1, 0, 1, 1, 1, 1, 1])
     rows = headroom(cheap, strong, COST, resamples=200)
 
-    assert [row.name for row in rows][:3] == ["always-cheap", "always-strong", "oracle router"]
-    assert rows[3].name.startswith("random router")
+    assert [row.name for row in rows][:3] == ["always-cheap", "always-strong", "oracle policy"]
+    assert rows[3].name.startswith("random policy")
     # The random control is matched to the oracle's rate when no router rate is given.
     assert rows[3].escalation_rate == pytest.approx(rows[2].escalation_rate, abs=0.05)
 
@@ -419,5 +419,5 @@ def test_report_labels_itself_exploratory_and_frozen_nothing() -> None:
 
     assert "exploratory, not frozen" in text
     assert "Nothing in this report is frozen" in text
-    assert "always-cheap" in text and "oracle router" in text and "random router" in text
+    assert "always-cheap" in text and "oracle policy" in text and "random policy" in text
     assert "DEC-060" in text

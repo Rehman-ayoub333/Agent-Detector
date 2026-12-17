@@ -7,7 +7,7 @@
    on DEC-012 — a recommendation only; changing DEC-012 is Rehman's call.
 
 Only the prompt-dev sample is ever called: docs/09 forbids any LLM call on Who&When or on
-Test B / router-fit during M1.
+Test B / the calibration set (router-fit) during M1.
 """
 
 from __future__ import annotations
@@ -211,15 +211,24 @@ def observed_free_tier_notes(conn) -> list[str]:
     return notes
 
 
-def accuracy_from_db(conn, arm: str) -> tuple[int, int, int] | None:
-    """(step hits, agent hits, n) for a stored arm, scored against the labels."""
+def accuracy_from_db(conn, arm: str, *, dataset: str = PILOT_SET) -> tuple[int, int, int] | None:
+    """(step hits, agent hits, n) for a stored arm on one split, scored against the labels.
+
+    The `config_hash` filter is **not** optional and is the same one `arm_result_from_db` uses.
+    Without it this query scores every row the arm has ever stored, and §2.2 of the report calls
+    itself "Prompt-dev accuracy" while silently aggregating Test A and Test B — a DEC-060 breach
+    that appears by itself as soon as a test split is populated, with nothing in the output to
+    say so. Found on 17 Dec 2026, when regenerating the report for a wording change printed
+    A1 over 250 runs and A2 over 434 instead of 30 and 10.
+    """
     row = conn.execute(
         "SELECT COUNT(*) AS n, "
         "SUM(CASE WHEN p.step = l.step AND l.step_valid = 1 THEN 1 ELSE 0 END) AS hits, "
         "SUM(CASE WHEN p.agent IS NOT NULL AND l.agent IS NOT NULL "
         "     AND LOWER(p.agent) = LOWER(l.agent) THEN 1 ELSE 0 END) AS ahits "
-        "FROM predictions p JOIN labels l ON l.run_id = p.run_id WHERE p.system = ?",
-        (arm,),
+        "FROM predictions p JOIN labels l ON l.run_id = p.run_id "
+        "WHERE p.system = ? AND p.config_hash LIKE ?",
+        (arm, f"{dataset}:%"),
     ).fetchone()
     if not row or not row["n"]:
         return None
@@ -444,7 +453,7 @@ def render_report(outcome: PilotOutcome) -> str:
         add("")
     add(
         f"Only the **{PILOT_SET}** sample is ever called. docs/09 forbids any LLM call on "
-        "Who&When or on Test B / router-fit during M1."
+        "Who&When or on Test B / the calibration set (router-fit) during M1."
     )
     add("")
 

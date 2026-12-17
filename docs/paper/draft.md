@@ -11,7 +11,7 @@ draft gate. **Status: draft. Nothing has been submitted.**
 >
 > 1. **Sections 5 and 8 are placeholders.** The only results in this draft are RQ1 on the
 >    Who&When Pro **validation** split, and they are labelled as such on every table. DEC-060
->    holds every test-set number until after the router freeze (7 Feb 2027).
+>    holds every test-set number until after the escalation-policy freeze (7 Feb 2027).
 > 2. **Every number in this file comes from a file in `reports/` or from the publication file**
 >    (`docs/paper/AgentDoctor_publication_file.pdf`, literature checked 14 Dec 2026). The source
 >    is named beside each one. No number has been estimated, rounded from memory, or carried over
@@ -24,7 +24,7 @@ draft gate. **Status: draft. Nothing has been submitted.**
 ## Abstract
 
 *[PLACEHOLDER — to be written once the test results exist. It must state: the question, the
-router result with its cost ratio and confidence interval, the non-inferiority verdict, and the
+escalation result with its cost ratio and confidence interval, the non-inferiority verdict, and the
 cue-baseline caveat. It must not claim a headline accuracy without the cue-controlled baselines of
 §4.3 beside it.]*
 
@@ -63,10 +63,10 @@ attribution.* Three further weaknesses in current evaluation shape our design:
 
 ### 1.2 Contributions
 
-1. **A cost-aware escalation study for failure attribution.** A learned router decides, per run,
+1. **A cost-aware escalation study for failure attribution.** A learned escalation policy decides, per run,
    whether to keep a cheap model's diagnosis or pay for a strong one. We report the full
    cost–accuracy curve, not one point, and fix the success criterion before seeing the test data:
-   the router must keep at least 90% of the strong model's step accuracy at no more than 50% of
+   the escalation policy must keep at least 90% of the strong model's step accuracy at no more than 50% of
    its cost, with the lower bound of the 95% CI on the difference above −5 points. To our
    knowledge this question has not been studied for failure attribution.
 2. **A free step scorer, honestly audited.** A LightGBM ranker over 44 cheap features ranks a
@@ -233,7 +233,7 @@ all 16 benchmarks reach all 3 splits. Seed 42, and the split files are committed
 
 | split | runs | role |
 |---|---:|---|
-| `train` | 4,376 | scorer and router training; few-shot examples |
+| `train` | 4,376 | scorer and escalation-policy training; few-shot examples |
 | `val` | 915 | all RQ1 numbers in this paper |
 | `test` | 943 | held back (DEC-060) |
 | `routerfit` | 100 | escalation model and τ, drawn from `val` |
@@ -315,15 +315,22 @@ An invalid JSON reply gets exactly one repair retry; a second failure is recorde
 and **counted as wrong** (DEC-034). An arm is only usable if its invalid-plus-abstain rate is below
 5%.
 
-### 3.6 Router
+### 3.6 Escalation policy
 
-Routing is **per run**, between the filtered arms A3 and A4 (ADR-5 / DEC-010). An L2-regularised
+> **A note on naming.** ML papers call this a *router* [25]; it is a software decision rule, not a
+> network device. We write **escalation policy** throughout, and **pre-call** and **post-call
+> (cascade)** for its two variants. The code, the command-line interface, the database values and
+> the split file `routerfit.txt` keep the shorter name, because those artefacts are frozen and
+> renaming them would break reproducibility.
+
+Escalation is **per run**, between the filtered arms A3 and A4 (ADR-5 / DEC-010). An L2-regularised
 logistic regression predicts `p̂ = P(the cheap answer is step-exact correct)`, and the rule is
 **escalate to the strong arm iff `p̂ < τ`**.
 
-Two routers differ in what they may look at, which is what makes their cost models differ:
+Two escalation policies differ in what they may look at, which is what makes their cost models
+differ:
 
-| signal | pre-router | cascade |
+| signal | pre-call | post-call (cascade) |
 |---|---|---|
 | scorer softmax top-1 probability, margin (top1 − top2), entropy | ✅ | ✅ |
 | run length, number of agents | ✅ | ✅ |
@@ -331,20 +338,20 @@ Two routers differ in what they may look at, which is what makes their cost mode
 | cheap self-reported confidence | — | ✅ |
 | cheap abstained / invalid JSON | — | ✅ (forces escalation) |
 
-The **pre-router** may only use what is known before paying for the cheap call, so it can skip
-that call; its cost is `cost(A3)` when it keeps and `cost(A4)` when it escalates. The **cascade**
-has already paid for the cheap call, so its cost is `cost(A3)` always, **plus** `cost(A4)` when it
-escalates.
+The **pre-call escalation policy** may only use what is known before paying for the cheap call, so
+it can skip that call; its cost is `cost(A3)` when it keeps and `cost(A4)` when it escalates. The
+**post-call (cascade) escalation policy** has already paid for the cheap call, so its cost is
+`cost(A3)` always, **plus** `cost(A4)` when it escalates.
 
-Both models are fitted on the 100-trace router-fit set with **5-fold cross-fitting**, so every
+Both models are fitted on the 100-trace calibration set (router-fit) with **5-fold cross-fitting**, so every
 trace's `p̂` is out-of-fold and the τ sweep never sees an in-fold probability. τ is swept from 0
 to 1 in steps of 0.01 **offline**, with no API call: all four arms are stored in advance, so every
 curve point is a re-reading of answers already paid for. The operating point is the **cheapest τ
 whose validation step accuracy is at least 90% of A4's**, and it is then **frozen and applied
 unchanged** to the test sets.
 
-Four reference routers bracket the result (§4.4): always-cheap, always-strong, an **oracle**
-that escalates exactly when the cheap answer is wrong, and a **random router at a matched
+Four reference policies bracket the result (§4.4): always-cheap, always-strong, an **oracle**
+that escalates exactly when the cheap answer is wrong, and a **random policy at a matched
 escalation rate** averaged over 1,000 draws.
 
 ### 3.7 Cost ledger
@@ -365,7 +372,7 @@ it is sent (DEC-004).
 As in §3.1. All numbers reported in this draft are on `val` (915 Who&When Pro runs) or `routerfit`
 (100 runs drawn from `val`). `testA` (all 184 Who&When runs), `testB` (120 Who&When Pro
 multi-agent runs) and the 943-run Who&When Pro `test` split are **untouched**: DEC-060 forbids any
-metric on them until the router is frozen, and the scorer's evaluation code raises an exception
+metric on them until the escalation policy is frozen, and the scorer's evaluation code raises an exception
 rather than scoring a test split.
 
 ### 4.2 Baselines
@@ -404,18 +411,18 @@ define the cue's surface form, the window it is measured over, or the decision r
 detector from that description would mean inventing a method and attributing it to [21]. It is
 recorded as pending until that paper itself is read.
 
-### 4.4 The reference routers
+### 4.4 The reference escalation policies
 
-Following [28], the routing result is reported against four references rather than against
+Following [28], the escalation result is reported against four references rather than against
 always-cheap alone:
 
 - **always-cheap** — never escalate; the accuracy floor and the cheapest point.
-- **always-strong** — always escalate; the point routing must be non-inferior to.
-- **oracle router** — escalate exactly when the cheap answer is wrong. It needs the label, so it
+- **always-strong** — always escalate; the point the escalation policy must be non-inferior to.
+- **oracle policy** — escalate exactly when the cheap answer is wrong. It needs the label, so it
   is unreachable; its accuracy is `cheap OR strong`, which can exceed always-strong whenever the
   cheap model gets a run the strong model misses.
-- **random router at a matched rate** — escalate a uniformly random share of runs equal to the
-  measured escalation rate, averaged over 1,000 draws. A router that does not beat this has spent
+- **random policy at a matched rate** — escalate a uniformly random share of runs equal to the
+  measured escalation rate, averaged over 1,000 draws. A policy that does not beat this has spent
   money without learning anything.
 
 ### 4.5 Metrics and confidence intervals
@@ -428,7 +435,7 @@ escalation rate.
 Metrics are computed **per run and then averaged over runs**, with a **percentile bootstrap 95%
 CI resampling runs** (10,000 resamples, seed 42) — runs, because a run is the unit of the research
 question (DEC-025). Paired comparisons use an exact **McNemar** test with **Holm** correction over
-a family of comparisons declared in advance: each router variant against always-strong and against
+a family of comparisons declared in advance: each escalation-policy variant against always-strong and against
 always-cheap. The bootstrap of a difference resamples the two systems with the **same** run
 indices, since both answered the same runs. A run whose label cannot be resolved to a step is
 excluded from training and counted as wrong for every system, so no method can profit from it.
@@ -440,8 +447,8 @@ are present without reading a label.
 
 ### 4.6 Pre-registered non-inferiority test
 
-Fixed before any test data was seen: the router is **non-inferior** to always-strong if the
-**lower bound of the 95% CI on Δ (router − strong) step accuracy is above −5 points** on the
+Fixed before any test data was seen: the escalation policy is **non-inferior** to always-strong
+if the **lower bound of the 95% CI on Δ (policy − strong) step accuracy is above −5 points** on the
 pooled test set, at **no more than 50% of always-strong's cost**. With n = 184 on Who&When only
 differences of roughly 6–11 points are detectable, which is precisely why the margin, the test and
 the correction were fixed in advance rather than chosen after the fact.
@@ -464,11 +471,11 @@ direction that matters.
 
 ## 5. Results
 
-> **Only RQ1 validation results and the router-fit headroom analysis exist. Everything else is a
+> **Only RQ1 validation results and the calibration-set headroom analysis exist. Everything else is a
 > placeholder.** Every table below carries its **set** and its **status** in the subsection
 > heading. §5.1 is validation, in-domain. §5.2 is validation and train (plus the input-side counts
-> for every other split). §5.3 is router-fit only and exploratory, with no τ frozen. **§5.4–§5.6
-> are placeholders and will stay placeholders until after the router freeze of 7 Feb 2027
+> for every other split). §5.3 is calibration-set only and exploratory, with no τ frozen. **§5.4–§5.6
+> are placeholders and will stay placeholders until after the escalation-policy freeze of 7 Feb 2027
 > (DEC-060): no test-set number appears anywhere in this draft.**
 
 ### 5.1 RQ1 — step scorer and cue-controlled baselines (**validation, in-domain**)
@@ -527,7 +534,7 @@ Three readings, all of which must appear beside any quotation of the 84.6%:
 3. **Position alone is strong on this benchmark, in one direction.** always-last reaches 36.3 and
    always-first 0.0, because the Who&When Pro label prior sits at relative position 0.975.
 
-On the 100-run router-fit set the same ordering holds with wider intervals: full scorer
+On the 100-run calibration set (router-fit) the same ordering holds with wider intervals: full scorer
 85.0 [78.0, 92.0], TF-IDF 81.0 [73.0, 88.0], text-free 65.0 [56.0, 74.0], always-last
 21.0 [13.0, 29.0].
 
@@ -571,7 +578,7 @@ a test-set metric, and not knowing would have been the worse failure (§4.3).
 **Both test sets are clean, and by construction rather than by luck.** Test A is Who&When, a
 different dataset with natural failures and no injection harness at all. Test B is the Who&When Pro
 **multi-agent** sample, and every `debate` and `dylan` run in the corpus is single-agent (445 and
-152 runs), so the only two affected frameworks are structurally excluded from Test B, router-fit
+152 runs), so the only two affected frameworks are structurally excluded from Test B, the calibration set
 and prompt-dev. **The leak touches training and validation data only, and no headline test number
 in this paper can be contaminated by it.**
 
@@ -595,33 +602,34 @@ that no test set has and that is not inflating the validation numbers either. We
 columns instead, which costs nothing and is checkable by re-running the scan. §7 states what
 follows for every number in this paper.
 
-### 5.3 Headroom for routing (**router-fit only, leak-free, exploratory, not frozen**)
+### 5.3 Headroom for escalation (**calibration set only, leak-free, exploratory, not frozen**)
 
-Router-fit, 100 runs, cheap arm seed 0 against the strong arm, priced at ledger list prices.
-Source: `reports/router_headroom.md`. **All 100 router-fit runs are leak-free** (§5.2), so this
-table has no second column — the all-runs and leak-free figures are the same numbers.
+The calibration set (router-fit), 100 runs, cheap arm seed 0 against the strong arm, priced at
+ledger list prices. Source: `reports/router_headroom.md`. **All 100 calibration-set runs are
+leak-free** (§5.2), so this table has no second column — the all-runs and leak-free figures are
+the same numbers.
 
 ‡ **"Leak-free" means free of the `is_injected` / `is_replayed` marker only.** A second, weaker leak is known and **not** covered by that flag — the trace harness writes *"Repetitive loop: repeating …"* into the observation text — so those runs are counted as leak-free here: **5 of 839 decisive leak-free validation steps (0.6%) against 0 of 5,453 others, and both test sets are unaffected** (§7, limitation 3a; `reports/rq1_surface_cues.md`).
 **Exploratory: no τ is frozen and these are the full-log arms A1/A2, not the filtered A3/A4 the
-router design routes between. Nothing here is a test-set result.**
+escalation policy chooses between. Nothing here is a test-set result.**
 
-| router | step accuracy | escalation rate | $ / run | % of always-strong cost |
+| policy | step accuracy | escalation rate | $ / run | % of always-strong cost |
 |---|---|---:|---:|---:|
-| always-cheap | 76.0 [67.0, 84.0] | 0% | $0.000809 | 12.7% |
+| always-cheap | 76.0 [67.0, 84.0] | 0% | $0.000848 | 13.3% |
 | always-strong | 85.0 [78.0, 92.0] | 100% | $0.006368 | 100.0% |
-| oracle router | 91.0 [85.0, 96.0] | 24% | $0.002143 | 33.7% |
-| random router @ 24% | 78.0 [70.7, 85.1] | 24% | $0.002143 | 33.7% |
+| oracle policy | 91.0 [85.0, 96.0] | 24% | $0.002173 | 34.1% |
+| random policy @ 24% | 78.0 [70.7, 85.1] | 24% | $0.002173 | 34.1% |
 
-The strong model costs **7.9×** the cheap one per run, and the gap routing has to work with is
-**9.0 points**. The oracle reaches 91.0% at 33.7% of always-strong cost — 6.0 points *above*
+The strong model costs **7.5×** the cheap one per run, and the gap escalation has to work with is
+**9.0 points**. The oracle reaches 91.0% at 34.1% of always-strong cost — 6.0 points *above*
 always-strong, because the cheap model gets some runs the strong model misses. At n = 100 the
-oracle's and the random control's intervals overlap, so router-fit alone cannot separate a good
-router from a lucky one; the exploratory fits land inside the random control's interval and are
-reported as *no evidence that the signals work*.
+oracle's and the random control's intervals overlap, so the calibration set alone cannot separate
+a good policy from a lucky one; the exploratory fits land inside the random control's interval and
+are reported as *no evidence that the signals work*.
 
-### 5.4 RQ2 — cost–accuracy curve and routing result
+### 5.4 RQ2 — cost–accuracy curve and escalation result
 
-*[PLACEHOLDER — after the router freeze of 7 Feb 2027. Must contain: the cost–accuracy curve on
+*[PLACEHOLDER — after the escalation-policy freeze of 7 Feb 2027. Must contain: the cost–accuracy curve on
 Test A and Test B with the frozen τ marked; the headline table of cost as a percentage of
 always-strong with Δ step accuracy and its CI; the McNemar results with Holm correction; and the
 non-inferiority verdict from §4.6, whichever way it goes.]*
@@ -715,7 +723,7 @@ number in §5.1 is labelled in-domain.
 text on 8.2% of validation runs, always on the labelled step. Three things follow. (a) Up to 8.2
 points of the scorer's validation recall@1 is attributable to one string. (b) **The LLM arms are
 affected too**, because they are shown step content verbatim: a cheap-arm or strong-arm answer on
-an affected run may be a read rather than a diagnosis. (c) Router-fit is clean (0 of 100), which
+an affected run may be a read rather than a diagnosis. (c) The calibration set is clean (0 of 100), which
 is luck of sampling, not a property of that set. We did not strip the flag, because doing so would
 change the text a frozen prompt renders and invalidate completed, paid-for runs; the correct fix
 and the decision about it are outstanding.
@@ -772,7 +780,7 @@ from "this particular pair has this particular gap". A second cheap model is the
 check a reviewer will ask for, and we do not have one.
 
 **8. Small evaluation sets and a single label per run.** Test A is 184 runs, Test B is 120, and
-router-fit is 100, so only differences of roughly 6–11 points are detectable. MP-Bench [7] found
+the calibration set is 100, so only differences of roughly 6–11 points are detectable. MP-Bench [7] found
 that three experts agree on the failing step only 16.2% of the time, so exact-step accuracy against
 one label is a lower bound on any method's usefulness — including every number in §6.
 
@@ -834,7 +842,7 @@ writing: **USD 3.32 of 20**, reconciled against the provider's batch pricing to 
 
 **Pre-registration.** The statistics protocol (§4.5), the non-inferiority margin (§4.6), the
 operating-point rule (§3.6) and the decision to withhold all test-set metrics until after the
-router freeze (DEC-060) were all fixed in `docs/decisions.md` before any test set was touched, and
+escalation-policy freeze (DEC-060) were all fixed in `docs/decisions.md` before any test set was touched, and
 each is dated in that file's git history.
 
 ---

@@ -1,6 +1,6 @@
 # Prompt iteration (M2 part 2)
 
-Re-ran on 2026-12-17 10:27 UTC with DEC-064 to DEC-067 in place.
+Re-ran on 2026-12-17 14:43 UTC with DEC-064 to DEC-067 in place.
 
 **No prompt was frozen and `prompts/diagnoser_v0.md` was not edited.** Every change between the M1 pilot and this run is infrastructure, not prompt text:
 
@@ -40,7 +40,7 @@ Turnaround is wall-clock from submit to the batch ending. The Batches API promis
 
 ## 1a-leak. The `is_injected` marker on prompt-dev (DEC-072)
 
-DEC-072 requires every affected metric to be reported twice, on all runs and on leak-free runs only. **No metric in this report is affected: all 30 prompt-dev traces are leak-free** (`runs.leak_marker = 0`), so there is no second column to print and the numbers below stand as they are. The check is recorded rather than assumed — re-run it with `agentdoctor leak-scan`. The two frameworks that carry the marker, `debate` and `dylan`, are never multi-agent in Who&When Pro, which is why they cannot reach this sample, Test B or router-fit.
+DEC-072 requires every affected metric to be reported twice, on all runs and on leak-free runs only. **No metric in this report is affected: all 30 prompt-dev traces are leak-free** (`runs.leak_marker = 0`), so there is no second column to print and the numbers below stand as they are. The check is recorded rather than assumed — re-run it with `agentdoctor leak-scan`. The two frameworks that carry the marker, `debate` and `dylan`, are never multi-agent in Who&When Pro, which is why they cannot reach this sample, Test B or the calibration set (router-fit).
 
 † **"Leak-free" means free of the `is_injected` / `is_replayed` marker only.** A second, weaker leak is known and **not** covered by `runs.leak_marker`: the trace harness writes *"Repetitive loop: repeating …"* into the observation text, so those runs are counted as leak-free above — **5 of 839 decisive leak-free validation steps (0.6%) against 0 of 5,453 others, and both test sets are unaffected** (`reports/rq1_surface_cues.md`). Scheduled for the M4 leak-free refit (Q-N), flagged rather than changed here.
 
@@ -60,7 +60,7 @@ The same metrics, split by whether that run's prompt had to be trimmed to the to
 - **A1:** 2 trimmed against 28 untrimmed; step-exact 50.0 [0.0, 100.0] against 67.9 [50.0, 85.7], a difference of -17.9 points. **2 runs cannot measure an effect of that size** — the confidence intervals overlap almost completely — so read this as a check that trimming did not break anything obvious, not as evidence that it is free.
 - **A2:** 2 trimmed against 28 untrimmed; step-exact 50.0 [0.0, 100.0] against 82.1 [67.9, 96.4], a difference of -32.1 points. **2 runs cannot measure an effect of that size** — the confidence intervals overlap almost completely — so read this as a check that trimming did not break anything obvious, not as evidence that it is free.
 
-The honest version of this question needs Test A, where 37 of 184 prompts (20%) are trimmed. That run is a test set, so under DEC-060 its metrics stay uncomputed until after the router freeze.
+The honest version of this question needs Test A, where 37 of 184 prompts (20%) are trimmed. That run is a test set, so under DEC-060 its metrics stay uncomputed until after the escalation-policy freeze.
 
 ## 2. Call outcomes by error type
 

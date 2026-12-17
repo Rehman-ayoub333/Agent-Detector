@@ -276,7 +276,7 @@ def trimmed_breakdown(summaries: dict[str, ArmSummary]) -> list[str]:
         "numbers below stand as they are. The check is recorded rather than assumed — re-run it "
         "with `agentdoctor leak-scan`. The two frameworks that carry the marker, `debate` and "
         "`dylan`, are never multi-agent in Who&When Pro, which is why they cannot reach this "
-        "sample, Test B or router-fit."
+        "sample, Test B or the calibration set (router-fit)."
     )
     add("")
     add(LEAK_FOOTNOTE)
@@ -348,7 +348,7 @@ def _trim_effect_notes(summaries: dict[str, ArmSummary]) -> list[str]:
     out.append(
         "The honest version of this question needs Test A, where 37 of 184 prompts (20%) are "
         "trimmed. That run is a test set, so under DEC-060 its metrics stay uncomputed until "
-        "after the router freeze."
+        "after the escalation-policy freeze."
     )
     out.append("")
     return out

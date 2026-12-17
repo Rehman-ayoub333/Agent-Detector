@@ -5,10 +5,10 @@ cannot be read at all:
 
 * **always-cheap** — never escalate. The floor, and the cheapest point on the curve.
 * **always-strong** — always escalate. The accuracy ceiling, and the most expensive point.
-* **oracle router** — escalate exactly when the cheap answer is wrong. The upper bound on what any
+* **oracle policy** — escalate exactly when the cheap answer is wrong. The upper bound on what any
   router could achieve from the same two arms. Its accuracy is `cheap OR strong`, which is **above
   always-strong** whenever the cheap arm gets something the strong arm misses.
-* **random router at a matched rate** — escalate a uniformly random share of runs, averaged over
+* **random policy at a matched rate** — escalate a uniformly random share of runs, averaged over
   1,000 draws. This is the control that matters: a router that does not beat random at its own
   escalation rate has learned nothing, it has merely spent money.
 
@@ -100,7 +100,7 @@ def oracle_router(
         else np.where(escalate, cost.strong_usd, cost.cheap_usd)
     )
     return ReferencePoint(
-        name="oracle router",
+        name="oracle policy",
         accuracy=_interval(correct.astype(np.float64), resamples=resamples, seed=seed),
         escalation_rate=float(escalate.mean()),
         cost_per_run=float(per_run.mean()),
@@ -131,7 +131,7 @@ def random_router(
     n = len(cheap)
     if n == 0:
         return ReferencePoint(
-            name=f"random router @ {rate:.0%}",
+            name=f"random policy @ {rate:.0%}",
             accuracy=bootstrap_ci([]),
             escalation_rate=rate,
             cost_per_run=0.0,
@@ -154,7 +154,7 @@ def random_router(
         else cost.cheap_usd * (1 - realised) + cost.strong_usd * realised
     )
     return ReferencePoint(
-        name=f"random router @ {realised:.0%}",
+        name=f"random policy @ {realised:.0%}",
         accuracy=_interval(per_run_hits, resamples=resamples, seed=seed),
         escalation_rate=realised,
         cost_per_run=float(per_run_cost),

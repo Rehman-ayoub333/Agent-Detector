@@ -1,4 +1,6 @@
-"""Headroom table and an exploratory router fit on router-fit (M3 prep, nothing frozen).
+"""Headroom table and an exploratory escalation-policy fit on the calibration set (router-fit).
+
+M3 prep; nothing frozen.
 
 What this does and does not do:
 
@@ -8,7 +10,7 @@ What this does and does not do:
 * **Does** fit the pre-router and cascade escalation models with 5-fold cross-fitting and sweep τ,
   **labelled exploratory**, to see whether the signals carry anything at all.
 * **Does not** freeze τ, write to `configs/frozen.yaml`, touch a test set, or make a single API
-  call. The router freeze is the 7 Feb 2027 gate (DEC-045) and is Rehman's.
+  call. The escalation-policy freeze is the 7 Feb 2027 gate (DEC-045) and is Rehman's.
 
 These are the **full-log** arms A1/A2, not the filtered A3/A4 the frozen router design routes
 between, because A3/A4 do not exist yet — the filtered view needs the cheap arm to finish. 04
@@ -120,7 +122,7 @@ def _answers(conn, run_ids: tuple[str, ...], system: str, seed: int | None):
 
 
 def cheap_answers(conn, run_ids: tuple[str, ...], *, seed: int = CHEAP_SEED):
-    """The cheap arm's answers as the router sees them, scored against the labels."""
+    """The cheap arm's answers as the escalation policy sees them, scored against the labels."""
     out: dict[str, CheapAnswer] = {}
     for row in _answers(conn, run_ids, CHEAP_ARM, seed):
         abstained = bool(row["abstain"])
@@ -164,7 +166,7 @@ def run_router_headroom(
     resamples: int = 10_000,
     seed: int = 42,
 ) -> RouterRun:
-    """Build the headroom table and the exploratory router fit on router-fit."""
+    """Build the headroom table and the exploratory policy fit on the calibration set."""
     from agentdoctor.baselines.run_baselines import load_runs_for_set
     from agentdoctor.data.splits import read_split
 
@@ -251,12 +253,14 @@ def render_report(result: RouterRun) -> str:
     stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     cost = result.cost or CostModel(0.0, 0.0)
     lines = [
-        "# Router headroom on router-fit (M3 prep) — **exploratory, not frozen**",
+        "# Escalation headroom on the calibration set (router-fit) — "
+        "**exploratory, not frozen**",
         "",
         f"Generated {stamp} · `agentdoctor router headroom` · **$0.00, no API call**.",
         "",
         "> **Nothing in this report is frozen.** No τ is written to `configs/frozen.yaml`, no "
-        "test set is touched (DEC-060), and the router freeze remains the 7 Feb 2027 gate "
+        "test set is touched (DEC-060), and the escalation-policy freeze remains the 7 Feb 2027 "
+        "gate "
         "(DEC-045, ADR-5). Every number is on `routerfit` and is reused from predictions that "
         "were already paid for.",
         "",
@@ -266,7 +270,8 @@ def render_report(result: RouterRun) -> str:
         "",
         "## 1. What this is built from",
         "",
-        f"- **{result.n_runs} router-fit runs** with both a cheap (`{CHEAP_ARM}`, seed "
+        f"- **{result.n_runs} calibration-set (router-fit) runs** with both a cheap "
+        f"(`{CHEAP_ARM}`, seed "
         f"{CHEAP_SEED}) and a strong (`{STRONG_ARM}`) answer stored.",
         f"- **Cheap arm: {result.cheap_correct.sum()} of {result.n_runs} step-exact** "
         f"({result.cheap_correct.mean():.1%}), with {result.n_cheap_abstain} abstention(s).",
@@ -280,7 +285,7 @@ def render_report(result: RouterRun) -> str:
         "Step-exact accuracy with a percentile bootstrap 95% CI over runs "
         "(DEC-025, 10,000 resamples). Cost is the mean list price per run.",
         "",
-        "| router | step accuracy | escalation rate | $ / run | % of always-strong cost | what it "
+        "| policy | step accuracy | escalation rate | $ / run | % of always-strong cost | what it "
         "is |",
         "|---|---|---:|---:|---:|---|",
     ]
@@ -297,7 +302,7 @@ def render_report(result: RouterRun) -> str:
 
     lines += ["", *_headroom_reading(result), "", *_exploratory_section(result)]
     lines += [
-        "## 5. What is still missing before the router can be fitted for real",
+        "## 5. What is still missing before the escalation policy can be fitted for real",
         "",
         "1. **A3 and A4** — the filtered-view arms the frozen design actually routes between. "
         "They need the cheap arm to finish (est. 11-12 Jan 2027) and a strong filtered run.",
@@ -319,9 +324,9 @@ def _headroom_reading(result: RouterRun) -> list[str]:
     by_name = {ref.name: ref for ref in result.references}
     cheap = by_name.get("always-cheap")
     strong = by_name.get("always-strong")
-    oracle = by_name.get("oracle router")
+    oracle = by_name.get("oracle policy")
     random_ref = next(
-        (ref for ref in result.references if ref.name.startswith("random router")), None
+        (ref for ref in result.references if ref.name.startswith("random policy")), None
     )
     if not (cheap and strong and oracle and random_ref):
         return ["### Reading", "", "Not all four references were built."]
@@ -338,23 +343,24 @@ def _headroom_reading(result: RouterRun) -> list[str]:
         f"{oracle.cost_percent_of(strong):.1f}% of always-strong cost**, escalating "
         f"{oracle.escalation_rate:.0%} of runs — "
         f"{oracle_gain:+.1f} points *above* always-strong, because the cheap arm gets some runs "
-        "the strong arm misses. A real router cannot reach this; it is the ceiling.",
+        "the strong arm misses. A real policy cannot reach this; it is the ceiling.",
         f"- **Random at the same {random_ref.escalation_rate:.0%} rate reaches "
-        f"{random_ref.accuracy.as_percent()}.** A fitted router must beat *this*, not "
+        f"{random_ref.accuracy.as_percent()}.** A fitted policy must beat *this*, not "
         "always-cheap, or it has spent money to learn nothing (arXiv:2610.07354).",
     ]
     if oracle.accuracy.low <= random_ref.accuracy.high:
         lines.append(
             "- ⚠️ **The oracle's and the random control's intervals overlap at n = "
-            f"{result.n_runs}**, so router-fit alone cannot separate a good router from a lucky "
-            "one. ADR-5's revisit trigger (val CI width > 20 points → grow router-fit to 150) is "
+            f"{result.n_runs}**, so the calibration set alone cannot separate a good policy from a "
+            "lucky one. ADR-5's revisit trigger (val CI width > 20 points → grow the "
+            "calibration set to 150) is "
             "the relevant rule, and this is evidence for it."
         )
     return lines
 
 
 def _target_caveat(result: RouterRun) -> list[str]:
-    """How much of "target met" is the router, and how much is the cheap arm already being close.
+    """How much of "target met" is the policy, and how much is the cheap arm already being close.
 
     The 90%-of-strong rule can be satisfied by escalating almost nothing when the cheap arm is
     already near the strong arm, which is exactly the situation here. Saying "yes" without this
@@ -363,13 +369,13 @@ def _target_caveat(result: RouterRun) -> list[str]:
     by_name = {ref.name: ref for ref in result.references}
     cheap = by_name.get("always-cheap")
     random_ref = next(
-        (ref for ref in result.references if ref.name.startswith("random router")), None
+        (ref for ref in result.references if ref.name.startswith("random policy")), None
     )
     if cheap is None or not result.operating:
         return []
 
     cheap_point = cheap.accuracy.point
-    lines = ["### How much of that is the router?", ""]
+    lines = ["### How much of that is the escalation policy?", ""]
     for router, operating in result.operating.items():
         point = operating.point
         if point is None:
@@ -379,7 +385,7 @@ def _target_caveat(result: RouterRun) -> list[str]:
         lines.append(
             f"- **{router}**: the 90%-of-strong bar is "
             f"{operating.target_accuracy:.1%}, and **always-cheap alone already reaches "
-            f"{share:.1%} of it** ({cheap_point:.1%}). This router clears the bar by escalating "
+            f"{share:.1%} of it** ({cheap_point:.1%}). This policy clears the bar by escalating "
             f"{point.escalation_rate:.0%} of runs for **{gain:+.1f} points** over always-cheap. "
             "So the rule is satisfied, but almost all of the accuracy is the cheap arm's, not the "
             "routing."
@@ -407,11 +413,11 @@ def _exploratory_section(result: RouterRun) -> list[str]:
     ]
     if not result.models:
         for router, reason in result.skipped.items():
-            lines += [f"- **{router} router: not fitted.** {reason}", ""]
+            lines += [f"- **{router} policy: not fitted.** {reason}", ""]
         return lines
 
     lines += [
-        "| router | signals | τ | escalation rate | step accuracy | $ / run | target met? |",
+        "| policy | signals | τ | escalation rate | step accuracy | $ / run | target met? |",
         "|---|---:|---:|---:|---|---:|---|",
     ]
     for router, operating in result.operating.items():

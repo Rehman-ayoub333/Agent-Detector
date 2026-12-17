@@ -51,7 +51,9 @@ paying 8× bought nothing. On other traces only the strong one is correct.
 
 > **The whole project is one question: when is the cheap model enough?**
 > If we can tell in advance which traces are easy, we send those to the cheap model and only pay
-> for the strong model on the hard ones. That decision-maker is called the **router**.
+> for the strong model on the hard ones. That decision-maker is called the
+> **escalation policy**. (ML papers call this a *router* [RouteLLM]; it is a software decision
+> rule, not a network device. Our code and commands still use the short name `router`.)
 
 Two more words you will see:
 
@@ -98,7 +100,8 @@ Rehman will send you one file: **`umair_error_analysis.csv`**. Open it in Excel 
 - **12** — **both models were wrong**. Still useful: these may be traces where even the dataset's
   own answer is arguable. (`strong_correct = no`)
 
-They come from two small sets called **router-fit** (100 traces) and **prompt-dev** (30 traces).
+They come from two small sets: the **calibration set (router-fit)** (100 traces) and **prompt-dev**
+(30 traces).
 **No trace from the test sets is in the file**, and the program that writes it refuses to run if
 one ever gets in. That is a rule of the project: nobody, including us, looks at test answers
 before the final evaluation.
@@ -149,7 +152,8 @@ and we will add it.
 **Two things that help the paper a lot**, if you have time:
 
 - Mark rows where the **cheap model was confident and wrong** (`cheap_confidence` of 0.8 or more
-  and the answer is wrong). The router has to catch exactly these, and they are the hardest.
+  and the answer is wrong). The escalation policy has to catch exactly these, and they are the
+  hardest.
 - Mark rows where you think **the dataset's own answer is questionable**. Say so plainly. An
   honest "I think the label is wrong here" is worth more than a forced category.
 

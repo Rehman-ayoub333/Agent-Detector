@@ -6,11 +6,12 @@ The order matters and is enforced:
 2. train LogReg and sweep the ranker — **train split only**
 3. evaluate on **val only**, next to B0 and B0r (DEC-060 blocks test sets)
 4. apply the 04 §2.6 gate and **stop if it fails** — DEC-031's fallback is Rehman's call
-5. score every run into `step_scores`, including Who&When, because the router needs the signal
+5. score every run into `step_scores`, including Who&When, because the escalation policy needs
+   the signal
 6. write `reports/scorer_v1.md`
 
 Step 5 scoring every split is not a contradiction of step 3: storing a score is not measuring
-accuracy. DEC-060 forbids the *metric*, not the signal the router is built on.
+accuracy. DEC-060 forbids the *metric*, not the signal the escalation policy is built on.
 """
 
 from __future__ import annotations
@@ -198,7 +199,7 @@ def run_scorer_v1(
         )
         return result
 
-    # ---- 5. score every split, including Who&When (the router needs the signal)
+    # ---- 5. score every split, including Who&When (the escalation policy needs the signal)
     with db.open_db(db_path) as conn:
         for split in SCORED_SPLITS:
             frame = tables.get(split)
@@ -527,7 +528,8 @@ def render_report(result: ScorerRun) -> str:
     add(
         "**No API calls and no cost.** Every number here is on the **validation** split: DEC-060 "
         "forbids computing a scorer metric on `testA`, `testB` or the WWP `test` split until the "
-        "results phase, after the router freeze, and `guard_against_test_sets` enforces that in "
+        "results phase, after the escalation-policy freeze, and `guard_against_test_sets` "
+        "enforces that in "
         "code."
     )
     add("")
@@ -643,7 +645,7 @@ def render_report(result: ScorerRun) -> str:
             add("")
             add(
                 "That is precisely why DEC-060 holds the test-set numbers back until after the "
-                "router freeze: a recall@3 of "
+                "escalation-policy freeze: a recall@3 of "
                 f"{gate.recall_at_3:.0%} here is **not** evidence the scorer will narrow down a "
                 "natural failure. The honest claim available today is the *relative* one — the "
                 f"ranker beats a position prior by {gate.recall_margin:+.0f} points on in-domain "
@@ -758,7 +760,8 @@ def render_report(result: ScorerRun) -> str:
         ) + ".")
         add("")
         add(
-            "Who&When is scored too, because the router needs the signal on every set it will "
+            "Who&When is scored too, because the escalation policy needs the signal on every set "
+            "it will "
             "route. Storing a score is not measuring accuracy, so this does not breach DEC-060."
         )
     add("")
