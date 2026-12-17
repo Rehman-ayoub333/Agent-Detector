@@ -39,13 +39,12 @@ also not very good at it yet. On Who&When [1], the first failure-attribution ben
 reported exact-step accuracy is about 50–55% [8, 9], and the methods that reach it do so by
 spending more LLM calls, not fewer.
 
-There is an obvious engineering response, and as far as we can tell nobody has studied it: **send
-the easy failures to a cheap model and escalate only the hard ones to a strong model.** Model
-routing is well studied for general queries [25, 26] and for *running* agent tasks [27], but not
-for *diagnosing* them. The cost-aware attribution papers that do exist use one judge per run
-[17, 18] or cascade *stages* rather than *models* [19]. To our knowledge, no published study routes
-between a cheap and a strong judge for failure attribution and reports the result as accuracy per
-dollar.
+One response follows directly from this: **send the easy failures to a cheap model and escalate
+only the hard ones to a strong model.** Model routing is established for general queries [25, 26]
+and for *running* agent tasks [27], but not for *diagnosing* them. The cost-aware attribution
+papers that exist use one judge per run [17, 18] or cascade *stages* rather than *models* [19]. To
+our knowledge, no published study routes between a cheap and a strong judge for failure
+attribution and reports the result as accuracy per dollar.
 
 ### 1.1 The gap
 
@@ -76,8 +75,10 @@ attribution.* Three further weaknesses in current evaluation shape our design:
    validation.
 3. **A label leak in Who&When Pro.** The literal string `'is_injected': True` appears inside the
    step text of 9.6% of our train split and 8.2% of our validation split, always on the labelled
-   step. This is not a stylistic cue; it is the ground truth inside the model's input. We
-   quantify it and report what it does and does not explain (§4.4, §7).
+   step. This is not a stylistic cue; it is the ground truth inside the model's input. We quantify
+   it, report what it does and does not explain (§5.2, §7), and name a second and weaker
+   instance of the same kind — a fault annotation written into the trace by the generator — that
+   our flag does not cover (§7, limitation 3a).
 4. **Full cost accounting under a hard budget.** Every API call is logged with tokens, list price
    and billed amount, and the total is capped at USD 20 in code. The study is reproducible by
    anyone with the same budget.
@@ -108,7 +109,7 @@ Agentic AI*) scales this up to 12,326 failed runs built by replaying a successfu
 injecting a fault, across 3 modalities, 26 benchmarks, 15 frameworks and 18 error modes. Best
 reported step accuracy reaches 73.9% on the text subset, while error-mode macro-F1 is only 22.2%.
 Its faults are injected rather than natural, and [21] shows its labels are partly guessable from
-surface cues — a limitation we confirm and extend in §4.4.
+surface cues — a limitation we confirm and extend in §5.2.
 
 **TraceElephant** [3] (ACL 2026) contributes 220 failures with full execution context — inputs,
 configs, tool logs and a replayable environment — and reports that full traces raise agent
@@ -270,6 +271,11 @@ The filtered view itself (DEC-011) is the task, the agent list, step 1, the top-
 each with their ±1 neighbours, and the final step. Omitted spans are replaced by a marker line,
 and **steps keep their original indices**, so an answer is always in original step numbers.
 
+How much this actually removes from the prompt is a measured quantity and not an assumption: on a
+benchmark whose median trace is 6 steps, the shape above keeps almost every step, and what remains
+is dominated by the fixed cost of the instructions and the few-shot block. The measurement, per
+dataset, is in `reports/m3_readiness.md`, and §7 states the consequence for the cost claim.
+
 ### 3.4 Prompt, cap and trimming
 
 Both LLM arms receive the **same prompt**, so RQ2 compares models and not prompts. The prompt asks
@@ -387,7 +393,7 @@ anything about RQ1 (DEC-071):
    and step-kind features and dropping all 30 features computed from the step's own text (the
    length/hedging/negation counts, the three regex rules, the four cosines and the 16 PCA
    components). Whatever recall survives this is not cue reading.
-4. A **label-leak detector**, described in §4.4.
+4. A **label-leak detector**, described in §5.2.
 
 Every baseline is expressed as a *ranking* over the run's steps and measured with the same
 `recall@k` code and the same bootstrap CI as the scorer, so the rows are comparable.
@@ -422,8 +428,15 @@ escalation rate.
 Metrics are computed **per run and then averaged over runs**, with a **percentile bootstrap 95%
 CI resampling runs** (10,000 resamples, seed 42) — runs, because a run is the unit of the research
 question (DEC-025). Paired comparisons use an exact **McNemar** test with **Holm** correction over
-a family of comparisons declared in advance. A run whose label cannot be resolved to a step is
+a family of comparisons declared in advance: each router variant against always-strong and against
+always-cheap. The bootstrap of a difference resamples the two systems with the **same** run
+indices, since both answered the same runs. A run whose label cannot be resolved to a step is
 excluded from training and counted as wrong for every system, so no method can profit from it.
+
+The analysis is implemented and unit-tested on synthetic data **before** the test results exist
+(`src/agentdoctor/eval/analysis.py`), so the margin, the test, the correction and the comparison
+family are fixed in code rather than in prose. `agentdoctor analysis --dry` reports which inputs
+are present without reading a label.
 
 ### 4.6 Pre-registered non-inferiority test
 
@@ -439,9 +452,13 @@ Three seeds for the cheap arm, one for the strong arm (DEC-025, DEC-033). The st
 deterministic even at a fixed configuration, and with one seed we cannot separate its run-to-run
 variance from a real difference — stated as a limitation in §7 rather than worked around.
 
-**Total budget: USD 20, enforced in code.** Spend at the time of writing is **USD 3.32**, of which
-USD 3.10 is the strong arm (437 calls, Batch API) and USD 0.12 is the cheap arm's list price
-(183 calls, actually billed at USD 0 on the free tier).
+**Total budget: USD 20, enforced in code.** Almost all of the spend to date is the strong arm's
+batch calls; the cheap arm contributes a small fraction of it and the cap is nowhere near reached.
+The running total moves with each daily cheap-arm run, so the figure is not frozen in this draft:
+the ledger is the source, and `docs/PROGRESS.md` §6 carries the current total with its date. Both
+arms are counted at **list price** in the ledger's reported and billed columns alike, which means
+Groq's free tier is charged against the cap as though it were paid — conservative in the only
+direction that matters.
 
 ---
 
@@ -549,7 +566,7 @@ per-agent turn list that still carries the injection harness's own flags.
 
 Every split is listed, including the two test sets, because the flag is a **string match over text
 the model is shown and reads no label at all** — knowing whether an *input* is contaminated is not
-a test-set metric, and not knowing would have been the worse failure (§4.4).
+a test-set metric, and not knowing would have been the worse failure (§4.3).
 
 **Both test sets are clean, and by construction rather than by luck.** Test A is Who&When, a
 different dataset with natural failures and no injection harness at all. Test B is the Who&When Pro
@@ -723,6 +740,16 @@ leak-free subset over 5 validation runs would change a quantity §5.1, §5.2 and
 already carry, and the leak-free refit planned as a labelled diagnostic is where it belongs.
 Nothing in §5 is affected at the reported precision, and no test-set number can be affected,
 because both test sets are structurally free of the injection harness (§5.2).
+
+**3b. The filtered view is not a cost lever on this benchmark.** §3.3's filtered view was expected
+to remove a large share of the prompt. Measured per dataset (`reports/m3_readiness.md`), it removes
+little on Who&When Pro and more on Who&When, for a structural reason: where the median trace is
+six steps, DEC-011's shape — first step, top-`k` with both neighbours, last step — keeps almost
+everything, and the remainder is the instructions and the few-shot block, which the filter does not
+touch. Any cost result in this paper therefore has to come from **routing**, i.e. from not calling
+the strong model at all, and the filtered arms should be read as a published-baseline comparison
+(A4 is the DuoTrace-style baseline) rather than as our cost mechanism. We report it as a measured
+negative rather than leaving the earlier assumption in the method.
 
 **4. Trimming changes the question.** 20% of Test A prompts exceed the cheap provider's cap and
 have context removed before the model sees them. Every metric is reported split by trimmed and
