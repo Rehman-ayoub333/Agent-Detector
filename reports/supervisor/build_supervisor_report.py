@@ -11,8 +11,8 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table,
                                 TableStyle, KeepTogether)
 
 # ---------------------------------------------------------------- CONTENT
-REPORT_NO = 5
-REPORT_DATE = "16 December 2026 (evening)"
+REPORT_NO = 6
+REPORT_DATE = "17 December 2026"
 TITLE = ("AgentDoctor: When Is a Cheap Model Enough? Cost-Aware Escalation "
          "for Failure Attribution in LLM Multi-Agent Systems")
 AUTHOR = "Rehman Ayoub - BS Computer Science (Final Year), GCU Faisalabad"
@@ -22,7 +22,7 @@ SUMMARY = (
     "When a team of LLM agents fails a task, AgentDoctor finds which agent and "
     "which step caused the failure. A small LightGBM step scorer first ranks "
     "the steps, a cheap LLM (Groq gpt-oss-20b) judges the shortlisted steps, "
-    "and a router escalates only uncertain cases to a strong LLM (Claude "
+    "and an escalation policy (a software decision rule) sends only uncertain cases to a strong LLM (Claude "
     "Sonnet 5.5). The main question is how much accuracy is lost or gained "
     "for each dollar saved. The whole study runs on a hard API budget of "
     "USD 20, on a laptop with 8 GB RAM and no GPU.")
@@ -36,11 +36,11 @@ RQS = [
 PROGRESS = [  # milestone, weight, % done, note
     ("M1 Data, ledger, baselines", 10, 100, "Done 12 Dec (target 16 Dec)"),
     ("M2 Scorer + LLM arms", 15, 95, "Cheap arm on test sets daily (Test B 73/120), finish ~12 Jan"),
-    ("M3 Router", 15, 12, "Router module + headroom analysis built (not frozen)"), ("M4", 15, 0, ""), ("M5 Paper draft", 15, 9, "Results section started with validation and router-fit tables"),
+    ("M3 Escalation policy", 15, 20, "Policy module, filtered-view arms (A3/A4) and readiness plan built"), ("M4 Final runs + results", 15, 5, "Pre-registered analysis code built and tested"), ("M5 Paper draft", 15, 9, "Results section started with validation and router-fit tables"),
     ("M6", 10, 0, ""), ("M7", 10, 0, ""), ("M8", 10, 0, ""),
 ]
-OVERALL = "27.4%"
-PAPER_TRACK = "39.1%"
+OVERALL = "29.4%"
+PAPER_TRACK = "41.9%"
 
 DONE = [
     "Data pipeline, cost ledger and baselines built and tested (Milestone 1, four days early).",
@@ -49,18 +49,20 @@ DONE = [
     "Diagnosed provider limits exactly from error messages instead of guessing (Groq token limits, Gemini daily quota).",
     "Robustness checks on the scorer (length-only model, relative shortlist size, long-trace shift).",
     "Prompt frozen on 13 Dec 2026 (26 days before the deadline). Frozen files are hash-locked: any change stops the paid runs.",
-    "Strong arm run on all router-fit and test traces: 404 of 404 calls valid. Only predictions stored - no test scores computed yet, to avoid tuning on test data.",
+    "Strong arm run on all calibration and test traces: 404 of 404 calls valid. Only predictions stored - no test scores computed yet, to avoid tuning on test data.",
     "Cheap arm moved to a free-tier daily runner: resume-safe, stops at the daily quota, schedulable with Windows Task Scheduler. Day 1: 40 calls, 0 errors; router-fit 89/100 done, 1.1% abstain (limit 5%).",
     "Cost ledger audited: USD 3.10 strong-arm spend matches tokens x batch price to the cent.",
     "All design specs synchronised with decisions DEC-064 to DEC-070.",
-    "Router module built to the frozen design, with a headroom analysis: an ideal router reaches 91% at 34% of strong-model cost.",
+    "Escalation-policy module built to the frozen design, with a headroom analysis: ideal escalation reaches 91% at 34% of strong-model cost.",
     "Reviewer-proof baselines added for RQ1 (position, length, TF-IDF text probe, ablations).",
     "Paper draft started: 6 of 9 sections written; 28-reference bibliography.",
     "Leak audit completed: both test sets are clean; every affected metric now reported on all runs and leak-free runs.",
     "Step scorer frozen by file hash; scores rebuilt for all splits without retraining.",
     "Surface-cue analysis written: which words let a simple text model find injected faults.",
     "Team brief and error-analysis sheet prepared for Umair Saddiqui (34 traces to categorise).",
-    "771 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
+    "M4 statistics (non-inferiority test, bootstrap, cost-accuracy curves) implemented and tested on synthetic data.",
+    "Terminology: the 'router' is now called the escalation policy (a software decision rule, not a network device).",
+    "812 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
 ]
 
 RESULT_TABLES = [
@@ -72,12 +74,12 @@ RESULT_TABLES = [
       ["TF-IDF text probe", "90.5% [88.5, 92.3]"],
       ["Step scorer, leak-free runs only", "86.4% [84.0, 88.7]"],
       ["TF-IDF text probe, leak-free runs only", "90.1% [88.1, 92.1]"]]),
-    ("Router headroom (100 clean router-fit traces)",
+    ("Escalation headroom (100 clean calibration traces)",
      ["Strategy", "Step accuracy", "Strong-model use", "Cost vs always-strong"],
      [["Always cheap", "76.0% [67.0, 84.0]", "0%", "12.7%"],
       ["Always strong", "85.0% [78.0, 92.0]", "100%", "100%"],
-      ["Ideal (oracle) router", "91.0% [85.0, 96.0]", "24%", "33.7%"],
-      ["Random router (control)", "78.0% [70.7, 85.1]", "24%", "33.7%"]]),
+      ["Ideal (oracle) escalation", "91.0% [85.0, 96.0]", "24%", "33.7%"],
+      ["Random escalation (control)", "78.0% [70.7, 85.1]", "24%", "33.7%"]]),
     ("LLM arms on prompt-development set (30 traces; not test results)",
      ["Arm", "Step exact", "Agent correct", "Invalid"],
      [["B0 baseline", "23.3%", "-", "-"],
@@ -89,11 +91,11 @@ RESULT_NOTE = (
     "Reading: both LLM arms are far above the baselines. The strong model looks "
     "better, but with 30 traces the intervals overlap, so this is a promising "
     "signal, not a finding. Real results come from the held-out test sets after "
-    "the router is frozen.")
+    "the escalation policy is frozen.")
 
-BUDGET = [["Spent so far", "USD 3.39 of 20.00"],
+BUDGET = [["Spent so far", "USD 3.43 of 20.00"],
           ["Test arms", "USD 2.24 of 8.00 cap"],
-          ["Router-fit arms", "USD 0.67 of 3.00 cap"],
+          ["Calibration-set runs", "USD 0.67 of 3.00 cap"],
           ["Projected full plan", "about USD 6-12 (well inside the cap)"]]
 
 PROBLEMS = [  # problem, solution, status
@@ -126,8 +128,8 @@ PROBLEMS = [  # problem, solution, status
 ]
 
 NEXT = [
-    "Finish the cheap arm (three seeds) on router-fit and test sets - estimated 12 Jan 2027 (M2 deadline 17 Jan).",
-    "Fit and freeze the router, then compute test results for the first time.",
+    "Finish the cheap arm (three seeds) on calibration and test sets - estimated 12 Jan 2027 (M2 deadline 17 Jan).",
+    "Calibrate and freeze the escalation policy (7 Feb), then compute test results for the first time.",
     "Paper draft gate: 26 March 2027. Final FYP submission: June 2027.",
 ]
 
@@ -137,6 +139,7 @@ CHANGELOG = [
     ("15 Dec 2026", "Report 3: router headroom, RQ1 baselines, paper draft started, dataset leak found and handled."),
     ("16 Dec 2026", "Report 4: leak audit closed (tests clean), scorer frozen by hash, M2 95%."),
     ("16 Dec 2026", "Report 5: surface-cue analysis, team brief for Umair, paper results section started."),
+    ("17 Dec 2026", "Report 6: M3/M4 preparation built, router renamed escalation policy, 812 tests."),
 ]
 # ---------------------------------------------------------------- LAYOUT
 NAVY = colors.HexColor("#1F3A5F")
