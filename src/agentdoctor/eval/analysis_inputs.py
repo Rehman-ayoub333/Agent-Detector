@@ -115,11 +115,14 @@ def describe(statuses: list[InputStatus]) -> str:
     ready = [s for s in statuses if s.complete]
     partial = [s for s in statuses if s.state == "partial"]
     missing = [s for s in statuses if s.state == "missing"]
+    def names(group: list[InputStatus]) -> str:
+        return ", ".join(f"{s.system}/{s.dataset}" for s in group) or "-"
+
     lines += [
         "",
         f"ready   : {len(ready)} of {len(statuses)}",
-        f"partial : {len(partial)}  ({', '.join(f'{s.system}/{s.dataset}' for s in partial) or '-'})",
-        f"missing : {len(missing)}  ({', '.join(f'{s.system}/{s.dataset}' for s in missing) or '-'})",
+        f"partial : {len(partial)}  ({names(partial)})",
+        f"missing : {len(missing)}  ({names(missing)})",
         "",
     ]
 
