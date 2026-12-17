@@ -34,6 +34,7 @@ from agentdoctor.eval.plan_cost import TokenProfile, project_plan, r14_options
 from agentdoctor.llm.client import LlmClient
 from agentdoctor.llm.providers import ProviderResponse
 from agentdoctor.schema import Label, Meta, Run, Step, Task
+from conftest import needs_scorer_artefacts
 
 GOOD = {
     "agent": "node_0",
@@ -433,6 +434,7 @@ def test_a3_is_cheaper_to_project_than_a1_on_the_same_set(
     assert conn.execute("SELECT COUNT(*) AS n FROM llm_calls").fetchone()["n"] == 0
 
 
+@needs_scorer_artefacts
 def test_a3_runs_end_to_end_and_stores_its_own_predictions(
     conn: sqlite3.Connection, wwp_jsonl: Path, tmp_path: Path
 ) -> None:
@@ -468,6 +470,7 @@ def test_a3_runs_end_to_end_and_stores_its_own_predictions(
     assert "filtered" in sent, "the view is named in the prompt the model is sent"
 
 
+@needs_scorer_artefacts
 def test_a3_and_a1_do_not_share_a_cache_entry(
     conn: sqlite3.Connection, wwp_jsonl: Path, tmp_path: Path
 ) -> None:
@@ -494,6 +497,7 @@ def test_a3_and_a1_do_not_share_a_cache_entry(
     assert keys == 6, "3 runs x 2 views, with nothing served from the other view's cache"
 
 
+@needs_scorer_artefacts
 def test_a4_runs_end_to_end_over_the_filtered_view(
     conn: sqlite3.Connection, wwp_jsonl: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -545,6 +549,7 @@ def test_run_arm_refuses_a_batch_over_the_ask_first_limit(
     assert provider.calls == [], "nothing may be sent before approval"
 
 
+@needs_scorer_artefacts
 def test_run_arm_stores_predictions_and_tokens(
     conn: sqlite3.Connection, wwp_jsonl: Path, tmp_path: Path
 ) -> None:
@@ -581,6 +586,7 @@ def test_run_arm_stores_predictions_and_tokens(
     assert stored[0]["abstain"] == 0
 
 
+@needs_scorer_artefacts
 def test_run_arm_second_pass_is_served_from_the_cache(
     conn: sqlite3.Connection, wwp_jsonl: Path, tmp_path: Path
 ) -> None:

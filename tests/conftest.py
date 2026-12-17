@@ -8,6 +8,31 @@ from pathlib import Path
 import pytest
 
 FIXTURES = Path(__file__).parent / "fixtures"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+# The trained scorer is frozen by hash (DEC-073) but **not committed**: `models/*` is git-ignored
+# on purpose, and the four artefacts are 6.7 MB of binary. So a fresh clone — continuous
+# integration, or anyone before their first `agentdoctor scorer run` — genuinely cannot run the
+# freeze checks, and neither can any test that calls `require_frozen()` before spending.
+#
+# Those tests are skipped with this marker rather than weakened, because the alternative is worse
+# in both directions: committing the binaries contradicts a deliberate .gitignore rule, and
+# letting the assertions fail would make a red build the normal state and train everyone to
+# ignore it. On a developer machine the artefacts are present and every one of these runs.
+SCORER_ARTEFACTS = (
+    "models/scorer_lgbm_v1.txt",
+    "models/scorer_lgbm_v1.json",
+    "models/scorer_logreg_v1.pkl",
+    "models/scorer_logreg_v1.json",
+)
+
+needs_scorer_artefacts = pytest.mark.skipif(
+    not all((REPO_ROOT / name).exists() for name in SCORER_ARTEFACTS),
+    reason=(
+        "the frozen scorer artefacts are not in this checkout (models/ is git-ignored); "
+        "run `uv run agentdoctor scorer run` to build them"
+    ),
+)
 
 
 # --------------------------------------------------------------------------- Who&When Pro

@@ -39,6 +39,7 @@ from agentdoctor.run_a1_daily import (
     tokens_used_today,
     work_items,
 )
+from conftest import needs_scorer_artefacts
 
 GOOD = {
     "agent": "node_0",
@@ -256,6 +257,7 @@ def test_mean_output_tokens_falls_back_until_there_are_enough_calls(
 # --------------------------------------------------------------------------- stopping and resuming
 
 
+@needs_scorer_artefacts
 def test_a_day_stops_when_the_quota_runs_out_and_the_next_day_resumes(
     conn: sqlite3.Connection, three_runs: int, tmp_path: Path
 ) -> None:
@@ -305,6 +307,7 @@ def test_a_day_stops_when_the_quota_runs_out_and_the_next_day_resumes(
     assert stored == three_runs
 
 
+@needs_scorer_artefacts
 def test_a_finished_day_calls_nothing_at_all(
     conn: sqlite3.Connection, three_runs: int, tmp_path: Path
 ) -> None:
@@ -358,6 +361,7 @@ def test_is_daily_quota_error_tells_the_day_apart_from_the_minute() -> None:
     assert is_daily_quota_error(None) is False
 
 
+@needs_scorer_artefacts
 def test_a_daily_429_stops_the_session_instead_of_sleeping_through_the_retries(
     conn: sqlite3.Connection, three_runs: int, tmp_path: Path
 ) -> None:
@@ -429,6 +433,7 @@ def test_a_spent_day_can_still_replay_what_it_already_paid_for(
     assert len(provider.calls) == 1, "the second call came from the cache, not the provider"
 
 
+@needs_scorer_artefacts
 def test_a_day_that_runs_out_mid_set_still_stores_what_it_answered(
     conn: sqlite3.Connection, three_runs: int, tmp_path: Path
 ) -> None:
@@ -480,6 +485,7 @@ def test_a_day_that_runs_out_mid_set_still_stores_what_it_answered(
 # --------------------------------------------------------------------------- the experiments row
 
 
+@needs_scorer_artefacts
 def test_a_finished_item_writes_its_own_experiments_row_and_an_unfinished_one_does_not(
     conn: sqlite3.Connection, three_runs: int, tmp_path: Path
 ) -> None:
@@ -520,6 +526,7 @@ def test_a_finished_item_writes_its_own_experiments_row_and_an_unfinished_one_do
     assert notes["seed"] == 0
 
 
+@needs_scorer_artefacts
 def test_a_second_seed_does_not_disturb_the_first(
     conn: sqlite3.Connection, three_runs: int, tmp_path: Path
 ) -> None:

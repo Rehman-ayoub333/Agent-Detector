@@ -14,6 +14,7 @@ import pytest
 
 from agentdoctor import freeze
 from agentdoctor.paths import REPO_ROOT
+from conftest import SCORER_ARTEFACTS, needs_scorer_artefacts
 
 # The hashes recorded at the freeze. Repeated here on purpose: if someone edits a prompt *and*
 # updates `configs/frozen.yaml` to match, this test still fails, which forces the change to be a
@@ -69,6 +70,7 @@ def test_the_manifest_agrees_with_the_test() -> None:
     assert frozen["decision"] == "DEC-069"
 
 
+@needs_scorer_artefacts
 def test_the_repository_matches_the_freeze() -> None:
     """The live config must still match the frozen settings (DEC-061, DEC-065, DEC-067)."""
     report = freeze.verify()
@@ -76,6 +78,7 @@ def test_the_repository_matches_the_freeze() -> None:
     assert set(report.checked) == set(FROZEN_HASHES) | set(FROZEN_MODEL_HASHES)
 
 
+@needs_scorer_artefacts
 def test_require_frozen_passes_on_a_clean_repository() -> None:
     report = freeze.require_frozen()
     assert report.freeze_id == "prompt-freeze-v1"
@@ -86,7 +89,14 @@ def test_require_frozen_passes_on_a_clean_repository() -> None:
 
 @pytest.fixture
 def sandbox(tmp_path: Path) -> Path:
-    """A copy of the frozen files, so the failure paths can be exercised without touching them."""
+    """A copy of the frozen files, so the failure paths can be exercised without touching them.
+
+    Skips rather than erroring when the scorer artefacts are absent: the fixture copies all six
+    frozen files, and `models/` is git-ignored (see `conftest.SCORER_ARTEFACTS`).
+    """
+    for name in SCORER_ARTEFACTS:
+        if not (REPO_ROOT / name).exists():
+            pytest.skip(f"{name} is not in this checkout; run `agentdoctor scorer run`")
     (tmp_path / "prompts").mkdir()
     (tmp_path / "models").mkdir()
     for relative in (*FROZEN_HASHES, *FROZEN_MODEL_HASHES):
@@ -202,6 +212,7 @@ def test_the_run_log_carries_no_accuracy_column() -> None:
 # --------------------------------------------------------- DEC-073: the frozen scorer artefact
 
 
+@needs_scorer_artefacts
 def test_frozen_scorer_hashes_are_unchanged() -> None:
     """Fails if the trained scorer's bytes change. DEC-073, answering Q-M.
 

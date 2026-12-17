@@ -1,0 +1,52 @@
+name: CI
+
+# Pull requests and pushes to main only. Feature branches are covered by their pull request, so
+# pushing to one does not spend two runs on the same commit.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          # The interpreter comes from .python-version, so CI and a developer machine cannot
+          # disagree about it: there is one place to change it.
+          python-version-file: .python-version
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install the locked environment
+        # --frozen fails rather than updating uv.lock, so a dependency cannot drift in CI
+        # without the lock file changing in the same commit.
+        run: uv sync --frozen
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Test
+        # Live provider tests are deselected by pytest's own addopts (-m "not live"), so this
+        # job needs no API key and can never spend money. Tests that require the frozen scorer
+        # artefacts skip here, because models/ is git-ignored; see tests/conftest.py.
+        run: uv run pytest -q
