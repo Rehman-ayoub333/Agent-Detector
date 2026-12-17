@@ -15,12 +15,16 @@ cd /d "%REPO%" || exit /b 1
 if not exist "logs\" mkdir "logs"
 
 REM A dated log per day, appended to, so a failed night leaves evidence behind.
-for /f "tokens=2 delims==" %%I in ('wmic os get LocalDateTime /value') do set "LDT=%%I"
-set "TODAY=%LDT:~0,4%-%LDT:~4,2%-%LDT:~6,2%"
+REM The date and time come from PowerShell: `wmic` is deprecated and is absent from
+REM current Windows 11 images, where the old parse left TODAY empty.
+REM The start time is logged too, so the 08:30 schedule can be verified from the log alone.
+for /f "usebackq delims=" %%I in (`powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd"`) do set "TODAY=%%I"
+for /f "usebackq delims=" %%I in (`powershell -NoProfile -Command "Get-Date -Format HH:mm:ss"`) do set "STARTED=%%I"
 
-echo [%TODAY%] starting A1 daily run >> "logs\a1_daily.log"
+echo [%TODAY% %STARTED%] starting A1 daily run >> "logs\a1_daily.log"
 uv run python -m agentdoctor.run_a1_daily >> "logs\a1_daily.log" 2>&1
 set "RC=%ERRORLEVEL%"
-echo [%TODAY%] finished with exit code %RC% >> "logs\a1_daily.log"
+for /f "usebackq delims=" %%I in (`powershell -NoProfile -Command "Get-Date -Format HH:mm:ss"`) do set "ENDED=%%I"
+echo [%TODAY% %ENDED%] finished with exit code %RC% (started %STARTED%) >> "logs\a1_daily.log"
 
 endlocal & exit /b %RC%
