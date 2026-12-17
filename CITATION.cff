@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: >-
+  If you use AgentDoctor, please cite it using these metadata. The paper is in
+  preparation and is not yet citable; cite the software until it appears.
+title: "AgentDoctor: Cost-Aware Escalation for Failure Attribution in LLM Multi-Agent Systems"
+abstract: >-
+  AgentDoctor asks when a cheap language model is good enough to diagnose a failed
+  multi-agent run. A free gradient-boosted step scorer narrows a trace to a handful of
+  candidate steps, a cheap model diagnoses most runs, and a learned escalation policy
+  sends a run to a strong model only when the evidence says the cheap answer cannot be
+  trusted. Every result is reported on a cost-accuracy curve rather than as a single
+  accuracy figure, and the whole study runs under a hard USD 20 budget with a list-price
+  ledger behind every API call.
+type: software
+authors:
+  - family-names: Ayoub
+    given-names: Rehman
+    email: ranarehman333x@gmail.com
+    affiliation: Government College University Faisalabad
+repository-code: "https://github.com/Rehman-ayoub333/Agent-Detector"
+url: "https://github.com/Rehman-ayoub333/Agent-Detector"
+license: MIT
+version: 0.1.0
+date-released: "2026-12-17"
+keywords:
+  - large language models
+  - multi-agent systems
+  - failure attribution
+  - llm routing
+  - cost-aware evaluation
+  - lightgbm
