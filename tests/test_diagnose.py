@@ -16,8 +16,20 @@ import pytest
 from agentdoctor.data import db
 from agentdoctor.data.parse_wwp import parse_wwp
 from agentdoctor.diagnose import diagnoser as dg
-from agentdoctor.diagnose.arms import ARMS, NeedsApproval, dry_run_arm, run_arm
-from agentdoctor.diagnose.view import build_diagnoser_input, render_full_log, render_step
+from agentdoctor.diagnose.arms import (
+    ARMS,
+    NeedsApproval,
+    NotScored,
+    dry_run_arm,
+    run_arm,
+)
+from agentdoctor.diagnose.view import (
+    build_diagnoser_input,
+    filtered_drop,
+    filtered_indices,
+    render_full_log,
+    render_step,
+)
 from agentdoctor.eval.plan_cost import TokenProfile, project_plan, r14_options
 from agentdoctor.llm.client import LlmClient
 from agentdoctor.llm.providers import ProviderResponse
@@ -86,6 +98,21 @@ def make_run(run_id: str = "r1", n_steps: int = 3, label_step: int = 2) -> Run:
     )
 
 
+def _score_run(conn: sqlite3.Connection, run: Run, *, order: list[int]) -> None:
+    """Give one run a `step_scores` ranking, best first, so a filtered arm may run over it."""
+    ranked = order + [step.idx for step in run.steps if step.idx not in order]
+    conn.executemany(
+        "INSERT OR REPLACE INTO step_scores (run_id, idx, scorer_version, score, rank) "
+        "VALUES (?,?,?,?,?)",
+        [
+            (run.run_id, idx, "v1", 1.0 - 0.01 * rank, rank + 1)
+            for rank, idx in enumerate(ranked)
+        ],
+    )
+    conn.commit()
+
+
+
 # --------------------------------------------------------------------------- view
 
 
@@ -137,9 +164,51 @@ def test_build_diagnoser_input_withholds_the_reference_answer() -> None:
     assert "reference_answer" not in fields
 
 
-def test_build_diagnoser_input_rejects_the_filtered_view() -> None:
-    with pytest.raises(ValueError, match="Milestone 3"):
-        build_diagnoser_input(make_run(), view="filtered")
+def test_build_diagnoser_input_rejects_an_unknown_view() -> None:
+    with pytest.raises(ValueError, match="unknown view"):
+        build_diagnoser_input(make_run(), view="summary")
+
+
+def test_filtered_view_is_dec_011s_shape() -> None:
+    """task + agents + step 1 + top-k +/-1 + last step, with the original indices kept."""
+    run = make_run(n_steps=10)
+
+    assert filtered_indices(run, [5]) == [1, 4, 5, 6, 10]
+    assert filtered_indices(run, [5, 8]) == [1, 4, 5, 6, 7, 8, 9, 10]
+    assert filtered_drop(run, [5]) == [2, 3, 7, 8, 9]
+
+
+def test_filtered_view_clamps_at_both_ends_and_never_duplicates() -> None:
+    run = make_run(n_steps=4)
+
+    assert filtered_indices(run, [1]) == [1, 2, 4], "step 0 does not exist"
+    assert filtered_indices(run, [4]) == [1, 3, 4], "step 5 does not exist"
+    assert filtered_indices(run, []) == [1, 4], "no ranking leaves only the fixed part"
+    assert filtered_indices(make_run(n_steps=1, label_step=1), [1]) == [1]
+
+
+def test_filtered_view_hides_the_other_steps_but_keeps_their_numbers() -> None:
+    run = make_run(n_steps=10)
+    fields = build_diagnoser_input(run, view="filtered", drop=filtered_drop(run, [5]))
+
+    assert fields["view"] == "filtered"
+    assert fields["n_steps"] == 10, "the answer space stays 1..n even when steps are hidden"
+    for idx in (1, 4, 5, 6, 10):
+        assert f"[step {idx}]" in fields["steps_text"]
+    for idx in (2, 3, 7, 8, 9):
+        assert f"[step {idx}]" not in fields["steps_text"]
+    assert "trimmed" in fields["steps_text"], "a gap must be visible, not silent"
+
+
+def test_the_filtered_view_is_smaller_than_the_full_one(conn: sqlite3.Connection) -> None:
+    run = make_run(n_steps=12)
+    db.write_runs(conn, [run])
+    _score_run(conn, run, order=[6, 2, 11])
+
+    full, _ = dg.capped_messages(conn, run, view="full")
+    filtered, _ = dg.capped_messages(conn, run, view="filtered")
+
+    assert LlmClient.estimate_input_tokens(filtered) < LlmClient.estimate_input_tokens(full)
 
 
 # --------------------------------------------------------------------------- prompt
@@ -329,11 +398,131 @@ def test_dry_run_scales_with_seeds(conn: sqlite3.Connection, wwp_jsonl: Path) ->
     assert three.list_usd == pytest.approx(3 * one.list_usd, rel=1e-6)
 
 
-def test_dry_run_rejects_the_filtered_arms(conn: sqlite3.Connection) -> None:
-    with pytest.raises(ValueError, match="Milestone 3"):
-        dry_run_arm(conn, arm="A3", dataset="val")
+def test_dry_run_rejects_an_unknown_arm(conn: sqlite3.Connection) -> None:
     with pytest.raises(ValueError, match="unknown arm"):
         dry_run_arm(conn, arm="A9", dataset="val")
+
+
+def test_a_filtered_arm_refuses_runs_the_scorer_has_not_scored(
+    conn: sqlite3.Connection, wwp_jsonl: Path
+) -> None:
+    """DEC-011: with no ranking the filtered view is not the arm the paper names."""
+    runs = list(parse_wwp(wwp_jsonl))
+    db.write_runs(conn, runs)
+    db.set_splits(conn, [(run.run_id, "val") for run in runs])
+
+    with pytest.raises(NotScored, match="step scores"):
+        dry_run_arm(conn, arm="A3", dataset="val")
+
+
+def test_a3_is_cheaper_to_project_than_a1_on_the_same_set(
+    conn: sqlite3.Connection, wwp_jsonl: Path
+) -> None:
+    runs = list(parse_wwp(wwp_jsonl))
+    db.write_runs(conn, runs)
+    db.set_splits(conn, [(run.run_id, "val") for run in runs])
+    for run in runs:
+        _score_run(conn, run, order=[run.n_steps])
+
+    full = dry_run_arm(conn, arm="A1", dataset="val")
+    filtered = dry_run_arm(conn, arm="A3", dataset="val")
+
+    assert filtered.n_calls == full.n_calls
+    assert filtered.mean_input_tokens <= full.mean_input_tokens
+    assert filtered.list_usd <= full.list_usd
+    assert conn.execute("SELECT COUNT(*) AS n FROM llm_calls").fetchone()["n"] == 0
+
+
+def test_a3_runs_end_to_end_and_stores_its_own_predictions(
+    conn: sqlite3.Connection, wwp_jsonl: Path, tmp_path: Path
+) -> None:
+    runs = list(parse_wwp(wwp_jsonl))
+    db.write_runs(conn, runs)
+    db.set_splits(conn, [(run.run_id, "val") for run in runs])
+    for run in runs:
+        _score_run(conn, run, order=[2])
+
+    provider = FakeProvider(default=reply())
+    client = LlmClient(conn=conn, providers={"groq": provider}, sleep=lambda _s: None)
+
+    result = run_arm(
+        conn,
+        arm="A3",
+        dataset="val",
+        client=client,
+        purpose="pilot",
+        run_log=tmp_path / "runs.md",
+    )
+
+    assert result.n_calls == 3
+    stored = conn.execute(
+        "SELECT COUNT(*) AS n FROM predictions WHERE system = 'A3'"
+    ).fetchone()["n"]
+    assert stored == 3
+    assert (
+        conn.execute("SELECT COUNT(*) AS n FROM predictions WHERE system = 'A1'").fetchone()["n"]
+        == 0
+    ), "A3 must not be stored as A1"
+
+    sent = provider.calls[0]["messages"][-1]["content"]
+    assert "filtered" in sent, "the view is named in the prompt the model is sent"
+
+
+def test_a3_and_a1_do_not_share_a_cache_entry(
+    conn: sqlite3.Connection, wwp_jsonl: Path, tmp_path: Path
+) -> None:
+    """Different prompts, so different keys - otherwise A3 would be served A1's answers."""
+    runs = list(parse_wwp(wwp_jsonl))
+    db.write_runs(conn, runs)
+    db.set_splits(conn, [(run.run_id, "val") for run in runs])
+    for run in runs:
+        _score_run(conn, run, order=[2])
+
+    provider = FakeProvider(default=reply())
+    client = LlmClient(conn=conn, providers={"groq": provider}, sleep=lambda _s: None)
+    for arm in ("A1", "A3"):
+        run_arm(
+            conn,
+            arm=arm,
+            dataset="val",
+            client=client,
+            purpose="pilot",
+            run_log=tmp_path / "runs.md",
+        )
+
+    keys = conn.execute("SELECT COUNT(DISTINCT cache_key) AS n FROM llm_calls").fetchone()["n"]
+    assert keys == 6, "3 runs x 2 views, with nothing served from the other view's cache"
+
+
+def test_a4_runs_end_to_end_over_the_filtered_view(
+    conn: sqlite3.Connection, wwp_jsonl: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A4 is the strong model over the filtered view (DEC-011). No real call is made."""
+    runs = list(parse_wwp(wwp_jsonl))
+    db.write_runs(conn, runs)
+    db.set_splits(conn, [(run.run_id, "val") for run in runs])
+    for run in runs:
+        _score_run(conn, run, order=[2])
+
+    provider = FakeProvider(name="anthropic", default=reply())
+    client = LlmClient(conn=conn, providers={"anthropic": provider}, sleep=lambda _s: None)
+    monkeypatch.setattr("agentdoctor.diagnose.arms.uses_batch", lambda role: False)
+
+    result = run_arm(
+        conn,
+        arm="A4",
+        dataset="val",
+        client=client,
+        purpose="pilot",
+        approve_over_limit=True,
+        run_log=tmp_path / "runs.md",
+    )
+
+    assert result.n_calls == 3
+    assert (
+        conn.execute("SELECT COUNT(*) AS n FROM predictions WHERE system = 'A4'").fetchone()["n"]
+        == 3
+    )
 
 
 def test_run_arm_refuses_a_batch_over_the_ask_first_limit(

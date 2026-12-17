@@ -1,11 +1,13 @@
 """Run a diagnosis arm over an evaluation set, with a mandatory dry-run first (06 §7.1).
 
-Milestone 1 uses only the two full-log arms:
+Four arms (04 §3.1):
 
-* **A1** cheap model, full log
-* **A2** strong model, full log
+* **A1** cheap model, full log      * **A3** cheap model, filtered view
+* **A2** strong model, full log     * **A4** strong model, filtered view
 
-A3/A4 need the filtered view, which is M3 work.
+The filtered view is DEC-011's shape — task + agents + step 1 + top-k ±1 + last step, with `k`
+relative to the trace length (DEC-067) — so A3/A4 are defined by the scorer's ranking and refuse to
+run over unscored runs (`require_scored`) rather than degenerating into "first and last step".
 
 `--dry-run` prints the projected cost and calls nothing. docs/09 rule 5 requires it before every
 paid batch, and anything projecting over $0.10 paid stops for Rehman.
@@ -48,6 +50,39 @@ ASK_FIRST_USD = 0.10
 
 class NeedsApproval(RuntimeError):
     """A batch projects more paid spend than docs/09 rule 5 allows without asking."""
+
+
+class NotScored(RuntimeError):
+    """A filtered arm was asked to run over runs the scorer has not scored."""
+
+
+def require_scored(
+    conn: sqlite3.Connection, runs: list[Run], *, arm: str, scorer_version: str = "v1"
+) -> None:
+    """Refuse a filtered arm whose runs have no `step_scores` rows.
+
+    The filtered view is *defined* by the scorer's ranking (DEC-011). With no ranking the view
+    silently degenerates to "first step + last step", which would still produce answers, still cost
+    money, and quietly stop being the arm the paper names. The 16 Dec `step_scores` incident — the
+    table held only `testA` and nothing else — is exactly how that happens unnoticed, so this is
+    checked before the dry run prices anything rather than trusted.
+    """
+    if not runs:
+        return
+    missing = [
+        run.run_id
+        for run in runs
+        if not conn.execute(
+            "SELECT 1 FROM step_scores WHERE run_id = ? AND scorer_version = ? LIMIT 1",
+            (run.run_id, scorer_version),
+        ).fetchone()
+    ]
+    if missing:
+        raise NotScored(
+            f"arm {arm} uses the filtered view, but {len(missing)} of {len(runs)} runs have no "
+            f"{scorer_version} step scores (e.g. {missing[:3]}). Run `agentdoctor scorer score` "
+            "first — without a ranking the filtered view is not the arm it claims to be."
+        )
 
 
 @dataclass
@@ -156,13 +191,13 @@ def dry_run_arm(
     if arm not in ARMS:
         raise ValueError(f"unknown arm {arm!r}; known: {sorted(ARMS)}")
     role, view = ARMS[arm]
-    if view != "full":
-        raise ValueError(f"arm {arm} needs the filtered view, which is Milestone 3 work")
 
     model, provider, params = model_for_role(role)
     runs = load_runs_for_set(conn, dataset, splits_dir=splits_dir)
     if limit is not None:
         runs = runs[:limit]
+    if view == "filtered":
+        require_scored(conn, runs, arm=arm)
 
     prompt = load_prompt()
     fewshot = load_fewshot()

@@ -135,6 +135,7 @@ def build_messages_capped(
     view: str = "full",
     cap_tokens: int = CAP_ESTIMATED_TOKENS,
     protected: Collection[int] = (),
+    filter_drop: Collection[int] = (),
 ) -> tuple[list[dict[str, str]], TrimInfo]:
     """Build the prompt and trim it to `cap_tokens` if it is over (DEC-065).
 
@@ -149,7 +150,12 @@ def build_messages_capped(
     prompt = load_prompt() if prompt is None else prompt
     fewshot = load_fewshot() if fewshot is None else fewshot
 
-    messages = build_messages(run, prompt=prompt, fewshot=fewshot, view=view)
+    # Steps the **view** hides (DEC-011's filtered view). They are not a DEC-065 trim and must not
+    # be counted as one: `info.dropped` stays the cap's doing, so the trimmed-vs-untrimmed split
+    # keeps meaning "context was removed to fit the cap" for A3/A4 exactly as it does for A1/A2.
+    hidden = set(filter_drop)
+
+    messages = build_messages(run, prompt=prompt, fewshot=fewshot, view=view, drop=hidden)
     before = LlmClient.estimate_input_tokens(messages)
     info = TrimInfo(tokens_before=before, tokens_after=before, cap=cap_tokens)
     info.kept_protected = sorted(set(protected))
@@ -162,13 +168,14 @@ def build_messages_capped(
     every_step = [step.idx for step in run.steps]
     empty = build_messages(run, prompt=prompt, fewshot=fewshot, view=view, drop=every_step)
     overhead = LlmClient.estimate_input_tokens(empty)
+    visible = [step for step in run.steps if step.idx not in hidden]
     step_tokens = {
         step.idx: LlmClient.estimate_input_tokens(
             [{"role": "user", "content": render_step(step)}]
         )
-        for step in run.steps
+        for step in visible
     }
-    indices = [step.idx for step in run.steps]
+    indices = [step.idx for step in visible]
 
     dropped = plan_trim(
         step_indices=indices,
@@ -177,7 +184,9 @@ def build_messages_capped(
         overhead_tokens=overhead,
         cap_tokens=cap_tokens,
     )
-    messages = build_messages(run, prompt=prompt, fewshot=fewshot, view=view, drop=dropped)
+    messages = build_messages(
+        run, prompt=prompt, fewshot=fewshot, view=view, drop=hidden | set(dropped)
+    )
     after = LlmClient.estimate_input_tokens(messages)
 
     # Exact check: keep dropping, farthest-first, until the real measurement fits.
@@ -194,7 +203,9 @@ def build_messages_capped(
     while after > cap_tokens and remaining:
         dropped.append(remaining.pop(0))
         dropped.sort()
-        messages = build_messages(run, prompt=prompt, fewshot=fewshot, view=view, drop=dropped)
+        messages = build_messages(
+            run, prompt=prompt, fewshot=fewshot, view=view, drop=hidden | set(dropped)
+        )
         after = LlmClient.estimate_input_tokens(messages)
 
     info.dropped = sorted(dropped)
@@ -245,12 +256,17 @@ def capped_messages(
     are no protected steps and `plan_trim` falls back to anchoring on the end of the trace.
     """
     from agentdoctor.diagnose.trim import relative_k_for, top_k_steps
+    from agentdoctor.diagnose.view import filtered_drop
 
     protected: list[int] = []
     if conn is not None:
         protected = top_k_steps(
             conn, run.run_id, relative_k_for(run), scorer_version=scorer_version
         )
+    # DEC-011: the filtered view keeps step 1, the top-k steps with their ±1 neighbours, and the
+    # last step. The same `protected` ranking drives both the view and the cap's trim, so A3/A4
+    # cannot end up protecting steps the view has already hidden.
+    hidden = filtered_drop(run, protected) if view == "filtered" else []
     return build_messages_capped(
         run,
         prompt=prompt,
@@ -258,6 +274,7 @@ def capped_messages(
         view=view,
         cap_tokens=cap_tokens,
         protected=protected,
+        filter_drop=hidden,
     )
 
 

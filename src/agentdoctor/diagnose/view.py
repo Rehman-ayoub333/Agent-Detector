@@ -1,8 +1,12 @@
 """Render a run for the Diagnoser (04 §4.1).
 
-Milestone 1 needs only the **full** view. The filtered view (DEC-011) is M3 work, but the step
-numbering convention is fixed here so the two cannot disagree later: a step is always labelled with
-its **original** index, so a filtered view's answers stay comparable with a full view's.
+Two views, and the step numbering convention is what keeps them comparable: a step is always
+labelled with its **original** index, so a filtered view's answers mean the same thing as a full
+view's and `Diagnosis.is_valid_for` can check both against the same `n_steps`.
+
+* **full** — every step (M1/M2: arms A1 and A2).
+* **filtered** — DEC-011's shape: *task + agents + step 1 + top-k ±1 + last step*, with `k` relative
+  to the trace length (DEC-067). This is what arms A3 and A4 send (M3).
 """
 
 from __future__ import annotations
@@ -77,6 +81,38 @@ def render_full_log(run: Run, *, drop: Collection[int] = ()) -> str:
     return "\n".join(lines)
 
 
+VIEWS = ("full", "filtered")
+
+
+def filtered_indices(run: Run, top_k: Collection[int]) -> list[int]:
+    """DEC-011's kept set: step 1 + each top-k step and its ±1 neighbours + the last step.
+
+    `top_k` is the scorer's ranking for this run (`trim.top_k_steps`), already cut to `k`. The
+    neighbours are what make the view robust to an off-by-one in the ranker: the decisive step is
+    often the one *beside* the step that looks wrong.
+
+    An empty `top_k` is a real case — a run the scorer has not scored — and yields the shape's
+    fixed part (first and last step) rather than the whole trace. A4 must never quietly become A2
+    because a score was missing, so `arms.run_arm` refuses that case before it gets here.
+    """
+    indices = [step.idx for step in run.steps]
+    if not indices:
+        return []
+    present = set(indices)
+    kept = {indices[0], indices[-1]}
+    for anchor in top_k:
+        for idx in (anchor - 1, anchor, anchor + 1):
+            if idx in present:
+                kept.add(idx)
+    return sorted(kept)
+
+
+def filtered_drop(run: Run, top_k: Collection[int]) -> list[int]:
+    """The complement of `filtered_indices`: what the filtered view hides."""
+    kept = set(filtered_indices(run, top_k))
+    return [step.idx for step in run.steps if step.idx not in kept]
+
+
 def build_diagnoser_input(
     run: Run, *, view: str = "full", drop: Collection[int] = ()
 ) -> dict[str, Any]:
@@ -88,8 +124,8 @@ def build_diagnoser_input(
     `n_steps` is always the run's **original** step count, even when steps have been trimmed: the
     answer space is still 1..n, and `Diagnosis.is_valid_for` checks against the same n.
     """
-    if view != "full":
-        raise ValueError(f"view {view!r} is Milestone 3 work; M1 only builds the full view")
+    if view not in VIEWS:
+        raise ValueError(f"unknown view {view!r}; expected one of {VIEWS}")
     return {
         "task": run.task.question,
         "agents": list(run.agents),
