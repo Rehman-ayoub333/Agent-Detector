@@ -139,6 +139,10 @@ class AnthropicBatchRunner:
     poll_seconds: float = POLL_SECONDS
     max_wait_seconds: float = MAX_WAIT_SECONDS
     use_cache: bool = True
+    #: DEC-078. The arm of the batch in flight, set by `run()` and read by the two record
+    #: builders. A2 and A4 are the same model on the same purpose, so the arm is the only thing
+    #: that tells their rows apart.
+    _current_arm: str | None = None
 
     def __post_init__(self) -> None:
         if self.guard is None:
@@ -160,8 +164,15 @@ class AnthropicBatchRunner:
         params: dict[str, Any],
         purpose: str = "unspecified",
         free_tier: bool = False,
+        arm: str | None = None,
     ) -> BatchRun:
-        """Run one batch. Raises `BudgetExceeded` before submitting if it would break a cap."""
+        """Run one batch. Raises `BudgetExceeded` before submitting if it would break a cap.
+
+        `arm` is stamped onto every row this batch writes (DEC-078). The strong arms A2 and A4 are
+        the same model on the same purpose, so without it the ledger cannot say which of them a
+        call belongs to — which is what mispriced the headroom table on 18 Dec 2026.
+        """
+        self._current_arm = arm
         run = BatchRun(model=model)
         pending: list[tuple[str, BatchItem, str]] = []  # (wire id, item, cache key)
         by_wire: dict[str, tuple[BatchItem, str]] = {}
@@ -568,6 +579,7 @@ class AnthropicBatchRunner:
         response_json: str = "",
     ) -> CallRecord:
         return CallRecord(
+            arm=self._current_arm,  # DEC-078
             call_id=uuid.uuid4().hex,
             cache_key=key,
             provider=PROVIDER,
@@ -594,6 +606,7 @@ class AnthropicBatchRunner:
         self, hit: Any, key: str, model: str, purpose: str, item: BatchItem
     ) -> CallRecord:
         return CallRecord(
+            arm=self._current_arm,  # DEC-078
             call_id=hit.call_id,
             cache_key=key,
             provider=PROVIDER,
@@ -632,6 +645,7 @@ def run_with_fallback(
     params: dict[str, Any],
     purpose: str = "unspecified",
     free_tier: bool = False,
+    arm: str | None = None,
     fallback_client: LlmClient | None = None,
     fallback_model: str | None = None,
 ) -> BatchRun:
@@ -649,6 +663,7 @@ def run_with_fallback(
         params=params,
         purpose=purpose,
         free_tier=free_tier,
+        arm=arm,
     )
 
     needs_retry = set(run.failed())
@@ -678,6 +693,7 @@ def run_with_fallback(
                 purpose=purpose,
                 run_id=item.run_id,
                 free_tier=free_tier,
+                arm=arm,  # DEC-078: the fallback is the same arm as the batch it rescues
             )
         except ProviderError as exc:
             outcomes[custom_id].error = f"{outcomes[custom_id].error} | fallback: {exc}"

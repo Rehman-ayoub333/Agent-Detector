@@ -84,6 +84,10 @@ class CallRecord:
     # DEC-065: was this call's prompt trimmed to the token cap, and by how many steps?
     trimmed: bool = False
     n_trimmed: int = 0
+    # DEC-078: which diagnosis arm asked for this call. `None` when the caller did not say — a
+    # baseline, a smoke test, the tier probe. The ledger never infers it: inferring an arm from
+    # the model is what mispriced the headroom table once A2 and A4 shared `claude-sonnet-5-5`.
+    arm: str | None = None
 
     @property
     def ok(self) -> bool:
@@ -127,6 +131,12 @@ class LlmClient:
     _token_window: dict[str, deque[tuple[float, int]]] = field(
         default_factory=dict, repr=False
     )
+    #: DEC-078. The arm of the call currently in flight, set by `_call_with_retries` and read by
+    #: `_record`, which has six call sites across the retry and repair paths. Scoped state rather
+    #: than a seventh parameter on each of them; set and restored around one synchronous call, and
+    #: safe because a client is never shared across concurrent calls (the daily runner holds a
+    #: single-runner lock, and the batch path writes its rows separately).
+    _current_arm: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if self.guard is None:
@@ -280,6 +290,7 @@ class LlmClient:
         provider: str | None = None,
         free_tier: bool | None = None,
         trim: Any = None,
+        arm: str | None = None,
     ) -> tuple[Any, CallRecord]:
         """Run one completion. Returns `(parsed_json_or_None, CallRecord)`.
 
@@ -316,6 +327,7 @@ class LlmClient:
                     output_tokens=hit.output_tokens,
                     thinking_tokens=hit.thinking_tokens,
                     list_price_usd=hit.list_price_usd,
+                    arm=arm,
                     billed_usd=0.0,  # a cache hit costs nothing (06 §7.1 "cache first")
                     free_tier=hit.free_tier,
                     latency_ms=0,
@@ -353,6 +365,7 @@ class LlmClient:
             seed=seed,
             purpose=purpose,
             run_id=run_id,
+            arm=arm,
             free_tier=free_tier,
             key=key,
             trim=trim,
@@ -373,6 +386,40 @@ class LlmClient:
         """
 
     def _call_with_retries(
+        self,
+        *,
+        model: str,
+        provider: str,
+        messages: list[dict[str, Any]],
+        schema: dict[str, Any] | None,
+        params: dict[str, Any],
+        seed: int | None,
+        purpose: str,
+        run_id: str | None,
+        free_tier: bool,
+        key: str,
+        trim: Any = None,
+        arm: str | None = None,
+    ) -> tuple[Any, CallRecord]:
+        self._current_arm = arm
+        try:
+            return self._call_with_retries_inner(
+                model=model,
+                provider=provider,
+                messages=messages,
+                schema=schema,
+                params=params,
+                seed=seed,
+                purpose=purpose,
+                run_id=run_id,
+                free_tier=free_tier,
+                key=key,
+                trim=trim,
+            )
+        finally:
+            self._current_arm = None
+
+    def _call_with_retries_inner(
         self,
         *,
         model: str,
@@ -611,8 +658,10 @@ class LlmClient:
         response_json: str = "",
         trimmed: bool = False,
         n_trimmed: int = 0,
+        arm: str | None = None,
     ) -> CallRecord:
         return CallRecord(
+            arm=arm if arm is not None else self._current_arm,
             call_id=uuid.uuid4().hex,
             cache_key=key,
             provider=provider,

@@ -1,6 +1,6 @@
 # Escalation headroom on the calibration set (router-fit) — **exploratory, not frozen**
 
-Generated 2026-12-17 14:39 UTC · `agentdoctor router headroom` · **$0.00, no API call**.
+Generated 2026-12-18 10:59 UTC · `agentdoctor router headroom` · **$0.00, no API call**.
 
 > **Nothing in this report is frozen.** No τ is written to `configs/frozen.yaml`, no test set is touched (DEC-060), and the escalation-policy freeze remains the 7 Feb 2027 gate (DEC-045, ADR-5). Every number is on `routerfit` and is reused from predictions that were already paid for.
 
@@ -62,8 +62,8 @@ A positive coefficient raises P(the cheap answer is correct), i.e. argues *again
 
 ## 5. What is still missing before the escalation policy can be fitted for real
 
-1. **A3 and A4** — the filtered-view arms the frozen design actually routes between. They need the cheap arm to finish (est. 11-12 Jan 2027) and a strong filtered run.
+1. **A3** — the cheap filtered arm, and now the *only* missing input for a real fit on this set. **A4 was completed on 18 Dec 2026: 100/100, 1 abstention, $0.5718.** A3 needs 3 free-tier days, which cannot overlap the cheap arm's own daily run because they draw on the same Groq quota.
 2. **Three cheap seeds** (DEC-033). Everything here is seed 0, so none of it speaks to the cheap arm's stability.
 3. ~~`step_scores` rebuilt for every split.~~ **Done 15 Dec 2026 (DEC-073).** The table held only `testA`; it now carries 48,146 rows over all 6,418 runs, rebuilt by **loading** the frozen scorer rather than retraining it, so `trim.py` can build the filtered view. This report does not depend on that table either way — it computes the scorer signals in memory from the same frozen booster.
 
-Wall clock 164.1 s. Cost $0.00.
+Wall clock 246.0 s. Cost $0.00.

@@ -93,7 +93,8 @@ CREATE TABLE IF NOT EXISTS llm_calls (
     created_at      TEXT,
     response_json   TEXT,
     trimmed         INTEGER DEFAULT 0,
-    n_trimmed       INTEGER DEFAULT 0
+    n_trimmed       INTEGER DEFAULT 0,
+    arm             TEXT
 );
 
 CREATE TABLE IF NOT EXISTS predictions (
@@ -166,6 +167,14 @@ ADDED_COLUMNS: tuple[tuple[str, str, str], ...] = (
     # computed on the test sets without breaching DEC-060. NULL means "not scanned yet", which is
     # deliberately distinct from 0 ("scanned, clean").
     ("runs", "leak_marker", "INTEGER"),
+    # DEC-078: which diagnosis arm a call belongs to. The ledger recorded the model and not the
+    # arm, which was unambiguous only while each role had one arm with data. A4 completing on the
+    # calibration set on 18 Dec 2026 made it false — A2 and A4 are both `claude-sonnet-5-5`, both
+    # under `purpose = 'routerfit_arms'`, both over the same runs — and a per-model cost mean then
+    # priced the full-log strong arm at nearly twice its real cost. NULL means "not attributed",
+    # which is deliberately distinct from any arm name: `arm_costs` refuses to price a NULL rather
+    # than averaging it in, so an unattributed call can never quietly become part of a result.
+    ("llm_calls", "arm", "TEXT"),
 )
 
 

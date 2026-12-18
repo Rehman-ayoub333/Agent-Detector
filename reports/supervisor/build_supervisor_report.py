@@ -11,8 +11,8 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table,
                                 TableStyle, KeepTogether)
 
 # ---------------------------------------------------------------- CONTENT
-REPORT_NO = 7
-REPORT_DATE = "17 December 2026 (evening)"
+REPORT_NO = 8
+REPORT_DATE = "18 December 2026"
 TITLE = ("AgentDoctor: When Is a Cheap Model Enough? Cost-Aware Escalation "
          "for Failure Attribution in LLM Multi-Agent Systems")
 AUTHOR = "Rehman Ayoub - BS Computer Science (Final Year), GCU Faisalabad"
@@ -35,12 +35,12 @@ RQS = [
 
 PROGRESS = [  # milestone, weight, % done, note
     ("M1 Data, ledger, baselines", 10, 100, "Done 12 Dec (target 16 Dec)"),
-    ("M2 Scorer + LLM arms", 15, 95, "Cheap arm: calibration 100/100, Test B 120/120, Test A next"),
-    ("M3 Escalation policy", 15, 20, "Policy module, filtered-view arms (A3/A4) and readiness plan built"), ("M4 Final runs + results", 15, 5, "Pre-registered analysis code built and tested"), ("M5 Paper draft", 15, 9, "Results section started with validation and router-fit tables"),
+    ("M2 Scorer + LLM arms", 15, 95, "Cheap arm: calibration 100/100, Test B 120/120, Test A 41/184"),
+    ("M3 Escalation policy", 15, 30, "Policy module, filtered-view arms (A3/A4) and readiness plan built"), ("M4 Final runs + results", 15, 5, "Pre-registered analysis code built and tested"), ("M5 Paper draft", 15, 9, "Results section started with validation and router-fit tables"),
     ("M6", 10, 0, ""), ("M7", 10, 0, ""), ("M8", 10, 0, ""),
 ]
-OVERALL = "29.4%"
-PAPER_TRACK = "41.9%"
+OVERALL = "30.9%"
+PAPER_TRACK = "44.1%"
 
 DONE = [
     "Data pipeline, cost ledger and baselines built and tested (Milestone 1, four days early).",
@@ -64,7 +64,9 @@ DONE = [
     "Terminology: the 'router' is now called the escalation policy (a software decision rule, not a network device).",
     "All 26 arXiv reference numbers verified to exist (reports/reference_check.md).",
     "GitHub repository upgraded to professional standard: automatic tests on Windows and Linux (CI passing), citation file, changelog, contribution and security guides.",
-    "828 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
+    "Strong model on the filtered view (A4) complete on the calibration set: 100/100, 1.0% abstentions, USD 0.57.",
+    "Protocol deviations recorded openly in the decision log and disclosed in the paper draft (DEC-076).",
+    "833 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
 ]
 
 RESULT_TABLES = [
@@ -95,7 +97,7 @@ RESULT_NOTE = (
     "signal, not a finding. Real results come from the held-out test sets after "
     "the escalation policy is frozen.")
 
-BUDGET = [["Spent so far", "USD 3.43 of 20.00 (no strong-model call in six sessions)"],
+BUDGET = [["Spent so far", "USD 4.04 of 20.00"],
           ["Test arms", "USD 2.24 of 8.00 cap"],
           ["Calibration-set runs", "USD 0.67 of 3.00 cap"],
           ["Projected full plan", "about USD 6-12 (well inside the cap)"]]
@@ -143,6 +145,7 @@ CHANGELOG = [
     ("16 Dec 2026", "Report 5: surface-cue analysis, team brief for Umair, paper results section started."),
     ("17 Dec 2026", "Report 6: M3/M4 preparation built, router renamed escalation policy, 812 tests."),
     ("17 Dec 2026", "Report 7: Test B complete, references verified, professional repo with CI, 828 tests."),
+    ("18 Dec 2026", "Report 8: A4 calibration complete, Test A started, M3 30%."),
 ]
 # ---------------------------------------------------------------- LAYOUT
 NAVY = colors.HexColor("#1F3A5F")

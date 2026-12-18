@@ -40,6 +40,16 @@ def _cmd_data_check(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_backfill_arm(args: argparse.Namespace) -> int:
+    """DEC-078: attribute existing ledger rows to an arm. No API call, no cost."""
+    from agentdoctor.data.arm_backfill import main
+
+    # Unattributed rows are a reported outcome, not a failure: `arm_costs` refuses to price them,
+    # so leaving them NULL is the designed behaviour rather than something to exit non-zero on.
+    main(dry_run=bool(args.dry_run))
+    return 0
+
+
 def _cmd_data_build(args: argparse.Namespace) -> int:
     from agentdoctor.data.build import build_all
 
@@ -260,6 +270,14 @@ def build_parser() -> argparse.ArgumentParser:
     p = data_sub.add_parser("build", help="parse into SQLite, remove overlap, write splits")
     p.add_argument("--seed", type=int, default=42, help="split seed (default: 42)")
     p.set_defaults(func=_cmd_data_build)
+
+    p = data_sub.add_parser(
+        "backfill-arm", help="attribute existing llm_calls rows to an arm (DEC-078, $0)"
+    )
+    p.add_argument(
+        "--dry-run", action="store_true", help="report what would be attributed, change nothing"
+    )
+    p.set_defaults(func=_cmd_backfill_arm)
 
     # --- later milestones -------------------------------------------------
     scorer = sub.add_parser("scorer", help="step scorer (M2)")

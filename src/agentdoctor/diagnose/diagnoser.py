@@ -303,6 +303,7 @@ def diagnose_run(
     fewshot: list[dict[str, str]] | None = None,
     view: str = "full",
     conn: sqlite3.Connection | None = None,
+    arm: str | None = None,
 ) -> DiagnosisResult:
     """One Diagnoser call. An unusable answer becomes an abstain, which scores as wrong.
 
@@ -327,6 +328,8 @@ def diagnose_run(
         purpose=purpose,
         run_id=run.run_id,
         trim=trim,
+        # DEC-078: the ledger records which arm asked, because the model no longer identifies it.
+        arm=arm,
     )
 
     diagnosis = Diagnosis(abstain=True)

@@ -139,8 +139,8 @@ def store(conn: sqlite3.Connection, record: Any) -> None:
             call_id, cache_key, provider, model, purpose, run_id, seed,
             input_tokens, output_tokens, thinking_tokens,
             list_price_usd, billed_usd, free_tier, latency_ms, status, created_at, response_json,
-            trimmed, n_trimmed
-        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            trimmed, n_trimmed, arm
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """,
         (
             record.call_id,
@@ -162,6 +162,10 @@ def store(conn: sqlite3.Connection, record: Any) -> None:
             payload,
             int(getattr(record, "trimmed", False)),  # DEC-065
             int(getattr(record, "n_trimmed", 0)),
+            # DEC-078: which arm this call belongs to. NULL when the caller did not say, which is
+            # honest — the ledger must not infer an arm it was not told, because inferring it from
+            # the model is the exact bug this column exists to fix.
+            getattr(record, "arm", None) or None,
         ),
     )
     conn.commit()

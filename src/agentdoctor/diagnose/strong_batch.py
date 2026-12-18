@@ -134,6 +134,7 @@ def run_strong_batch(
     role: str = "strong",
     seed: int = 0,
     with_fallback: bool = True,
+    arm: str | None = None,
     runner: AnthropicBatchRunner | None = None,
     fallback_client: Any = None,
 ) -> StrongBatchOutcome:
@@ -155,6 +156,7 @@ def run_strong_batch(
         "params": params,
         "purpose": purpose,
         "free_tier": is_free_tier(provider),
+        "arm": arm,  # DEC-078: A2 and A4 are one model on one purpose
     }
 
     if with_fallback:

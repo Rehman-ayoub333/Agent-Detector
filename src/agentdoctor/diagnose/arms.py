@@ -349,6 +349,7 @@ def run_arm(
                 prompt=prompt,
                 fewshot=fewshot,
                 view=view,
+                arm=arm,  # DEC-078
             )
             record = outcome.record
             result.n_calls += 1
@@ -484,7 +485,7 @@ def _run_batched_arm(
 
     for seed in seeds:
         outcome = run_strong_batch(
-            conn, runs, purpose=purpose, view=view, role=role, seed=seed
+            conn, runs, purpose=purpose, view=view, role=role, seed=seed, arm=result.arm
         )
         result.prompt_hash = outcome.prompt_hash
         result.turnaround_seconds += outcome.turnaround_seconds

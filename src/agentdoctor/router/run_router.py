@@ -27,7 +27,6 @@ from pathlib import Path
 import numpy as np
 
 from agentdoctor.data import db
-from agentdoctor.diagnose.arms import ARMS
 from agentdoctor.logging_setup import get_logger
 from agentdoctor.paths import REPORTS_DIR
 from agentdoctor.router.escalation import (
@@ -82,73 +81,68 @@ class RouterRun:
 
 
 class AmbiguousArmCost(RuntimeError):
-    """Two arms on these runs share a model, so a per-model cost cannot name one arm."""
+    """A call on these runs is not attributed to an arm, so its cost cannot be assigned."""
 
 
-def _guard_one_arm_per_model(conn, run_ids: tuple[str, ...]) -> None:
-    """Refuse to price by model when two arms on these runs share one.
+#: The two arms this table prices. The headroom comparison is **full-log cheap vs full-log
+#: strong**; A3 and A4 are the filtered arms the frozen design routes between and belong to the
+#: RQ2 curve, not to this table.
+CHEAP_ARM_ID = "A1"
+STRONG_ARM_ID = "A2"
 
-    `ARMS` maps each arm to (role, view); two arms share a model exactly when they share a role.
-    Checked against the arms that actually have **stored predictions** on these runs, so the guard
-    only fires once the ambiguity is real rather than merely possible.
+
+def _guard_attributed(conn, run_ids: tuple[str, ...]) -> None:
+    """Refuse to price when any relevant call has no arm (DEC-078).
+
+    A NULL `arm` is not a tidy-up job. It means the ledger cannot say which arm paid for that call,
+    and averaging it into either arm would put a number in a published table that nothing supports.
+    The backfill leaves a row NULL exactly when the `experiments` record does not determine it, so
+    this refusal is the designed companion to that honesty.
     """
     placeholders = ",".join("?" * len(run_ids))
-    present = {
-        str(row["system"])
-        for row in conn.execute(
-            f"SELECT DISTINCT system FROM predictions WHERE run_id IN ({placeholders})",  # noqa: S608
+    n_null = int(
+        conn.execute(
+            f"SELECT COUNT(*) FROM llm_calls WHERE status = 'ok' "  # noqa: S608
+            f"AND purpose = 'routerfit_arms' AND arm IS NULL AND run_id IN ({placeholders})",
             run_ids,
-        ).fetchall()
-    }
-    by_role: dict[str, list[str]] = {}
-    for arm in sorted(present & set(ARMS)):
-        by_role.setdefault(ARMS[arm][0], []).append(arm)
-
-    clashes = {role: arms for role, arms in by_role.items() if len(arms) > 1}
-    if clashes:
-        detail = "; ".join(
-            f"{role}: {' and '.join(arms)}" for role, arms in sorted(clashes.items())
-        )
+        ).fetchone()[0]
+    )
+    if n_null:
         raise AmbiguousArmCost(
-            f"two arms share a model on these runs ({detail}). `llm_calls` records the model, not "
-            "the arm, so a per-model mean would blend them and report one arm's cost as the "
-            "other's. Pricing needs the arm recorded on the call before this table can include "
-            "the filtered arms."
+            f"{n_null} call(s) on these runs have no `arm` recorded, so their cost cannot be "
+            "assigned to an arm. Run `agentdoctor data backfill-arm` (DEC-078); any row it leaves "
+            "NULL is one the experiments record does not determine, and must be resolved before "
+            "this table can be priced."
         )
 
 
 def arm_costs(conn, run_ids: tuple[str, ...]) -> CostModel:
-    """Mean per-run list price of the **full-log** cheap and strong arms on this set.
+    """Mean per-run list price of the **full-log** cheap (A1) and strong (A2) arms on this set.
 
     List price, not billed (DEC-014): the cheap arm runs on Groq's free tier and bills $0, and a
     cost-accuracy curve drawn against $0 would say routing is free.
 
-    ⚠️ This prices by **model**, because `llm_calls` records the model and not the arm. That was
-    unambiguous while each role mapped to one arm, and it stopped being so on 18 Dec 2026, when A4
-    ran on this set: A2 and A4 are both `claude-sonnet-5-5` under `purpose = 'routerfit_arms'` on
-    the same `run_id`s, so this query would have averaged the two and reported a strong arm costing
-    nearly twice what A2 costs — silently, in a table the README and the paper both quote.
-
-    Rather than guess, `_guard_one_arm_per_model` refuses when two arms with stored predictions on
-    these runs share a model. Attributing a call to an arm properly needs the arm on the call (a
-    schema change) or a non-empty `predictions.call_ids`, which the batch path does not write;
-    either is a decision, not a patch, so this fails loudly until then.
+    Grouped by **arm**, not by model (DEC-078). Grouping by model was unambiguous only while each
+    role had one arm with data; A4 completing on this set on 18 Dec 2026 ended that, since A2 and
+    A4 are both `claude-sonnet-5-5` under `purpose = 'routerfit_arms'` over the same `run_id`s. A
+    per-model mean then averaged 200 calls over 100 runs and reported the full-log strong arm at
+    nearly twice its real cost — silently, into a table the README and the paper both quote.
     """
-    _guard_one_arm_per_model(conn, run_ids)
+    _guard_attributed(conn, run_ids)
     placeholders = ",".join("?" * len(run_ids))
     rows = conn.execute(
-        f"SELECT model, SUM(list_price_usd) AS total, COUNT(DISTINCT run_id) AS n_runs "  # noqa: S608
+        f"SELECT arm, SUM(list_price_usd) AS total, COUNT(DISTINCT run_id) AS n_runs "  # noqa: S608
         f"FROM llm_calls WHERE status = 'ok' AND purpose = 'routerfit_arms' "
-        f"AND run_id IN ({placeholders}) GROUP BY model",
-        run_ids,
+        f"AND arm IN (?, ?) AND run_id IN ({placeholders}) GROUP BY arm",
+        (CHEAP_ARM_ID, STRONG_ARM_ID, *run_ids),
     ).fetchall()
 
     cheap = strong = 0.0
     for row in rows:
         per_run = float(row["total"]) / max(int(row["n_runs"]), 1)
-        if "claude" in str(row["model"]):
+        if str(row["arm"]) == STRONG_ARM_ID:
             strong = per_run
-        else:
+        elif str(row["arm"]) == CHEAP_ARM_ID:
             cheap = per_run
     if not cheap or not strong:
         raise RuntimeError(
