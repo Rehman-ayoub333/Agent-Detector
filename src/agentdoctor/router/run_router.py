@@ -27,6 +27,7 @@ from pathlib import Path
 import numpy as np
 
 from agentdoctor.data import db
+from agentdoctor.diagnose.arms import ARMS
 from agentdoctor.logging_setup import get_logger
 from agentdoctor.paths import REPORTS_DIR
 from agentdoctor.router.escalation import (
@@ -80,12 +81,60 @@ class RouterRun:
 # --------------------------------------------------------------------------- reading the ledger
 
 
+class AmbiguousArmCost(RuntimeError):
+    """Two arms on these runs share a model, so a per-model cost cannot name one arm."""
+
+
+def _guard_one_arm_per_model(conn, run_ids: tuple[str, ...]) -> None:
+    """Refuse to price by model when two arms on these runs share one.
+
+    `ARMS` maps each arm to (role, view); two arms share a model exactly when they share a role.
+    Checked against the arms that actually have **stored predictions** on these runs, so the guard
+    only fires once the ambiguity is real rather than merely possible.
+    """
+    placeholders = ",".join("?" * len(run_ids))
+    present = {
+        str(row["system"])
+        for row in conn.execute(
+            f"SELECT DISTINCT system FROM predictions WHERE run_id IN ({placeholders})",  # noqa: S608
+            run_ids,
+        ).fetchall()
+    }
+    by_role: dict[str, list[str]] = {}
+    for arm in sorted(present & set(ARMS)):
+        by_role.setdefault(ARMS[arm][0], []).append(arm)
+
+    clashes = {role: arms for role, arms in by_role.items() if len(arms) > 1}
+    if clashes:
+        detail = "; ".join(
+            f"{role}: {' and '.join(arms)}" for role, arms in sorted(clashes.items())
+        )
+        raise AmbiguousArmCost(
+            f"two arms share a model on these runs ({detail}). `llm_calls` records the model, not "
+            "the arm, so a per-model mean would blend them and report one arm's cost as the "
+            "other's. Pricing needs the arm recorded on the call before this table can include "
+            "the filtered arms."
+        )
+
+
 def arm_costs(conn, run_ids: tuple[str, ...]) -> CostModel:
-    """Mean per-run list price of the cheap and strong arms on this set.
+    """Mean per-run list price of the **full-log** cheap and strong arms on this set.
 
     List price, not billed (DEC-014): the cheap arm runs on Groq's free tier and bills $0, and a
     cost-accuracy curve drawn against $0 would say routing is free.
+
+    ⚠️ This prices by **model**, because `llm_calls` records the model and not the arm. That was
+    unambiguous while each role mapped to one arm, and it stopped being so on 18 Dec 2026, when A4
+    ran on this set: A2 and A4 are both `claude-sonnet-5-5` under `purpose = 'routerfit_arms'` on
+    the same `run_id`s, so this query would have averaged the two and reported a strong arm costing
+    nearly twice what A2 costs — silently, in a table the README and the paper both quote.
+
+    Rather than guess, `_guard_one_arm_per_model` refuses when two arms with stored predictions on
+    these runs share a model. Attributing a call to an arm properly needs the arm on the call (a
+    schema change) or a non-empty `predictions.call_ids`, which the batch path does not write;
+    either is a decision, not a patch, so this fails loudly until then.
     """
+    _guard_one_arm_per_model(conn, run_ids)
     placeholders = ",".join("?" * len(run_ids))
     rows = conn.execute(
         f"SELECT model, SUM(list_price_usd) AS total, COUNT(DISTINCT run_id) AS n_runs "  # noqa: S608
