@@ -43,8 +43,9 @@ from pathlib import Path
 from typing import Any
 
 from agentdoctor.baselines.run_baselines import load_runs_for_set
+from agentdoctor.daily_lock import daily_lock
 from agentdoctor.data import db
-from agentdoctor.diagnose.arms import ArmResult, run_arm
+from agentdoctor.diagnose.arms import ARMS, ArmResult, run_arm
 from agentdoctor.diagnose.diagnoser import (
     PromptTemplate,
     capped_messages,
@@ -68,6 +69,22 @@ DEFAULT_SETS: tuple[tuple[str, str], ...] = (
     ("routerfit", "routerfit_arms"),
     ("testB", "test_arms"),
     ("testA", "test_arms"),
+)
+
+#: Work that runs **before** the A1 plan (DEC-079, Rehman, 18 Dec 2026 — Order B of Q-T).
+#:
+#: A4 finished on the calibration set on 18 Dec, which left **A3 as the single remaining input**
+#: for fitting the escalation policy the frozen design actually routes between. A3 is 100 calls,
+#: about three free-tier days; behind the rest of A1 it would not start until mid-January, and in
+#: front of it a real fit becomes possible around 21 December. Q-Q's one-seed decision stands, so
+#: this is seed 0 only; seeds 1 and 2 of A3 remain M4's stability check.
+#:
+#: The cost is three days of A1's own schedule: its three seeds move from about 12 January to
+#: about 15 January, still inside M2's 17 January deadline but with two days of slack rather than
+#: five. Nothing about the research changes — same seeds, same frozen prompt, same arms, same
+#: total number of calls — only which of them happen first.
+PRIORITY_ITEMS: tuple[tuple[str, int, str, str], ...] = (
+    ("A3", 0, "routerfit", "routerfit_arms"),
 )
 
 #: DEC-033's three seeds for the cheap arm. Seed 0 is the one already part-run.
@@ -98,18 +115,28 @@ class DailyQuotaExhausted(RuntimeError):
 
 @dataclass(frozen=True)
 class Item:
-    """One unit of work: one evaluation set at one seed."""
+    """One unit of work: one arm on one evaluation set at one seed."""
 
     seed: int
     dataset: str
     purpose: str
+    arm: str = ARM
+
+    @property
+    def view(self) -> str:
+        """`full` or `filtered`, from the arm's own definition rather than a second list.
+
+        A3 and A4 send the DEC-011 filtered view, so an item's prompt — and therefore its cache
+        key — depends on the arm. Deriving it from `ARMS` keeps one source of truth.
+        """
+        return ARMS[self.arm][1]
 
     @property
     def exp_id(self) -> str:
-        return f"{ARM}:{self.dataset}:seed{self.seed}"
+        return f"{self.arm}:{self.dataset}:seed{self.seed}"
 
     def __str__(self) -> str:  # pragma: no cover - trivial
-        return f"seed {self.seed} {self.dataset}"
+        return f"{self.arm} seed {self.seed} {self.dataset}"
 
 
 @dataclass
@@ -184,19 +211,21 @@ class DailyReport:
         lines = [
             # Plain ASCII on purpose: the Windows console this is read on is cp1252, and an em
             # dash comes out as a replacement character.
-            f"=== A1 daily run (DEC-070) - {self.day.isoformat()} UTC ===",
+            f"=== cheap-arm daily run (DEC-070, DEC-079) - {self.day.isoformat()} UTC ===",
             f"free-tier quota : {self.budget.limit:,} tokens/day "
             f"(reserve {self.budget.reserve:,}, usable {self.budget.usable:,})",
             f"used today      : {self.budget.used:,}  ->  {self.budget.remaining:,} left",
             f"calls this run  : {self.calls_made}",
             "",
-            "| seed | set       | answered | stored | remaining | state |",
-            "|---|---|---:|---:|---:|---|",
+            # The arm is a column because DEC-079 put A3 on the calibration set in front of A1's
+            # own work: without it two `routerfit` rows at seed 0 are indistinguishable.
+            "| arm | seed | set       | answered | stored | remaining | state |",
+            "|---|---|---|---:|---:|---:|---|",
         ]
         for status in self.statuses:
             state = "done" if status.done else ("part" if status.n_cached else "todo")
             lines.append(
-                f"| {status.item.seed} | {status.item.dataset:<9} | "
+                f"| {status.item.arm} | {status.item.seed} | {status.item.dataset:<9} | "
                 f"{status.n_cached}/{status.n_runs} | {status.n_stored} | "
                 f"{status.remaining} | {state} |"
             )
@@ -252,13 +281,22 @@ def mean_output_tokens(conn: sqlite3.Connection, model: str) -> int:
 
 
 def stored_predictions(
-    conn: sqlite3.Connection, *, dataset: str, seed: int, prompt_hash: str
+    conn: sqlite3.Connection,
+    *,
+    dataset: str,
+    seed: int,
+    prompt_hash: str,
+    arm: str = ARM,
 ) -> int:
-    """How many of this item's predictions are already in the ledger."""
+    """How many of this item's predictions are already in the ledger.
+
+    `arm` is a parameter rather than the module constant because the runner now drives A3 as well
+    as A1 (DEC-079), and A1's rows must never be read as A3's progress.
+    """
     row = conn.execute(
         "SELECT COUNT(DISTINCT run_id) FROM predictions "
         "WHERE system = ? AND COALESCE(seed, 0) = ? AND config_hash = ?",
-        (ARM, seed, f"{dataset}:{prompt_hash}"),
+        (arm, seed, f"{dataset}:{prompt_hash}"),
     ).fetchone()
     return int(row[0] or 0)
 
@@ -281,21 +319,26 @@ def item_status(
 
     The prompt a run produces does not depend on the seed, so `messages_cache` lets the three
     seeds of one set share the rendering work. Only the cache key differs.
+
+    It *does* depend on the view, so the cache is keyed by (dataset, view): A1 and A3 over the same
+    set render different prompts, and sharing one entry would have reported A3's progress against
+    A1's rendering.
     """
     model, _, params = model_for_role("cheap")
     if runs is None:
         runs = load_runs_for_set(conn, item.dataset, splits_dir=splits_dir)
 
+    cache_key = f"{item.dataset}:{item.view}"
     rendered: list[list[dict[str, str]]] | None = (
-        None if messages_cache is None else messages_cache.get(item.dataset)
+        None if messages_cache is None else messages_cache.get(cache_key)
     )
     if rendered is None:
         rendered = [
-            capped_messages(conn, run, prompt=prompt, fewshot=fewshot, view="full")[0]
+            capped_messages(conn, run, prompt=prompt, fewshot=fewshot, view=item.view)[0]
             for run in runs
         ]
         if messages_cache is not None:
-            messages_cache[item.dataset] = rendered
+            messages_cache[cache_key] = rendered
 
     cached: list[bool] = []
     costs: list[int] = []
@@ -318,7 +361,11 @@ def item_status(
         item=item,
         n_runs=len(runs),
         n_stored=stored_predictions(
-            conn, dataset=item.dataset, seed=item.seed, prompt_hash=prompt.short_hash
+            conn,
+            dataset=item.dataset,
+            seed=item.seed,
+            prompt_hash=prompt.short_hash,
+            arm=item.arm,
         ),
         cached=cached,
         costs=costs,
@@ -349,14 +396,25 @@ def plan_item(status: ItemStatus, budget: DailyBudget) -> tuple[int, int, int]:
 
 
 def work_items(
-    seeds: Sequence[int] = DEFAULT_SEEDS, sets: Sequence[tuple[str, str]] = DEFAULT_SETS
+    seeds: Sequence[int] = DEFAULT_SEEDS,
+    sets: Sequence[tuple[str, str]] = DEFAULT_SETS,
+    priority: Sequence[tuple[str, int, str, str]] = PRIORITY_ITEMS,
 ) -> list[Item]:
-    """Seed by seed, and inside a seed set by set (Rehman's order, 14 Dec)."""
-    return [
+    """`priority` first (DEC-079), then A1 seed by seed and set by set (DEC-070, 14 Dec).
+
+    Completed items are skipped by the caller, so putting A3 in front costs nothing on a day when
+    it is already done.
+    """
+    items = [
+        Item(arm=arm, seed=seed, dataset=dataset, purpose=purpose)
+        for arm, seed, dataset, purpose in priority
+    ]
+    items += [
         Item(seed=seed, dataset=dataset, purpose=purpose)
         for seed in seeds
         for dataset, purpose in sets
     ]
+    return items
 
 
 # --------------------------------------------------------------------------- the client
@@ -425,10 +483,38 @@ def is_daily_quota_error(text: str | None) -> bool:
 def run_daily(
     conn: sqlite3.Connection,
     *,
+    lock_path: Path | None = None,
+    **kwargs: Any,
+) -> DailyReport:
+    """Run a day's slice, holding the single-runner lock for as long as it spends.
+
+    A thin wrapper so the locking is visible in one place rather than threaded through the body.
+    `status_only` is deliberately **not** locked: it makes no call and spends nothing, so it has to
+    stay usable while a real run is going — checking on a run is the most likely reason to ask.
+
+    Two runners sharing one Groq quota is not hypothetical. It happened on 18 Dec 2026 and cost an
+    hour of establishing that the runner's token accounting was fine and the measurement was not.
+    """
+    if kwargs.get("status_only"):
+        return _run_daily(conn, **kwargs)
+
+    # The lock reads the same injected clock as the rest of the runner. Using the wall clock here
+    # instead would make a test's lock look hours old and be taken over as stale, which is exactly
+    # the behaviour the lock exists to prevent.
+    clock = kwargs.get("now")
+    moment = clock().astimezone(UTC) if callable(clock) else datetime.now(UTC)
+    with daily_lock(lock_path, now=moment):
+        return _run_daily(conn, **kwargs)
+
+
+def _run_daily(
+    conn: sqlite3.Connection,
+    *,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     splits_dir: Path | None = None,
     seeds: Sequence[int] = DEFAULT_SEEDS,
     sets: Sequence[tuple[str, str]] = DEFAULT_SETS,
+    priority: Sequence[tuple[str, int, str, str]] = PRIORITY_ITEMS,
     client: LlmClient | None = None,
     limits: dict[str, Any] | None = None,
     reserve: int | None = None,
@@ -466,7 +552,7 @@ def run_daily(
     if client is None and not status_only:
         client = QuotaAwareClient(conn=conn, budget=budget)
 
-    for item in work_items(seeds, sets):
+    for item in work_items(seeds, sets, priority):
         status = item_status(
             conn,
             item,
@@ -496,7 +582,7 @@ def run_daily(
         try:
             result = run_arm(
                 conn,
-                arm=ARM,
+                arm=item.arm,
                 dataset=item.dataset,
                 seeds=(item.seed,),
                 splits_dir=splits_dir,
@@ -604,7 +690,7 @@ def _store_answered_prefix(
     try:
         run_arm(
             conn,
-            arm=ARM,
+            arm=item.arm,
             dataset=item.dataset,
             seeds=(item.seed,),
             splits_dir=splits_dir,

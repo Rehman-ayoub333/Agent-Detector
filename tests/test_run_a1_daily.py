@@ -124,12 +124,40 @@ def cost_of_each(conn: sqlite3.Connection, seed: int = 0) -> list[int]:
 
 def test_work_items_run_seed_by_seed_then_set_by_set() -> None:
     """Rehman's order, 14 Dec: a whole seed before the next one starts."""
-    order = [(item.seed, item.dataset) for item in work_items()]
+    order = [(item.seed, item.dataset) for item in work_items(priority=())]
 
     assert order[:3] == [(0, "routerfit"), (0, "testB"), (0, "testA")]
     assert order[3:6] == [(1, "routerfit"), (1, "testB"), (1, "testA")]
     assert len(order) == 9, "DEC-033's three seeds over three sets"
     assert DEFAULT_SEEDS == (0, 1, 2)
+
+
+def test_a3_on_the_calibration_set_runs_before_the_a1_plan() -> None:
+    """DEC-079 (Order B of Q-T): A3 seed 0 first, because it is the last input for a real fit."""
+    items = work_items()
+
+    assert (items[0].arm, items[0].seed, items[0].dataset) == ("A3", 0, "routerfit")
+    assert items[0].purpose == "routerfit_arms", "A3 is charged to the calibration-set cap"
+    assert [i.arm for i in items[1:]] == ["A1"] * 9, "the A1 plan follows, unchanged"
+    assert len(items) == 10
+
+
+def test_a3_sends_the_filtered_view_and_a1_the_full_log() -> None:
+    """The view comes from `ARMS`, so an arm cannot be run through the wrong renderer."""
+    items = work_items()
+
+    assert items[0].view == "filtered"
+    assert {i.view for i in items[1:]} == {"full"}
+
+
+def test_an_item_is_identified_by_its_arm_as_well_as_its_set_and_seed() -> None:
+    """A1 and A3 over the same set and seed are different work, and must not share an id."""
+    a1 = Item(seed=0, dataset="routerfit", purpose="routerfit_arms")
+    a3 = Item(seed=0, dataset="routerfit", purpose="routerfit_arms", arm="A3")
+
+    assert a1.exp_id == "A1:routerfit:seed0"
+    assert a3.exp_id == "A3:routerfit:seed0"
+    assert a1 != a3
 
 
 def test_routerfit_is_charged_to_its_own_cap() -> None:
@@ -194,6 +222,7 @@ def test_the_reserve_is_read_from_the_config_not_hardcoded(
         now=clock_at("2026-12-01"),
         seeds=(0,),
         sets=(),
+        priority=(),
         limits={"groq_tpd": 200_000, "groq_reserve_tokens": 12_345},
         status_only=True,
     )
@@ -273,6 +302,7 @@ def test_a_day_stops_when_the_quota_runs_out_and_the_next_day_resumes(
         now=clock_at("2026-12-01"),
         seeds=(0,),
         sets=SETS,
+        priority=(),
         client=make_client(conn, provider, slept),
         limits={"groq_tpd": two_calls},
         reserve=0,
@@ -289,6 +319,7 @@ def test_a_day_stops_when_the_quota_runs_out_and_the_next_day_resumes(
         now=clock_at("2026-12-02"),
         seeds=(0,),
         sets=SETS,
+        priority=(),
         client=make_client(conn, provider, slept),
         limits={"groq_tpd": two_calls},
         reserve=0,
@@ -316,6 +347,7 @@ def test_a_finished_day_calls_nothing_at_all(
     kwargs = dict(
         seeds=(0,),
         sets=SETS,
+        priority=(),
         limits={"groq_tpd": 10_000_000},
         reserve=0,
         run_log=tmp_path / "arm_runs.md",
@@ -340,6 +372,7 @@ def test_status_only_reports_without_calling(conn: sqlite3.Connection, three_run
         now=clock_at("2026-12-01"),
         seeds=(0, 1),
         sets=SETS,
+        priority=(),
         limits={"groq_tpd": 10_000_000},
         reserve=0,
         status_only=True,
@@ -382,6 +415,7 @@ def test_a_daily_429_stops_the_session_instead_of_sleeping_through_the_retries(
         now=clock_at("2026-12-01"),
         seeds=(0,),
         sets=SETS,
+        priority=(),
         client=client,
         limits={"groq_tpd": 10_000_000},
         reserve=0,
@@ -465,6 +499,7 @@ def test_a_day_that_runs_out_mid_set_still_stores_what_it_answered(
         now=clock_at("2026-12-01"),
         seeds=(0,),
         sets=SETS,
+        priority=(),
         client=client,
         limits={"groq_tpd": 10_000_000},
         reserve=0,
@@ -499,6 +534,7 @@ def test_a_finished_item_writes_its_own_experiments_row_and_an_unfinished_one_do
         now=clock_at("2026-12-01"),
         seeds=(0,),
         sets=SETS,
+        priority=(),
         client=make_client(conn, provider, slept),
         limits={"groq_tpd": costs[0]},
         reserve=0,
@@ -511,6 +547,7 @@ def test_a_finished_item_writes_its_own_experiments_row_and_an_unfinished_one_do
         now=clock_at("2026-12-02"),
         seeds=(0,),
         sets=SETS,
+        priority=(),
         client=make_client(conn, provider, slept),
         limits={"groq_tpd": 10_000_000},
         reserve=0,
@@ -539,6 +576,7 @@ def test_a_second_seed_does_not_disturb_the_first(
         now=clock_at("2026-12-01"),
         seeds=(0, 1),
         sets=SETS,
+        priority=(),
         client=make_client(conn, provider, slept),
         limits={"groq_tpd": 10_000_000},
         reserve=0,
@@ -592,6 +630,7 @@ def test_the_finish_date_counts_whole_days_of_quota(
         now=clock_at("2026-12-01"),
         seeds=(0,),
         sets=SETS,
+        priority=(),
         limits={"groq_tpd": one_call_a_day},
         reserve=0,
         status_only=True,
@@ -601,3 +640,86 @@ def test_the_finish_date_counts_whole_days_of_quota(
     assert report.finish_date == datetime(2026, 12, 1, tzinfo=UTC).date() + timedelta(
         days=three_runs
     )
+
+
+# --------------------------------------------------------------------------- the runner lock
+
+
+def test_run_daily_refuses_while_another_runner_holds_the_lock(
+    conn: sqlite3.Connection, three_runs: int, tmp_path: Path
+) -> None:
+    """Two runners share one Groq quota, so the second must not start (18 Dec 2026)."""
+    import json
+    import os
+
+    from agentdoctor.daily_lock import DailyRunInProgress
+
+    lock = tmp_path / "a1_daily.lock"
+    lock.write_text(
+        json.dumps({"pid": os.getpid(), "started_at": "2026-12-01T08:50:00+00:00"}),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(DailyRunInProgress):
+        run_daily(
+            conn,
+            lock_path=lock,
+            now=clock_at("2026-12-01"),
+            seeds=(0,),
+            sets=SETS,
+            priority=(),
+            limits={"groq_tpd": 10_000_000},
+            reserve=0,
+        )
+
+
+def test_status_only_is_not_blocked_by_the_lock(
+    conn: sqlite3.Connection, three_runs: int, tmp_path: Path
+) -> None:
+    """Checking on a run is the most likely reason to ask, so it must work while one is going."""
+    import json
+    import os
+
+    lock = tmp_path / "a1_daily.lock"
+    lock.write_text(
+        json.dumps({"pid": os.getpid(), "started_at": "2026-12-01T08:50:00+00:00"}),
+        encoding="utf-8",
+    )
+
+    report = run_daily(
+        conn,
+        lock_path=lock,
+        now=clock_at("2026-12-01"),
+        seeds=(0,),
+        sets=SETS,
+        priority=(),
+        limits={"groq_tpd": 10_000_000},
+        reserve=0,
+        status_only=True,
+    )
+
+    assert report.ran == []
+    assert lock.is_file(), "a status check must leave the holder's lock alone"
+
+
+def test_a_normal_run_releases_the_lock(
+    conn: sqlite3.Connection, three_runs: int, tmp_path: Path
+) -> None:
+    provider = FakeProvider()
+    slept: list[float] = []
+    lock = tmp_path / "a1_daily.lock"
+
+    run_daily(
+        conn,
+        lock_path=lock,
+        now=clock_at("2026-12-01"),
+        seeds=(0,),
+        sets=SETS,
+        priority=(),
+        client=make_client(conn, provider, slept),
+        limits={"groq_tpd": 10_000_000},
+        reserve=0,
+        run_log=tmp_path / "arm_runs.md",
+    )
+
+    assert not lock.exists(), "the next day's scheduled run must not be blocked"
