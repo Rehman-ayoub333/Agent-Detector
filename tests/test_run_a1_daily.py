@@ -702,9 +702,11 @@ def test_status_only_is_not_blocked_by_the_lock(
     assert lock.is_file(), "a status check must leave the holder's lock alone"
 
 
+@needs_scorer_artefacts
 def test_a_normal_run_releases_the_lock(
     conn: sqlite3.Connection, three_runs: int, tmp_path: Path
 ) -> None:
+    """Spends through `run_arm`, which verifies the freeze, so it needs the scorer artefacts."""
     provider = FakeProvider()
     slept: list[float] = []
     lock = tmp_path / "a1_daily.lock"
