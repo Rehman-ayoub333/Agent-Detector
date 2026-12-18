@@ -304,8 +304,10 @@ def render_report(result: RouterRun) -> str:
     lines += [
         "## 5. What is still missing before the escalation policy can be fitted for real",
         "",
-        "1. **A3 and A4** — the filtered-view arms the frozen design actually routes between. "
-        "They need the cheap arm to finish (est. 11-12 Jan 2027) and a strong filtered run.",
+        "1. **A3** — the cheap filtered arm, and now the *only* missing input for a real fit on "
+        "this set. **A4 was completed on 18 Dec 2026: 100/100, 1 abstention, $0.5718.** A3 needs "
+        "3 free-tier days, which cannot overlap the cheap arm's own daily run because they draw "
+        "on the same Groq quota.",
         "2. **Three cheap seeds** (DEC-033). Everything here is seed 0, so none of it speaks to "
         "the cheap arm's stability.",
         "3. ~~`step_scores` rebuilt for every split.~~ **Done 15 Dec 2026 (DEC-073).** The table "
