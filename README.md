@@ -105,12 +105,14 @@ What those partial numbers do and do not mean:
   (`prompt-freeze-v1`, 13 December 2026); the strong arm has run on all three sets; the cheap arm
   is running one free-tier day at a time and is **not finished** (seed 0: calibration set complete
   at 100/100, Test B complete at 120/120 and Test A at 41 of 184; two further seeds not
-  started; estimated completion 12 January 2027). What remains in M2 is calendar time, not work.
+  started; estimated completion 14 January 2027). What remains in M2 is calendar time, not work.
 - **M3 at 30%** - the escalation-policy module is built to the frozen specification and
   unit-tested, and the headroom below is measured. **A4, the strong filtered arm, is complete on
   the calibration set** (100/100, 18 December 2026). **No escalation policy has been fitted and no
   threshold is frozen**, and none can be until **A3**, the cheap filtered arm, has run on the same
-  set - it is the single remaining input and needs three Groq free-tier days.
+  set - it is the single remaining input and needs three Groq free-tier days. It is **queued
+  next**, ahead of the cheap arm's remaining full-log work, so that a fit becomes possible in
+  December rather than mid-January.
 - **M5 at 7%** - six of the paper draft's nine sections are written and all 28 references are in
   place, with every arXiv ID verified against the arXiv API (`reports/reference_check.md`). The
   abstract, the RQ2 results and the conclusion are placeholders.
@@ -289,6 +291,7 @@ uv run agentdoctor baselines             # the no-LLM baselines ($0)
 uv run agentdoctor cue-controls          # the RQ1 cue-controlled baselines ($0)
 uv run agentdoctor leak-scan             # the is_injected marker count per split ($0)
 uv run agentdoctor router headroom       # reference escalation policies, calibration set ($0)
+uv run agentdoctor data backfill-arm     # attribute old ledger rows to an arm ($0)
 uv run agentdoctor freeze                # verify the freeze; non-zero on a violation
 uv run agentdoctor budget                # spend so far, by purpose and by model
 uv run agentdoctor arms run --arm A1 --set promptdev --dry-run   # project a run, call nothing
@@ -357,7 +360,8 @@ decisions behind them) and [CITATION.cff](CITATION.cff).
 | Date | Milestone |
 |---|---|
 | **Done 18 December 2026** | A4, the strong filtered arm, on the calibration set (100/100) |
-| 12 January 2027 | Cheap arm finishes all three seeds on the free tier (estimated, one day at a time) |
+| ~21 December 2026 | A3, the cheap filtered arm, on the calibration set (3 free-tier days, queued next) |
+| 14 January 2027 | Cheap arm finishes all three seeds on the free tier (estimated, one day at a time) |
 | 18 January – 7 February 2027 | Escalation policy fitted and threshold swept; **policy freeze 7 February** |
 | 1 February 2027 | Novelty re-check against new publications |
 | 8 – 28 February 2027 | Final runs on Who&When and Who&When Pro; **results frozen 28 February** |
