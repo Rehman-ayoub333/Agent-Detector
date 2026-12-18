@@ -3,8 +3,9 @@
 Checked 2026-12-17 15:07 UTC against the **arXiv export API** (`export.arxiv.org/api/query`).
 **No LLM call, no cost.** The only network traffic is to arXiv.
 
-**Result: all 26 arXiv IDs exist, and 24 of 26 titles match the API exactly. Two are flagged for
-the advisor and nothing was changed.** No typo in an ID was found, so no fix was applied.
+**Result: all 26 arXiv IDs exist, and 24 of 26 titles match the API exactly. Two were flagged for
+the advisor; both were decided on 17 December 2026 and are now applied (see §2).** No typo in an
+ID was found.
 
 | | count |
 |---|---:|
@@ -34,7 +35,8 @@ nothing unless the other IDs in the same batch resolved.**
 
 ## 2. The two flagged entries
 
-Both are title differences, not wrong IDs. Neither is a typo, so neither was fixed.
+Both were title differences, not wrong IDs. **Both have since been decided and applied (Q-R, 17
+December 2026); the rows below record what was found and what was done.**
 
 ### 2.1 `zhang2026duotrace` — arXiv 2608.29646 — the subtitle was dropped in v2
 
@@ -48,8 +50,9 @@ Both are title differences, not wrong IDs. Neither is a typo, so neither was fix
 Attribute:" subtitle when they posted v2. This matters more than a cosmetic difference, because
 DuoTrace is the closest prior work to our A4 arm and is cited as [17] throughout the draft.
 
-**Recommendation for the advisor:** cite the **current (v2)** title and record the version, since a
-reader who looks the paper up today will see the shorter title. The ID is unchanged either way.
+**DECIDED AND APPLIED (17 Dec 2026):** `references.bib` now carries the **v2** title, *Cascade
+Failure Attribution for Multi-Agent Systems*, with the v1 title and the reason recorded in `note`.
+The ID is unchanged.
 
 ### 2.2 `zhu2026agentdebug` — arXiv 2509.25370 — a system name prefixed to the title
 
@@ -66,9 +69,9 @@ This differs from the project's other prefixed titles, which are genuine: `AgenT
 `RouteLLM:`, `FrugalGPT:` and `Who&When Pro:` all appear in those papers' own arXiv titles. This
 one does not.
 
-**Recommendation for the advisor:** drop the prefix from `title` and keep the system name in
-`note`, so the title field is quotable verbatim. Not changed here, because adding or removing a
-title prefix is an editorial decision about how the paper is cited, not a typo.
+**DECIDED AND APPLIED (17 Dec 2026):** the prefix is gone from `title`, which now reads *Where LLM
+Agents Fail and How They can Learn From Failures* verbatim as arXiv has it, and the system name
+moved to `note`. The draft still refers to the system as AgentDebug in prose, which is correct.
 
 ## 3. The year fields are right, and the reason is worth recording
 
@@ -119,11 +122,11 @@ venue's own record rather than the arXiv API, which this check does not cover.
 | `li2026afanet` | 2608.18575 | yes | 1.000 | yes |
 | `jin2026recast` | 2610.11334 | yes | 1.000 | yes |
 | `liu2026masprism` | 2605.07509 | yes | 1.000 | yes |
-| `zhang2026duotrace` | 2608.29646 | yes | 0.785 | ⚠️ §2.1 — v1 title, v2 dropped the subtitle |
+| `zhang2026duotrace` | 2608.29646 | yes | 0.785 | ✅ §2.1 — was the v1 title; now cites v2 |
 | `luo2026colfa` | 2611.14980 | yes | 1.000 | yes |
 | `naagarajan2026structural` | 2610.16661 | yes | 1.000 | yes |
 | `xu2026auditing` | 2610.17747 | yes | 1.000 | yes |
-| `zhu2026agentdebug` | 2509.25370 | yes | 0.913 | ⚠️ §2.2 — `AgentDebug:` prefix not in the arXiv title |
+| `zhu2026agentdebug` | 2509.25370 | yes | 0.913 | ✅ §2.2 — prefix removed, moved to `note` |
 | `zhu2026agentdebugx` | 2607.18754 | yes | 1.000 | yes |
 | `luan2026repair` | 2608.25920 | yes | 1.000 | yes |
 | `ong2025routellm` | 2406.18665 | yes | 1.000 | yes |
