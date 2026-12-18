@@ -90,26 +90,27 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 |---|---|---|
 | M1 | Data foundation, schema, splits, LLM client, cost ledger, first baselines | 100% |
 | M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 95% |
-| M3 | Escalation policy and threshold sweep (RQ2) | 10% |
+| M3 | Escalation policy and threshold sweep (RQ2) | 30% |
 | M4 | Final runs and results | 0% |
 | M5 | Paper draft (due 26 March 2027) | 7% |
 | M6 | RQ3 and ResearchDesk | 0% |
 | M7 | Dashboard | 0% |
 | M8 | Final submission | 0% |
 
-**Overall 29.4%; paper track (M1-M5) 41.9%.** `docs/PROGRESS.md` is the authoritative status file.
+**Overall 30.9%; paper track (M1-M5) 44.1%.** `docs/PROGRESS.md` is the authoritative status file.
 
 What those partial numbers do and do not mean:
 
 - **M2 at 95%** - the step scorer is trained, gated and frozen by hash; the prompt is frozen
   (`prompt-freeze-v1`, 13 December 2026); the strong arm has run on all three sets; the cheap arm
   is running one free-tier day at a time and is **not finished** (seed 0: calibration set complete
-  at 100/100 and Test B complete at 120/120, Test A not started; two further seeds not started;
-  estimated completion 12 January 2027). What remains in M2 is calendar time, not work.
-- **M3 at 10%** - the escalation-policy module is built to the frozen specification and
-  unit-tested, and the headroom below is measured. **No escalation policy has been fitted and no
-  threshold is frozen.** The filtered-view arms the policy is designed to choose between were
-  built on 17 December 2026 and have not yet been run on real traces.
+  at 100/100, Test B complete at 120/120 and Test A at 41 of 184; two further seeds not
+  started; estimated completion 12 January 2027). What remains in M2 is calendar time, not work.
+- **M3 at 30%** - the escalation-policy module is built to the frozen specification and
+  unit-tested, and the headroom below is measured. **A4, the strong filtered arm, is complete on
+  the calibration set** (100/100, 18 December 2026). **No escalation policy has been fitted and no
+  threshold is frozen**, and none can be until **A3**, the cheap filtered arm, has run on the same
+  set - it is the single remaining input and needs three Groq free-tier days.
 - **M5 at 7%** - six of the paper draft's nine sections are written and all 28 references are in
   place, with every arXiv ID verified against the arXiv API (`reports/reference_check.md`). The
   abstract, the RQ2 results and the conclusion are placeholders.
@@ -235,13 +236,19 @@ The budget is a hard constraint, not an estimate.
 - **List-price accounting.** Reported cost is always the published list price, with dated prices in
   `configs/pricing.yaml` carrying their source URL and check date, so a provider's repricing
   cannot silently rewrite history. Batch-API calls are costed at the batch list price.
-- **Spent so far: $3.4298 of $20** across 804 calls, leaving $16.57. By model:
-  `claude-sonnet-5-5` $3.1026 (437 calls, at the Batch API's half price, reconciled against the
-  provider's own figures to the cent) and `openai/gpt-oss-20b` $0.2269 (336 calls), plus $0.1003
-  on a model retired in December. No per-purpose cap has been breached.
-- **The cheap arm's $0.2269 is list price, not money spent**: it runs on a free tier that bills
+- **Spent so far: $4.0373 of $20** across 1072 calls, leaving $15.9627. By model:
+  `claude-sonnet-5-5` $3.6743 (657 calls, at the Batch API's half price,
+  reconciled against the provider's own figures to the cent) and `openai/gpt-oss-20b` $0.2627
+  (384 calls), plus $0.1003 on a model retired in December. No per-purpose cap has been
+  breached.
+- **The cheap arm's $0.2627 is list price, not money spent**: it runs on a free tier that bills
   $0. It is counted against the cap anyway, which is conservative in the right direction and keeps
   one number meaningful instead of two.
+- **The free tier is measured, not assumed.** One live call's `x-ratelimit-*` headers on
+  18 December 2026 give **8,000 tokens per minute** and **100 requests per day**; the
+  200,000-tokens-per-day limit appears in no header and comes from the provider's own refusal
+  message. Tokens per day is the binding constraint, so the cheap arm advances about 40 calls a
+  day and no faster.
 
 Run `agentdoctor budget` for the live figure and `agentdoctor strong project` for the projection;
 neither makes an API call.
@@ -349,6 +356,7 @@ decisions behind them) and [CITATION.cff](CITATION.cff).
 
 | Date | Milestone |
 |---|---|
+| **Done 18 December 2026** | A4, the strong filtered arm, on the calibration set (100/100) |
 | 12 January 2027 | Cheap arm finishes all three seeds on the free tier (estimated, one day at a time) |
 | 18 January – 7 February 2027 | Escalation policy fitted and threshold swept; **policy freeze 7 February** |
 | 1 February 2027 | Novelty re-check against new publications |
