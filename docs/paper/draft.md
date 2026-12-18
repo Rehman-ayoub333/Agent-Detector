@@ -838,7 +838,33 @@ arm seed 0.
 
 **Cost ledger.** Every API call is in a SQLite ledger with tokens, list price, billed amount and
 status; `agentdoctor budget` prints the total and the per-purpose caps. Spend at the time of
-writing: **USD 3.32 of 20**, reconciled against the provider's batch pricing to the cent.
+writing: **USD 4.01 of 20**, reconciled against the provider's batch pricing to the cent. Failed
+calls stay in the ledger at USD 0 with the provider's own error text, so a refused batch is visible
+rather than absent.
+
+**One accounting convention, stated because it inflates our reported cost rather than hiding it.**
+The cheap model runs on Groq's free tier, which bills USD 0. We nonetheless record every cheap call
+at **list price** and charge it against the USD 20 cap, so the cheap arm's contribution to every
+cost figure in this paper is the price the same calls would cost on a paid tier. This makes the
+cost ratios in §5.3 and §5.4 conservative in the only direction that matters — the cheap arm looks
+*more* expensive than it was, never less — and it keeps one number meaningful instead of two. The
+strong model is billed normally and its figures are real money.
+
+**A disclosed deviation from our own test-set rule.** DEC-060 withholds every test-set metric until
+the escalation policy is frozen. On 17 December 2026 that rule was broken by accident and we record
+it here rather than leave it to be discovered. Regenerating a Milestone-1 cost report for an
+unrelated wording change ran a query that selected an arm's stored predictions **with no filter on
+split**, under a section heading that reads "prompt-dev accuracy". The heading had been true when
+prompt-dev was the only populated split; once the strong arm had run on both test sets, the same
+query silently scored them — 250 runs for the cheap arm and 434 for the strong one — and printed
+step and agent accuracy for both. The regenerated file was reverted and never committed. **No
+number from it appears in any report, commit, tag or version of this paper, and no modelling,
+threshold or reporting choice was made with those figures in view**; the operating-point rule
+(§3.6), the non-inferiority margin (§4.6) and the statistics protocol (§4.5) were all fixed in the
+decision log weeks earlier and are unchanged. The query is now scoped to the split it claims, and
+four regression tests pin it by storing a *correct* prediction on each test split and a *wrong* one
+on prompt-dev, so a recurrence would raise the reported figure rather than leave it unchanged.
+Recorded as DEC-076.
 
 **Pre-registration.** The statistics protocol (§4.5), the non-inferiority margin (§4.6), the
 operating-point rule (§3.6) and the decision to withhold all test-set metrics until after the
@@ -849,4 +875,6 @@ each is dated in that file's git history.
 
 ## References
 
-See `docs/paper/references.bib` — 28 references, checked 14 December 2026.
+See `docs/paper/references.bib` — 28 references, checked 14 December 2026. All 26 arXiv
+identifiers were verified against the arXiv export API on 17 December 2026 and every one resolves;
+`reports/reference_check.md` records the check and the two titles it corrected.
