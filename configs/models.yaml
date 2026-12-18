@@ -81,7 +81,12 @@ pacing_seconds:
 # header, and is the one number here that cannot currently be re-read without exhausting the day.
 daily_limits:
   groq_tpd: 200000
-  groq_rpd: 1000
+  # DEC-077 (18 Dec 2026): Groq cut the free tier's requests per day from 1,000 to 100. Measured
+  # the same way DEC-070 measured the 1,000 — one live call's `x-ratelimit-limit-requests: 100`,
+  # with `x-ratelimit-reset-requests: 14m24s` = 864 s = 86,400/100, which is what identifies the
+  # bucket as per-DAY rather than per-minute. Recorded, not enforced: the runner stops on tokens,
+  # and 200,000 TPD less the reserve allows ~45 calls a day, well inside 100.
+  groq_rpd: 100
   groq_tpm: 8000
   # Held back from every day's quota (DEC-074, raised from DEC-070's 8,000 on 16 Dec evidence).
   # A call that fails at the provider still spends Groq's quota but reaches our ledger with zero

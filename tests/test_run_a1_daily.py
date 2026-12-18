@@ -559,11 +559,17 @@ def test_a_second_seed_does_not_disturb_the_first(
 
 
 def test_the_measured_free_tier_limits_are_in_the_config() -> None:
-    """DEC-070 recorded these from the `x-ratelimit-*` headers and the 429 body on 14 Dec 2026."""
+    """DEC-070 recorded these from the `x-ratelimit-*` headers and the 429 body on 14 Dec 2026.
+
+    `groq_rpd` was re-measured on 18 Dec 2026 and had moved: Groq cut the free tier from 1,000
+    requests a day to 100 (DEC-077). The value is pinned here rather than left loose because
+    `daily_limits` exists so that a change in the provider's limits is visible, which is DEC-070's
+    own revisit trigger — a test that accepted any number would have hidden exactly this.
+    """
     limits = daily_limits()
 
     assert limits["groq_tpd"] == 200_000
-    assert limits["groq_rpd"] == 1_000
+    assert limits["groq_rpd"] == 100, "DEC-077: cut from 1,000 on 18 Dec 2026"
     assert limits["groq_tpm"] == 8_000, "the same limit the DEC-066 pacer enforces per minute"
     assert "assumed" in str(limits["day_boundary"]), "the reset time is an assumption, not a fact"
 
