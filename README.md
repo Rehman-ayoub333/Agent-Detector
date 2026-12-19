@@ -106,15 +106,15 @@ What those partial numbers do and do not mean:
   is running one free-tier day at a time and is **not finished** (seed 0: calibration set complete
   at 100/100, Test B complete at 120/120 and Test A at 41 of 184; two further seeds not
   started; estimated completion 15 January 2027). What remains in M2 is calendar time, not work.
-- **M3 at 30%** - the escalation-policy module is built to the frozen specification and
+- **M3 at 35%** - the escalation-policy module is built to the frozen specification and
   unit-tested, and the headroom below is measured. **A4, the strong filtered arm, is complete on
   the calibration set** (100/100, 18 December 2026). **No escalation policy has been fitted and no
   threshold is frozen**, and none can be until **A3**, the cheap filtered arm, has run on the same
   set - it is the single remaining input. It **started on 19 December and stands at 46 of 100**
   (44 answered plus 2 abstentions), ahead of the cheap arm's remaining full-log work, so that a
   fit becomes possible in December rather than mid-January. Because that input now arrives early,
-  **the policy freeze is
-  no longer held to a fixed date** (DEC-080): it happens as soon as A3 is complete and the frozen
+  **the policy freeze is no longer held to a fixed date** (DEC-080): it happens once A3 is complete
+  and the frozen
   calibration procedure has run, with 7 February 2027 kept as the deadline. The protocol is
   unchanged - calibration set only, no test labels before the freeze, a random-escalation control
   and pre-registered thresholds - and the preconditions are checked by `agentdoctor policy check`
