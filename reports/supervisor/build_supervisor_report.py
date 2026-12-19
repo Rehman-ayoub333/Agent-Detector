@@ -11,8 +11,8 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table,
                                 TableStyle, KeepTogether)
 
 # ---------------------------------------------------------------- CONTENT
-REPORT_NO = 8
-REPORT_DATE = "18 December 2026"
+REPORT_NO = 9
+REPORT_DATE = "18 December 2026 (evening)"
 TITLE = ("AgentDoctor: When Is a Cheap Model Enough? Cost-Aware Escalation "
          "for Failure Attribution in LLM Multi-Agent Systems")
 AUTHOR = "Rehman Ayoub - BS Computer Science (Final Year), GCU Faisalabad"
@@ -66,7 +66,9 @@ DONE = [
     "GitHub repository upgraded to professional standard: automatic tests on Windows and Linux (CI passing), citation file, changelog, contribution and security guides.",
     "Strong model on the filtered view (A4) complete on the calibration set: 100/100, 1.0% abstentions, USD 0.57.",
     "Protocol deviations recorded openly in the decision log and disclosed in the paper draft (DEC-076).",
-    "833 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
+    "Cost ledger now records which experiment arm made every call, so costs can never be mixed up; daily runner protected against running twice.",
+    "Run order changed so the escalation policy can be fitted around 21 December instead of mid-January (no change to the research).",
+    "858 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
 ]
 
 RESULT_TABLES = [
@@ -133,7 +135,7 @@ PROBLEMS = [  # problem, solution, status
 
 NEXT = [
     "Finish the cheap arm (three seeds) on calibration and test sets - estimated 12 Jan 2027 (M2 deadline 17 Jan).",
-    "Calibrate and freeze the escalation policy (7 Feb), then compute test results for the first time.",
+    "Calibrate and freeze the escalation policy (target late December, no later than 7 Feb), then compute test results for the first time.",
     "Paper draft gate: 26 March 2027. Final FYP submission: June 2027.",
 ]
 
@@ -146,6 +148,7 @@ CHANGELOG = [
     ("17 Dec 2026", "Report 6: M3/M4 preparation built, router renamed escalation policy, 812 tests."),
     ("17 Dec 2026", "Report 7: Test B complete, references verified, professional repo with CI, 828 tests."),
     ("18 Dec 2026", "Report 8: A4 calibration complete, Test A started, M3 30%."),
+    ("18 Dec 2026", "Report 9: per-arm cost ledger, runner lock, faster run order; escalation-policy freeze moved earlier."),
 ]
 # ---------------------------------------------------------------- LAYOUT
 NAVY = colors.HexColor("#1F3A5F")
