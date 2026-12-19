@@ -409,9 +409,16 @@ repository would carry no record of which runs actually happened.
 router freeze, and a file in git is exactly the place such a number would leak from. The columns
 are deliberately limited to what a run *cost* and how it behaved.
 
-| finished (UTC) | arm | set | prompt | runs | calls | cached | trimmed | invalid | list $ \
-| paid $ | batch / turnaround |
-|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
+`abstain` is not the same column as `invalid`: an unrepairable schema failure is counted as
+invalid, but a run can also abstain with perfectly valid JSON, and DEC-034's 5% ceiling is about
+abstentions. They coincided until 19 Dec 2026, when A3 recorded **two abstentions and zero
+invalids** — and the row said `0`, because only `n_invalid_json` was ever written. Since the
+database is not committed, that made the committed record silently understate the quantity the
+escalation-policy freeze gates on. Rows written before the column existed carry `—`.
+
+| finished (UTC) | arm | set | prompt | runs | calls | cached | trimmed | invalid | abstain \
+| list $ | paid $ | batch / turnaround |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
 """
 
 
@@ -431,8 +438,8 @@ def append_run_log(result: ArmResult, *, path: Path | None = None) -> Path:
     row = (
         f"| {datetime.now(UTC).strftime('%Y-%m-%d %H:%M')} | {result.arm} | {result.dataset} | "
         f"`{result.prompt_hash}` | {result.n_runs} | {result.n_calls} | {result.n_cached} | "
-        f"{result.n_trimmed_prompts} | {result.n_invalid_json} | {result.list_usd:.4f} | "
-        f"{result.paid_usd:.4f} | {batch or '—'} |\n"
+        f"{result.n_trimmed_prompts} | {result.n_invalid_json} | {result.n_abstain} | "
+        f"{result.list_usd:.4f} | {result.paid_usd:.4f} | {batch or '—'} |\n"
     )
     with path.open("a", encoding="utf-8", newline="\n") as handle:
         handle.write(row)

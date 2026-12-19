@@ -20,6 +20,7 @@ It calls nothing and spends nothing, so run it as often as you like.
 | 1 | **A3 seed 0 is 100/100 on the calibration set** — the cheap, filtered arm the policy routes *from* | `policy check` (counts `predictions`) | DEC-080's trigger; DEC-079 put A3 first so this arrives early |
 | 2 | **A4 seed 0 is 100/100 on the calibration set** — the strong arm the policy routes *to* | `policy check` | done 18 Dec, 1.0% abstentions |
 | 3 | **A1 seed 0 is 100/100 on the calibration set** — the all-at-once reference the headroom table prices against | `policy check` | done |
+| 3a | **A3's abstention rate is within DEC-034's 5% ceiling**, judged on the complete set — an abstention *is* a stored prediction, so A3 can be 100/100 and still be unusable | `policy check` | DEC-034; DEC-079 names this as the trigger that would make moving A3 to the front pointless |
 | 4 | **The frozen calibration procedure has run**: `reports/escalation_calibration.md` exists — calibration set only, **no test labels**, random-escalation control, pre-registered thresholds | `policy check` | DEC-080, DEC-060 |
 | 5 | **The thresholds are written**: `reports/escalation_thresholds.json` exists and matches the contract — `fitted_on: routerfit`, `seed: 0`, a τ in [0, 1], and a non-empty `control` | `policy check` (validates every key) | DEC-080 |
 | 6 | **The prompt freeze still verifies** — all six hashed files match | `policy check` → `freeze.verify()` | DEC-069 |

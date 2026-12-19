@@ -72,15 +72,35 @@ def conn(tmp_path: Path) -> sqlite3.Connection:
     connection.close()
 
 
-def _store(conn: sqlite3.Connection, arm: str, n: int, *, dataset: str = CALIBRATION_SET) -> None:
-    """Store `n` predictions for `arm`, the way the runner's own progress query counts them."""
+def _store(
+    conn: sqlite3.Connection,
+    arm: str,
+    n: int,
+    *,
+    dataset: str = CALIBRATION_SET,
+    abstain: int = 0,
+) -> None:
+    """Store `n` predictions for `arm`, the way the runner's own progress query counts them.
+
+    `abstain` marks the first N of them as abstentions. An abstention is a stored prediction, so
+    this is how an arm can be 100/100 and still fail DEC-034.
+    """
     run_ids = [row[0] for row in conn.execute("SELECT run_id FROM runs ORDER BY run_id").fetchall()]
     conn.executemany(
-        "INSERT INTO predictions (pred_id, run_id, system, seed, agent, step, config_hash) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO predictions (pred_id, run_id, system, seed, agent, step, abstain, "
+        "config_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         [
-            (f"{arm}:{run_id}", run_id, arm, CALIBRATION_SEED, "a", 0, f"{dataset}:{PROMPT_HASH}")
-            for run_id in run_ids[:n]
+            (
+                f"{arm}:{run_id}",
+                run_id,
+                arm,
+                CALIBRATION_SEED,
+                "a",
+                0,
+                1 if index < abstain else 0,
+                f"{dataset}:{PROMPT_HASH}",
+            )
+            for index, run_id in enumerate(run_ids[:n])
         ],
     )
     conn.commit()
@@ -165,6 +185,36 @@ def test_an_incomplete_arm_blocks_and_is_named(ready: dict) -> None:
     assert not state.ok
     assert any("A3 complete" in check.name for check in state.blocking)
     assert all("A4 complete" not in check.name for check in state.blocking)
+
+
+def test_an_abstention_rate_over_the_ceiling_blocks_a_complete_arm(ready: dict) -> None:
+    """DEC-034's ceiling, and the reason it is its own check: an abstention IS a stored prediction.
+
+    A3 can therefore be 100/100 and unusable. DEC-079 named exactly this as the trigger that would
+    make moving A3 to the front pointless, so it blocks the freeze rather than being a footnote.
+    """
+    ready["conn"].execute("DELETE FROM predictions WHERE system = 'A3'")
+    ready["conn"].commit()
+    _store(ready["conn"], "A3", CALIBRATION_N, abstain=6)  # 6% > 5%
+
+    state = _readiness(ready)
+    assert not state.ok
+    blocking = [check for check in state.blocking if "abstention" in check.name]
+    assert blocking and "6.0%" in blocking[0].detail
+    # The completeness check still passes: the arm has run on every item.
+    assert all("A3 complete" not in check.name for check in state.blocking)
+
+
+def test_an_abstention_rate_on_a_partial_arm_is_reported_but_provisional(ready: dict) -> None:
+    """A rate over a partial set moves with every day's slice, so DEC-034 waits for completeness."""
+    ready["conn"].execute("DELETE FROM predictions WHERE system = 'A3'")
+    ready["conn"].commit()
+    _store(ready["conn"], "A3", 46, abstain=2)  # the real 19 Dec slice: 4.3%, set incomplete
+
+    state = _readiness(ready)
+    assert not state.ok
+    detail = next(check.detail for check in state.checks if "abstention" in check.name)
+    assert "4.3%" in detail and "provisional" in detail
 
 
 def test_a_missing_calibration_report_blocks(ready: dict) -> None:

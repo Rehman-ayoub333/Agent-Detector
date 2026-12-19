@@ -90,14 +90,14 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 |---|---|---|
 | M1 | Data foundation, schema, splits, LLM client, cost ledger, first baselines | 100% |
 | M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 95% |
-| M3 | Escalation policy and threshold sweep (RQ2) | 30% |
+| M3 | Escalation policy and threshold sweep (RQ2) | 35% |
 | M4 | Final runs and results | 0% |
 | M5 | Paper draft (due 26 March 2027) | 7% |
 | M6 | RQ3 and ResearchDesk | 0% |
 | M7 | Dashboard | 0% |
 | M8 | Final submission | 0% |
 
-**Overall 30.9%; paper track (M1-M5) 44.1%.** `docs/PROGRESS.md` is the authoritative status file.
+**Overall 31.6%; paper track (M1-M5) 45.1%.** `docs/PROGRESS.md` is the authoritative status file.
 
 What those partial numbers do and do not mean:
 
@@ -105,14 +105,20 @@ What those partial numbers do and do not mean:
   (`prompt-freeze-v1`, 13 December 2026); the strong arm has run on all three sets; the cheap arm
   is running one free-tier day at a time and is **not finished** (seed 0: calibration set complete
   at 100/100, Test B complete at 120/120 and Test A at 41 of 184; two further seeds not
-  started; estimated completion 14 January 2027). What remains in M2 is calendar time, not work.
+  started; estimated completion 15 January 2027). What remains in M2 is calendar time, not work.
 - **M3 at 30%** - the escalation-policy module is built to the frozen specification and
   unit-tested, and the headroom below is measured. **A4, the strong filtered arm, is complete on
   the calibration set** (100/100, 18 December 2026). **No escalation policy has been fitted and no
   threshold is frozen**, and none can be until **A3**, the cheap filtered arm, has run on the same
-  set - it is the single remaining input and needs three Groq free-tier days. It is **queued
-  next**, ahead of the cheap arm's remaining full-log work, so that a fit becomes possible in
-  December rather than mid-January.
+  set - it is the single remaining input. It **started on 19 December and stands at 46 of 100**
+  (44 answered plus 2 abstentions), ahead of the cheap arm's remaining full-log work, so that a
+  fit becomes possible in December rather than mid-January. Because that input now arrives early,
+  **the policy freeze is
+  no longer held to a fixed date** (DEC-080): it happens as soon as A3 is complete and the frozen
+  calibration procedure has run, with 7 February 2027 kept as the deadline. The protocol is
+  unchanged - calibration set only, no test labels before the freeze, a random-escalation control
+  and pre-registered thresholds - and the preconditions are checked by `agentdoctor policy check`
+  rather than recalled (`docs/FREEZE_CHECKLIST.md`).
 - **M5 at 7%** - six of the paper draft's nine sections are written and all 28 references are in
   place, with every arXiv ID verified against the arXiv API (`reports/reference_check.md`). The
   abstract, the RQ2 results and the conclusion are placeholders.
@@ -238,12 +244,12 @@ The budget is a hard constraint, not an estimate.
 - **List-price accounting.** Reported cost is always the published list price, with dated prices in
   `configs/pricing.yaml` carrying their source URL and check date, so a provider's repricing
   cannot silently rewrite history. Batch-API calls are costed at the batch list price.
-- **Spent so far: $4.0373 of $20** across 1072 calls, leaving $15.9627. By model:
-  `claude-sonnet-5-5` $3.6743 (657 calls, at the Batch API's half price,
-  reconciled against the provider's own figures to the cent) and `openai/gpt-oss-20b` $0.2627
-  (384 calls), plus $0.1003 on a model retired in December. No per-purpose cap has been
+- **Spent so far: $4.0704 of $20** across 1124 calls, leaving $15.9296. By model:
+  `claude-sonnet-5-5` $3.6743 (660 calls, at the Batch API's half price,
+  reconciled against the provider's own figures to the cent) and `openai/gpt-oss-20b` $0.2958
+  (433 calls), plus $0.1003 on a model retired in December. No per-purpose cap has been
   breached.
-- **The cheap arm's $0.2627 is list price, not money spent**: it runs on a free tier that bills
+- **The cheap arm's $0.2958 is list price, not money spent**: it runs on a free tier that bills
   $0. It is counted against the cap anyway, which is conservative in the right direction and keeps
   one number meaningful instead of two.
 - **The free tier is measured, not assumed.** One live call's `x-ratelimit-*` headers on
@@ -360,9 +366,9 @@ decisions behind them) and [CITATION.cff](CITATION.cff).
 | Date | Milestone |
 |---|---|
 | **Done 18 December 2026** | A4, the strong filtered arm, on the calibration set (100/100) |
-| ~21 December 2026 | A3, the cheap filtered arm, on the calibration set (3 free-tier days, queued next) |
-| 14 January 2027 | Cheap arm finishes all three seeds on the free tier (estimated, one day at a time) |
-| 18 January – 7 February 2027 | Escalation policy fitted and threshold swept; **policy freeze 7 February** |
+| ~21 December 2026 | A3, the cheap filtered arm, on the calibration set — **started 19 December, 46 of 100** |
+| 15 January 2027 | Cheap arm finishes all three seeds on the free tier (estimated, one day at a time) |
+| As soon as A3 is complete | Escalation policy fitted and threshold swept; **the policy freeze now happens when its inputs exist, not on a fixed date** (DEC-080), with **7 February 2027** kept as the deadline. `docs/FREEZE_CHECKLIST.md` lists the preconditions; `agentdoctor policy check` verifies them |
 | 1 February 2027 | Novelty re-check against new publications |
 | 8 – 28 February 2027 | Final runs on Who&When and Who&When Pro; **results frozen 28 February** |
 | **26 March 2027** | **Paper draft (RQ1, RQ2)** |

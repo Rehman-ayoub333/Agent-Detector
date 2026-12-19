@@ -51,6 +51,9 @@ REQUIRED_ARMS: tuple[tuple[str, str], ...] = (
     ("A1", "cheap model, all-at-once - the reference the headroom table prices against"),
 )
 
+#: DEC-034's invalid/abstain ceiling, which DEC-079 names as its own revisit trigger for A3.
+ABSTAIN_CEILING = 0.05
+
 REPORT_PATH = REPORTS_DIR / "escalation_calibration.md"
 THRESHOLDS_PATH = REPORTS_DIR / "escalation_thresholds.json"
 
@@ -164,6 +167,44 @@ def _arm_checks(conn, prompt_hash: str) -> list[Check]:
             )
         )
     return checks
+
+
+def abstentions(conn, *, arm: str, prompt_hash: str) -> tuple[int, int]:
+    """(abstentions, stored) for this arm on the calibration set, at the pre-registered seed."""
+    row = conn.execute(
+        "SELECT COUNT(DISTINCT run_id) stored, "
+        "COUNT(DISTINCT CASE WHEN abstain = 1 THEN run_id END) abstained "
+        "FROM predictions WHERE system = ? AND COALESCE(seed, 0) = ? AND config_hash = ?",
+        (arm, CALIBRATION_SEED, f"{CALIBRATION_SET}:{prompt_hash}"),
+    ).fetchone()
+    return int(row["abstained"] or 0), int(row["stored"] or 0)
+
+
+def _abstain_check(conn, prompt_hash: str) -> Check:
+    """DEC-034's 5% ceiling on the arm the policy routes *from*.
+
+    Separate from "A3 is 100/100" on purpose: an abstention **is** a stored prediction, so an arm
+    can be complete and still be unusable. DEC-079 named this as the trigger that would make the
+    whole reordering pointless, which makes it a freeze precondition rather than a footnote.
+    """
+    abstained, stored = abstentions(conn, arm="A3", prompt_hash=prompt_hash)
+    rate = abstained / stored if stored else 0.0
+    complete = stored >= CALIBRATION_N
+    return Check(
+        name=f"A3's abstention rate is within DEC-034's {ABSTAIN_CEILING:.0%} ceiling",
+        # Judged on the complete set, as DEC-034 intends: a rate over a partial set moves with
+        # every day's slice and would block or pass the freeze on noise.
+        ok=complete and rate <= ABSTAIN_CEILING,
+        detail=(
+            f"{abstained} abstention(s) in {stored} stored = {rate:.1%}"
+            + (
+                ""
+                if complete
+                else f" - provisional, the set is {stored}/{CALIBRATION_N}; DEC-034 is judged on "
+                "a complete set"
+            )
+        ),
+    )
 
 
 def _artefact_checks(report_path: Path) -> list[Check]:
@@ -320,6 +361,7 @@ def readiness(
     conn = db.connect() if conn is None else conn
     try:
         checks = _arm_checks(conn, prompt_hash)
+        checks.append(_abstain_check(conn, prompt_hash))
     finally:
         if close_after:
             conn.close()

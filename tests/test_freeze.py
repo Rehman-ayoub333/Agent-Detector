@@ -194,6 +194,38 @@ def test_the_run_log_never_defaults_into_the_repository_during_a_test(tmp_path: 
     assert after == before, "the committed run log must not change during a test"
 
 
+def test_the_run_log_row_records_abstentions_separately_from_invalid_json(tmp_path: Path) -> None:
+    """Regression, 19 Dec 2026: A3 abstained twice and the committed row said `0`.
+
+    Only `n_invalid_json` was written, and the two counters had coincided until then — so an arm
+    with valid JSON that declined to answer looked clean in the only record that is committed. The
+    database holds the truth but is deliberately not in git, which is what made this invisible.
+    DEC-034's 5% ceiling, and now the escalation-policy freeze, are stated in abstentions.
+    """
+    from agentdoctor.diagnose.arms import ArmResult, append_run_log
+
+    target = tmp_path / "runs.md"
+    append_run_log(
+        ArmResult(
+            arm="A3",
+            dataset="routerfit",
+            model="openai/gpt-oss-20b",
+            n_runs=46,
+            n_calls=46,
+            n_abstain=2,
+            n_invalid_json=0,
+            prompt_hash="71f39b0e3c38",
+        ),
+        path=target,
+    )
+    row = next(
+        line for line in target.read_text(encoding="utf-8").splitlines() if "| A3 |" in line
+    )
+    cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
+    assert cells[8] == "0", "invalid stays 0"
+    assert cells[9] == "2", f"abstentions must be recorded, got row {row!r}"
+
+
 def test_the_run_log_carries_no_accuracy_column() -> None:
     """DEC-060: a committed file is exactly where a test metric would leak from."""
     from agentdoctor.diagnose.arms import RUN_LOG_HEADER
@@ -205,7 +237,9 @@ def test_the_run_log_carries_no_accuracy_column() -> None:
     )
     for forbidden in ("accuracy", "step exact", "recall", "agent", "correct"):
         assert forbidden not in columns, f"run log must not offer a {forbidden!r} column"
-    for expected in ("list $", "paid $", "trimmed", "invalid"):
+    # `abstain` is behaviour, not accuracy: it says the model declined, never whether it was
+    # right. DEC-034's ceiling is stated in abstentions, so the committed record has to carry it.
+    for expected in ("list $", "paid $", "trimmed", "invalid", "abstain"):
         assert expected in columns
 
 

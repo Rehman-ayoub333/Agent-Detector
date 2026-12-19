@@ -8,24 +8,32 @@ repository would carry no record of which runs actually happened.
 router freeze, and a file in git is exactly the place such a number would leak from. The columns
 are deliberately limited to what a run *cost* and how it behaved.
 
-| finished (UTC) | arm | set | prompt | runs | calls | cached | trimmed | invalid | list $ | paid $ | batch / turnaround |
-|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|
-| (reconstructed) | A1 | promptdev | `71f39b0e3c38` | 30 | 32 | — | 2 | 2 | 0.0251 | 0.0251 | — |
-| (reconstructed) | A2 | promptdev | `71f39b0e3c38` | 30 | 30 | — | 2 | 0 | 0.2040 | 0.2040 | — |
-| (reconstructed) | A2 | routerfit | `71f39b0e3c38` | 100 | 100 | 0 | — | 0 | 0.6368 | 0.6368 | `msgbatch_0154QySoHEwGQjSGLZeYABKk` / 193 s |
-| (reconstructed) | A2 | testB | `71f39b0e3c38` | 120 | 120 | 0 | — | 0 | 0.7406 | 0.7406 | `msgbatch_018M7ym8NA1GCHYJ2wYvbWzS` / 184 s |
-| 2026-12-13 08:46 | A2 | testA | `71f39b0e3c38` | 184 | 184 | 0 | 37 | 0 | 1.4963 | 1.4963 | `msgbatch_01P47pV1srJse67BrJPwkhkM` / 1188 s |
+`abstain` is not the same column as `invalid`: an unrepairable schema failure is counted as
+invalid, but a run can also abstain with perfectly valid JSON, and DEC-034's 5% ceiling is about
+abstentions. They coincided until 19 Dec 2026, when A3 recorded **two abstentions and zero
+invalids** — and the row said `0`, because only `n_invalid_json` was ever written. Since the
+database is not committed, that made the committed record silently understate the quantity the
+escalation-policy freeze gates on. Rows written before the column existed carry `—`.
+
+| finished (UTC) | arm | set | prompt | runs | calls | cached | trimmed | invalid | abstain | list $ | paid $ | batch / turnaround |
+|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| (reconstructed) | A1 | promptdev | `71f39b0e3c38` | 30 | 32 | — | 2 | 2 | — | 0.0251 | 0.0251 | — |
+| (reconstructed) | A2 | promptdev | `71f39b0e3c38` | 30 | 30 | — | 2 | 0 | — | 0.2040 | 0.2040 | — |
+| (reconstructed) | A2 | routerfit | `71f39b0e3c38` | 100 | 100 | 0 | — | 0 | — | 0.6368 | 0.6368 | `msgbatch_0154QySoHEwGQjSGLZeYABKk` / 193 s |
+| (reconstructed) | A2 | testB | `71f39b0e3c38` | 120 | 120 | 0 | — | 0 | — | 0.7406 | 0.7406 | `msgbatch_018M7ym8NA1GCHYJ2wYvbWzS` / 184 s |
+| 2026-12-13 08:46 | A2 | testA | `71f39b0e3c38` | 184 | 184 | 0 | 37 | 0 | — | 1.4963 | 1.4963 | `msgbatch_01P47pV1srJse67BrJPwkhkM` / 1188 s |
 
 *Rows marked `(reconstructed)` were added from the database after the fact: the run log was written partway through the 13 December session, so earlier runs did not record themselves. The two batch rows are costed from their own `experiments` row rather than from the purpose total, because `test_arms` covers Test B and Test A together and a purpose total would count Test A twice. `—` marks a column the database cannot answer retrospectively.*
-| 2026-12-14 09:02 | A1 | routerfit | `71f39b0e3c38` | 89 | 89 | 49 | 0 | 0 | 0.0300 | 0.0300 | — |
-| 2026-12-15 13:58 | A1 | routerfit | `71f39b0e3c38` | 100 | 100 | 89 | 0 | 0 | 0.0071 | 0.0071 | — |
-| 2026-12-15 14:36 | A1 | testB | `71f39b0e3c38` | 34 | 34 | 0 | 0 | 0 | 0.0296 | 0.0296 | — |
-| 2026-12-15 15:36 | A1 | testB | `71f39b0e3c38` | 23 | 23 | 22 | 0 | 0 | 0.0011 | 0.0011 | — |
-| 2026-12-16 10:01 | A1 | routerfit | `71f39b0e3c38` | 100 | 100 | 97 | 3 | 0 | 0.0039 | 0.0039 | — |
-| 2026-12-16 10:42 | A1 | testB | `71f39b0e3c38` | 73 | 73 | 73 | 0 | 0 | 0.0000 | 0.0000 | — |
-| 2026-12-17 11:16 | A1 | testB | `71f39b0e3c38` | 119 | 119 | 73 | 1 | 0 | 0.0349 | 0.0349 | — |
-| 2026-12-17 14:25 | A1 | testB | `71f39b0e3c38` | 120 | 120 | 119 | 0 | 0 | 0.0006 | 0.0006 | — |
-| 2026-12-18 09:05 | A4 | routerfit | `71f39b0e3c38` | 3 | 3 | 0 | 0 | 0 | 0.0232 | 0.0232 | `msgbatch_01Dg46GTVdKqxs6EQ61VitnK` / 114 s |
-| 2026-12-18 09:09 | A4 | routerfit | `71f39b0e3c38` | 100 | 100 | 0 | 0 | 1 | 0.5486 | 0.5486 | `msgbatch_01BjDq6gx1vqVJBiFJqHRY6q` / 212 s |
-| 2026-12-18 09:46 | A1 | testA | `71f39b0e3c38` | 43 | 43 | 0 | 0 | 0 | 0.0360 | 0.0360 | — |
-| 2026-12-18 10:37 | A1 | val | `71f39b0e3c38` | 3 | 3 | 0 | 0 | 0 | 0.0000 | 0.0000 | — |
+| 2026-12-14 09:02 | A1 | routerfit | `71f39b0e3c38` | 89 | 89 | 49 | 0 | 0 | — | 0.0300 | 0.0300 | — |
+| 2026-12-15 13:58 | A1 | routerfit | `71f39b0e3c38` | 100 | 100 | 89 | 0 | 0 | — | 0.0071 | 0.0071 | — |
+| 2026-12-15 14:36 | A1 | testB | `71f39b0e3c38` | 34 | 34 | 0 | 0 | 0 | — | 0.0296 | 0.0296 | — |
+| 2026-12-15 15:36 | A1 | testB | `71f39b0e3c38` | 23 | 23 | 22 | 0 | 0 | — | 0.0011 | 0.0011 | — |
+| 2026-12-16 10:01 | A1 | routerfit | `71f39b0e3c38` | 100 | 100 | 97 | 3 | 0 | — | 0.0039 | 0.0039 | — |
+| 2026-12-16 10:42 | A1 | testB | `71f39b0e3c38` | 73 | 73 | 73 | 0 | 0 | — | 0.0000 | 0.0000 | — |
+| 2026-12-17 11:16 | A1 | testB | `71f39b0e3c38` | 119 | 119 | 73 | 1 | 0 | — | 0.0349 | 0.0349 | — |
+| 2026-12-17 14:25 | A1 | testB | `71f39b0e3c38` | 120 | 120 | 119 | 0 | 0 | — | 0.0006 | 0.0006 | — |
+| 2026-12-18 09:05 | A4 | routerfit | `71f39b0e3c38` | 3 | 3 | 0 | 0 | 0 | — | 0.0232 | 0.0232 | `msgbatch_01Dg46GTVdKqxs6EQ61VitnK` / 114 s |
+| 2026-12-18 09:09 | A4 | routerfit | `71f39b0e3c38` | 100 | 100 | 0 | 0 | 1 | — | 0.5486 | 0.5486 | `msgbatch_01BjDq6gx1vqVJBiFJqHRY6q` / 212 s |
+| 2026-12-18 09:46 | A1 | testA | `71f39b0e3c38` | 43 | 43 | 0 | 0 | 0 | — | 0.0360 | 0.0360 | — |
+| 2026-12-18 10:37 | A1 | val | `71f39b0e3c38` | 3 | 3 | 0 | 0 | 0 | — | 0.0000 | 0.0000 | — |
+| 2026-12-19 15:00 | A3 | routerfit | `71f39b0e3c38` | 46 | 46 | 0 | 0 | 0 | 2 | 0.0331 | 0.0331 | — |
