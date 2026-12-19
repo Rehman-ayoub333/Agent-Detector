@@ -1,0 +1,276 @@
+"""DEC-080: the escalation-policy freeze refuses until every precondition actually holds.
+
+DEC-080 moved the freeze earlier (from DEC-045's 7 Feb gate to "as soon as the inputs exist"), and
+the only thing that makes an earlier freeze as defensible as the original is that the protocol is
+checked rather than recalled: calibration set only, the pre-registered seed, a random-escalation
+control, and thresholds that exist on disk before the config names them.
+
+So the tests here are mostly about the *refusals*. A freeze that writes a `policy:` block on a
+half-finished arm, on a test-set fit, or on an artefact missing its control is the exact failure
+the pre-registration exists to prevent, and it would be discovered only after publication.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from agentdoctor import policy_freeze
+from agentdoctor.data import db
+from agentdoctor.policy_freeze import (
+    CALIBRATION_N,
+    CALIBRATION_SEED,
+    CALIBRATION_SET,
+    PolicyFreezeRefused,
+    freeze,
+    load_thresholds,
+    readiness,
+)
+from helpers import seed_runs, toy_frame
+
+PROMPT_HASH = "71f39b0e3c38"
+NOW = datetime(2026, 12, 21, 9, 0, tzinfo=UTC)
+
+FROZEN_HEAD = """# THE ALL-AT-ONCE FREEZE (DEC-069). Do not edit any value in this file.
+version: 1
+freeze_id: prompt-freeze-v1
+frozen_at: 2026-12-13
+prompts:
+  prompts/diagnoser_v0.md:
+    sha256: deadbeef
+"""
+
+
+def _thresholds(**overrides) -> dict:
+    data = {
+        "schema": 1,
+        "fitted_on": CALIBRATION_SET,
+        "seed": CALIBRATION_SEED,
+        "arms": {"cheap": "A3", "strong": "A4"},
+        "tau": 0.37,
+        "cascade": True,
+        "strong_accuracy": 0.62,
+        "target_accuracy": 0.558,
+        "target_met": True,
+        "control": {"random_escalation": {"rate": 0.37, "accuracy": 0.51, "seed": 42}},
+        "prompt_hash": PROMPT_HASH,
+        "generated_at": "2026-12-21T08:00:00+00:00",
+    }
+    data.update(overrides)
+    return data
+
+
+@pytest.fixture
+def conn(tmp_path: Path) -> sqlite3.Connection:
+    connection = db.connect(tmp_path / "t.db")
+    seed_runs(connection, toy_frame(n_runs=CALIBRATION_N, n_steps=3, split=CALIBRATION_SET))
+    yield connection
+    connection.close()
+
+
+def _store(conn: sqlite3.Connection, arm: str, n: int, *, dataset: str = CALIBRATION_SET) -> None:
+    """Store `n` predictions for `arm`, the way the runner's own progress query counts them."""
+    run_ids = [row[0] for row in conn.execute("SELECT run_id FROM runs ORDER BY run_id").fetchall()]
+    conn.executemany(
+        "INSERT INTO predictions (pred_id, run_id, system, seed, agent, step, config_hash) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+            (f"{arm}:{run_id}", run_id, arm, CALIBRATION_SEED, "a", 0, f"{dataset}:{PROMPT_HASH}")
+            for run_id in run_ids[:n]
+        ],
+    )
+    conn.commit()
+
+
+@pytest.fixture
+def ready(tmp_path: Path, conn: sqlite3.Connection, monkeypatch) -> dict:
+    """Everything the freeze needs, in place: three complete arms, a report, the thresholds.
+
+    Returned as a dict of paths so each test can break exactly one precondition and watch the
+    refusal name it.
+    """
+    for arm, _why in policy_freeze.REQUIRED_ARMS:
+        _store(conn, arm, CALIBRATION_N)
+
+    report = tmp_path / "escalation_calibration.md"
+    report.write_text("# calibration\n", encoding="utf-8")
+    thresholds = tmp_path / "escalation_thresholds.json"
+    thresholds.write_text(json.dumps(_thresholds()), encoding="utf-8")
+    frozen = tmp_path / "frozen.yaml"
+    frozen.write_text(FROZEN_HEAD, encoding="utf-8")
+
+    # The prompt freeze and the git state are verified by their own modules and their own tests;
+    # here they are held at "fine" so a failure points at the policy checks.
+    monkeypatch.setattr(policy_freeze, "verify", lambda *a, **k: _FreezeOk())
+    monkeypatch.setattr(policy_freeze, "git_status_clean", lambda *a, **k: (True, "clean"))
+    return {
+        "conn": conn,
+        "report_path": report,
+        "thresholds_path": thresholds,
+        "frozen_path": frozen,
+        "repo_root": tmp_path,
+    }
+
+
+class _FreezeOk:
+    ok = True
+
+    def describe(self) -> str:
+        return "freeze prompt-freeze-v1 of 2026-12-13: OK, 6 file(s) match their frozen hash"
+
+
+def _readiness(ready: dict):
+    return readiness(
+        ready["conn"],
+        prompt_hash=PROMPT_HASH,
+        report_path=ready["report_path"],
+        thresholds_path=ready["thresholds_path"],
+        frozen_path=ready["frozen_path"],
+        repo_root=ready["repo_root"],
+    )
+
+
+def _freeze(ready: dict, **kwargs):
+    return freeze(
+        ready["conn"],
+        now=NOW,
+        report_path=ready["report_path"],
+        thresholds_path=ready["thresholds_path"],
+        frozen_path=ready["frozen_path"],
+        repo_root=ready["repo_root"],
+        tag=False,
+        **kwargs,
+    )
+
+
+# --------------------------------------------------------------------------- readiness
+
+
+def test_everything_in_place_is_ready(ready: dict) -> None:
+    state = _readiness(ready)
+    assert state.ok, state.describe()
+    # The two human checks are reported but never block, or `policy check` could not be green.
+    assert [check.name for check in state.checks if not check.mechanical]
+
+
+def test_an_incomplete_arm_blocks_and_is_named(ready: dict) -> None:
+    """The precondition DEC-080 actually turns on: A3 seed 0 at 100/100."""
+    ready["conn"].execute("DELETE FROM predictions WHERE system = 'A3' AND rowid % 10 = 0")
+    ready["conn"].commit()
+    state = _readiness(ready)
+    assert not state.ok
+    assert any("A3 complete" in check.name for check in state.blocking)
+    assert all("A4 complete" not in check.name for check in state.blocking)
+
+
+def test_a_missing_calibration_report_blocks(ready: dict) -> None:
+    ready["report_path"].unlink()
+    state = _readiness(ready)
+    assert not state.ok
+    assert any("calibration procedure" in check.name for check in state.blocking)
+
+
+def test_an_existing_policy_block_blocks_a_second_freeze(ready: dict) -> None:
+    """A published operating point must not be silently replaced by a later run of one command."""
+    ready["frozen_path"].write_text(
+        FROZEN_HEAD + "policy:\n  freeze_id: policy-freeze-v1\n", encoding="utf-8"
+    )
+    state = _readiness(ready)
+    assert not state.ok
+    assert any("no `policy:` block yet" in check.name for check in state.blocking)
+
+
+def test_a_dirty_working_tree_blocks(ready: dict, monkeypatch) -> None:
+    """The tag has to name exactly the commit the suite ran against."""
+    monkeypatch.setattr(
+        policy_freeze, "git_status_clean", lambda *a, **k: (False, "1 uncommitted change(s)")
+    )
+    state = _readiness(ready)
+    assert not state.ok
+    assert any("working tree" in check.name for check in state.blocking)
+
+
+# --------------------------------------------------------------------------- the artefact
+
+
+def test_thresholds_fitted_on_a_test_set_are_refused(tmp_path: Path) -> None:
+    """DEC-060 in the one place it would be most expensive to break."""
+    path = tmp_path / "t.json"
+    path.write_text(json.dumps(_thresholds(fitted_on="testA")), encoding="utf-8")
+    with pytest.raises(PolicyFreezeRefused, match="DEC-060"):
+        load_thresholds(path)
+
+
+def test_thresholds_without_the_random_escalation_control_are_refused(tmp_path: Path) -> None:
+    path = tmp_path / "t.json"
+    path.write_text(json.dumps(_thresholds(control={})), encoding="utf-8")
+    with pytest.raises(PolicyFreezeRefused, match="random-escalation control"):
+        load_thresholds(path)
+
+
+def test_thresholds_at_the_wrong_seed_are_refused(tmp_path: Path) -> None:
+    path = tmp_path / "t.json"
+    path.write_text(json.dumps(_thresholds(seed=2)), encoding="utf-8")
+    with pytest.raises(PolicyFreezeRefused, match="pre-registered"):
+        load_thresholds(path)
+
+
+def test_a_tau_outside_zero_to_one_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "t.json"
+    path.write_text(json.dumps(_thresholds(tau=1.4)), encoding="utf-8")
+    with pytest.raises(PolicyFreezeRefused, match="probability"):
+        load_thresholds(path)
+
+
+def test_a_missing_key_is_named(tmp_path: Path) -> None:
+    data = _thresholds()
+    del data["cascade"]
+    path = tmp_path / "t.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(PolicyFreezeRefused, match="cascade"):
+        load_thresholds(path)
+
+
+# --------------------------------------------------------------------------- the freeze
+
+
+def test_freeze_writes_the_policy_block_and_keeps_the_file_comments(ready: dict) -> None:
+    block = _freeze(ready)
+    text = ready["frozen_path"].read_text(encoding="utf-8")
+
+    # The hand-written explanations are most of what configs/frozen.yaml is for, so the freeze
+    # appends text instead of round-tripping the file through a YAML dumper.
+    assert text.startswith("# THE ALL-AT-ONCE FREEZE")
+    assert "freeze_id: prompt-freeze-v1" in text
+    assert "policy:" in text and "tau: 0.3700" in text
+    assert "decision: DEC-080" in block and "gate: DEC-045" in block
+
+    # Both artefacts are hashed, so `tau` is re-derivable from bytes a reader can check.
+    assert ready["report_path"].name in text
+    assert ready["thresholds_path"].name in text
+    assert text.count("sha256:") == 3  # the one prompt entry in the head, plus one per artefact
+
+    import yaml
+
+    parsed = yaml.safe_load(text)
+    assert parsed["policy"]["thresholds"]["tau"] == pytest.approx(0.37)
+    # Unquoted, like `frozen_at` in the prompt-freeze block above it, so YAML reads it as a date.
+    assert str(parsed["policy"]["frozen_at"]) == "2026-12-21"
+    assert parsed["policy"]["fitted_on"] == CALIBRATION_SET
+
+
+def test_freeze_refuses_and_writes_nothing_when_a_precondition_fails(ready: dict) -> None:
+    """The important half: a refused freeze must leave the config exactly as it was."""
+    ready["conn"].execute("DELETE FROM predictions WHERE system = 'A3'")
+    ready["conn"].commit()
+    before = ready["frozen_path"].read_text(encoding="utf-8")
+
+    with pytest.raises(PolicyFreezeRefused, match="A3 complete"):
+        _freeze(ready)
+
+    assert ready["frozen_path"].read_text(encoding="utf-8") == before
+    assert "policy:" not in before

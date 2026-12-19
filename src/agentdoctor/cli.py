@@ -227,6 +227,28 @@ def _cmd_freeze_verify(_args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def _cmd_policy_check(_args: argparse.Namespace) -> int:
+    """Print the escalation-policy freeze checklist (DEC-080). Calls nothing, spends nothing."""
+    from agentdoctor.policy_freeze import readiness
+
+    state = readiness()
+    print(state.describe())
+    return 0 if state.ok else 1
+
+
+def _cmd_policy_freeze(args: argparse.Namespace) -> int:
+    """The one command DEC-080's freeze is: thresholds into the config, then the git tag."""
+    from agentdoctor.policy_freeze import PolicyFreezeRefused, freeze
+
+    try:
+        block = freeze(tag=not args.no_tag)
+    except PolicyFreezeRefused as exc:
+        print(f"REFUSED: {exc}")
+        return 1
+    print(block)
+    return 0
+
+
 def _cmd_keys(_args: argparse.Namespace) -> int:
     from agentdoctor.keys import print_key_status
 
@@ -416,6 +438,25 @@ def build_parser() -> argparse.ArgumentParser:
         "freeze", help="verify the prompt freeze (DEC-069); exits non-zero on a violation"
     )
     p.set_defaults(func=_cmd_freeze_verify)
+
+    policy = sub.add_parser(
+        "policy", help="the escalation-policy freeze: readiness, then the freeze (DEC-080)"
+    )
+    policy_sub = policy.add_subparsers(dest="policy_command", metavar="<subcommand>")
+    p = policy_sub.add_parser(
+        "check", help="what must be true before the freeze; exits non-zero while anything is left"
+    )
+    p.set_defaults(func=_cmd_policy_check)
+    p = policy_sub.add_parser(
+        "freeze",
+        help="write the thresholds into configs/frozen.yaml and tag policy-freeze-v1",
+    )
+    p.add_argument(
+        "--no-tag",
+        action="store_true",
+        help="write the config block but make no git tag (for a dry run on a dirty branch)",
+    )
+    p.set_defaults(func=_cmd_policy_freeze)
 
     p = sub.add_parser("budget", help="spend so far: paid vs list price, by purpose")
     p.add_argument("--total-only", action="store_true", help="skip the per-purpose breakdown")
