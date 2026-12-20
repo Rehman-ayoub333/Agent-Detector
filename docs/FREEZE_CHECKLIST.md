@@ -32,6 +32,28 @@ It calls nothing and spends nothing, so run it as often as you like.
 Items 9 and 10 are printed in the same list, marked `[not auto-checked]`. A Python function cannot
 honestly assert either one, and a checklist that pretends otherwise is worse than one that says so.
 
+## What produces items 4 and 5
+
+```
+agentdoctor router fit        # the frozen calibration procedure; free, freezes nothing
+```
+
+Built 20 Dec 2026. It fits both policies of 04 §3.4 on the **calibration set only** — the pre-call
+router (scorer and shape signals, deciding before the cheap call) and the post-call cascade (those
+plus what the cheap answer looked like) — with 5-fold cross-fitted p̂, sweeps τ from 0 to 1 in steps
+of 0.01 offline, prices each point from the ledger **by arm** (DEC-078, list price per DEC-014),
+and matches each policy against a random control escalating the same share of runs over 1,000
+draws. Then it writes the two artefacts and stops. It **refuses** — writing nothing — on any set
+other than `routerfit`, on a calibration split containing a test `run_id`, on either arm short of
+100/100, and on an A3 abstention rate above DEC-034's 5% ceiling.
+
+⚠️ **One judgement in it is not fixed by 04 §3.** That section fixes τ *per policy* and §3.7 reports
+both AD-pre and AD-cascade, but the freeze contract pins a single τ, so the procedure must name
+one. Its rule — the cheapest operating point among those meeting the accuracy target, ties to the
+pre-call policy — is stated in `select_policy` and reported as **a question for the advisor**, not
+as frozen protocol. Both policies' thresholds reach `reports/escalation_thresholds.json`
+regardless, so the choice can be changed before the freeze without refitting anything.
+
 ## Then the freeze is one command
 
 ```

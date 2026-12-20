@@ -116,8 +116,20 @@ def _guard_attributed(conn, run_ids: tuple[str, ...]) -> None:
         )
 
 
-def arm_costs(conn, run_ids: tuple[str, ...]) -> CostModel:
-    """Mean per-run list price of the **full-log** cheap (A1) and strong (A2) arms on this set.
+def arm_costs(
+    conn,
+    run_ids: tuple[str, ...],
+    *,
+    cheap_arm: str = CHEAP_ARM_ID,
+    strong_arm: str = STRONG_ARM_ID,
+) -> CostModel:
+    """Mean per-run list price of the cheap and strong arms on this set.
+
+    The arms default to the **full-log** pair (A1/A2) this headroom table compares, and the
+    calibration fit passes the **filtered** pair (A3/A4) — the arms the frozen policy actually
+    routes between. Which pair is priced is therefore always explicit at the call site, which is
+    the lesson of DEC-078: the ledger is grouped by arm precisely so that two arms sharing a model
+    can never be averaged together.
 
     List price, not billed (DEC-014): the cheap arm runs on Groq's free tier and bills $0, and a
     cost-accuracy curve drawn against $0 would say routing is free.
@@ -134,20 +146,20 @@ def arm_costs(conn, run_ids: tuple[str, ...]) -> CostModel:
         f"SELECT arm, SUM(list_price_usd) AS total, COUNT(DISTINCT run_id) AS n_runs "  # noqa: S608
         f"FROM llm_calls WHERE status = 'ok' AND purpose = 'routerfit_arms' "
         f"AND arm IN (?, ?) AND run_id IN ({placeholders}) GROUP BY arm",
-        (CHEAP_ARM_ID, STRONG_ARM_ID, *run_ids),
+        (cheap_arm, strong_arm, *run_ids),
     ).fetchall()
 
     cheap = strong = 0.0
     for row in rows:
         per_run = float(row["total"]) / max(int(row["n_runs"]), 1)
-        if str(row["arm"]) == STRONG_ARM_ID:
+        if str(row["arm"]) == strong_arm:
             strong = per_run
-        elif str(row["arm"]) == CHEAP_ARM_ID:
+        elif str(row["arm"]) == cheap_arm:
             cheap = per_run
     if not cheap or not strong:
+        missing = cheap_arm if not cheap else strong_arm
         raise RuntimeError(
-            f"ledger has no {'cheap' if not cheap else 'strong'} routerfit cost; "
-            "the headroom table cannot be priced"
+            f"ledger has no {missing} routerfit cost; the cost model cannot be priced"
         )
     return CostModel(cheap_usd=cheap, strong_usd=strong)
 
@@ -164,10 +176,15 @@ def _answers(conn, run_ids: tuple[str, ...], system: str, seed: int | None):
     ).fetchall()
 
 
-def cheap_answers(conn, run_ids: tuple[str, ...], *, seed: int = CHEAP_SEED):
-    """The cheap arm's answers as the escalation policy sees them, scored against the labels."""
+def cheap_answers(
+    conn, run_ids: tuple[str, ...], *, seed: int = CHEAP_SEED, system: str = CHEAP_ARM
+):
+    """The cheap arm's answers as the escalation policy sees them, scored against the labels.
+
+    `system` is A1 for the headroom table's full-log comparison and A3 for the calibration fit.
+    """
     out: dict[str, CheapAnswer] = {}
-    for row in _answers(conn, run_ids, CHEAP_ARM, seed):
+    for row in _answers(conn, run_ids, system, seed):
         abstained = bool(row["abstain"])
         step = None if row["step"] is None else int(row["step"])
         out[str(row["run_id"])] = CheapAnswer(
@@ -186,7 +203,10 @@ def cheap_answers(conn, run_ids: tuple[str, ...], *, seed: int = CHEAP_SEED):
     return out
 
 
-def strong_correctness(conn, run_ids: tuple[str, ...]) -> dict[str, bool]:
+def strong_correctness(
+    conn, run_ids: tuple[str, ...], *, system: str = STRONG_ARM, seed: int | None = None
+) -> dict[str, bool]:
+    """Whether the strong arm was step-exact correct, per run. A2 full-log, A4 filtered."""
     return {
         str(row["run_id"]): bool(
             not row["abstain"]
@@ -194,8 +214,39 @@ def strong_correctness(conn, run_ids: tuple[str, ...]) -> dict[str, bool]:
             and int(row["step_valid"]) == 1
             and int(row["step"]) == int(row["true_step"])
         )
-        for row in _answers(conn, run_ids, STRONG_ARM, None)
+        for row in _answers(conn, run_ids, system, seed)
     }
+
+
+def compute_scorer_signals(
+    runs,
+    *,
+    db_path: Path | None = None,
+    splits_dir: Path | None = None,
+    version: str = "v1",
+):
+    """The scorer's per-run signals (top-1 probability, margin, entropy, shape), from the freeze.
+
+    Deliberately *not* read from `step_scores`: that table turned out to hold only the last split
+    written (see the note in `scorer.run_scorer.store_scores`), so router-fit had no rows at all on
+    15 Dec 2026. Recomputing from the stored model is both correct and independent of whether that
+    table has been rebuilt yet.
+
+    The feature builder is fitted on `train` and the router-fit runs are transformed as `val`,
+    because that is the split they live in — transforming them as anything else would hand the
+    builder a different normalisation than the frozen booster was trained against.
+    """
+    from agentdoctor.baselines.run_baselines import load_runs_for_set
+    from agentdoctor.baselines.run_cue_controls import load_frozen_scorer
+    from agentdoctor.scorer.build import FeatureBuilder
+
+    with db.open_db(db_path) as conn:
+        train_runs = load_runs_for_set(conn, "train", splits_dir=splits_dir)
+    builder = FeatureBuilder(version=version).fit(train_runs)
+    frame = builder.transform(runs, split="val")
+    booster, features = load_frozen_scorer()
+    scores = np.asarray(booster.predict(frame[list(features)].to_numpy()), dtype=np.float64)
+    return scorer_signals(frame, scores)
 
 
 # --------------------------------------------------------------------------- the run
@@ -239,22 +290,10 @@ def run_router_headroom(
     )
 
     # ---- scorer signals, computed in memory from the frozen booster.
-    #
-    # Deliberately *not* read from `step_scores`: that table turned out to hold only the last
-    # split written (see the note in `scorer.run_scorer.store_scores`), so router-fit had no rows
-    # at all on 15 Dec 2026. Recomputing from the stored model is both correct and independent of
-    # whether that table has been rebuilt yet.
-    from agentdoctor.baselines.run_cue_controls import load_frozen_scorer
-    from agentdoctor.scorer.build import FeatureBuilder
-
-    with db.open_db(db_path) as conn:
-        train_runs = load_runs_for_set(conn, "train", splits_dir=splits_dir)
-    builder = FeatureBuilder(version=version).fit(train_runs)
-    frame = builder.transform(runs, split="val")  # router-fit runs live in the val split
-    booster, features = load_frozen_scorer()
-    scores = np.asarray(booster.predict(frame[list(features)].to_numpy()), dtype=np.float64)
-
-    result.table = build_signal_table(scorer_signals(frame, scores), cheap)
+    signals = compute_scorer_signals(
+        runs, db_path=db_path, splits_dir=splits_dir, version=version
+    )
+    result.table = build_signal_table(signals, cheap)
 
     # ---- exploratory fit: cross-fitted p̂, τ sweep, operating point. Not frozen.
     for router in ROUTERS:

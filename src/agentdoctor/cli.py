@@ -131,6 +131,38 @@ def _cmd_router_headroom(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_router_fit(args: argparse.Namespace) -> int:
+    """The frozen calibration procedure. Writes two PROPOSED artefacts; freezes nothing."""
+    from agentdoctor.router.run_fit import (
+        REPORT_PATH,
+        THRESHOLDS_PATH,
+        CalibrationRefused,
+        main_router_fit,
+    )
+
+    try:
+        result = main_router_fit(set_name=args.set_name)
+    except CalibrationRefused as error:
+        print(f"REFUSED: {error}")
+        return 1
+
+    proposal = result.proposal
+    print(f"wrote {REPORT_PATH}")
+    print(f"wrote {THRESHOLDS_PATH}")
+    if proposal is None or proposal.operating.point is None:
+        print("no policy could be fitted; nothing is proposed")
+        return 1
+    print(
+        f"PROPOSED (not frozen): {proposal.label} policy, tau={proposal.operating.tau:.2f}, "
+        f"escalates {proposal.operating.point.escalation_rate:.0%}, "
+        f"acc {proposal.operating.point.accuracy:.1%}, "
+        f"${proposal.operating.point.cost_per_run:.6f}/run, "
+        f"target_met={proposal.operating.target_met}, beats_control={proposal.beats_control}"
+    )
+    print("next: `agentdoctor policy check`, then Rehman decides (DEC-080)")
+    return 0
+
+
 def _cmd_arms_run(args: argparse.Namespace) -> int:
     from agentdoctor.diagnose.arms import main_arm
 
@@ -403,9 +435,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="reference routers + exploratory fit on routerfit; free, freezes nothing",
     )
     p.set_defaults(func=_cmd_router_headroom)
-    p = router_sub.add_parser("fit", help="fit the escalation model, sweep tau (M3)")
-    p.add_argument("--set", default="routerfit", dest="set_name")
-    p.set_defaults(func=_todo("Milestone 3", "router fit"))
+    p = router_sub.add_parser(
+        "fit",
+        help=(
+            "the frozen calibration procedure: fit both policies on the calibration set, sweep "
+            "tau, propose thresholds. Free, freezes nothing (DEC-080)"
+        ),
+    )
+    p.add_argument(
+        "--set",
+        default="routerfit",
+        dest="set_name",
+        help="calibration set only; any other value is refused (DEC-060)",
+    )
+    p.set_defaults(func=_cmd_router_fit)
 
     p = sub.add_parser("baselines", help="run the no-LLM baselines B0, B0r, B1")
     p.add_argument("--sets", default="testA,testB,val,promptdev")
