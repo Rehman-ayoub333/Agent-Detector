@@ -45,10 +45,18 @@ def test_cli_declares_the_milestone1_commands() -> None:
         assert command in help_text
 
 
-def test_not_implemented_commands_exit_three(capsys: pytest.CaptureFixture[str]) -> None:
-    """`router fit` is a Milestone 3 stub; it must say so rather than crash."""
-    assert main(["router", "fit"]) == 3
-    assert "not implemented yet" in capsys.readouterr().err
+def test_router_fit_refuses_a_test_set_without_touching_the_database(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """`router fit` stopped being a stub on 20 Dec 2026; it now refuses instead of exiting 3.
+
+    `--set testA` is checked before anything is opened, so this asserts the refusal *and* that the
+    refusal happens before a test label could be read (DEC-060). Exercised through `main` because
+    the exit code is what a scheduled job sees.
+    """
+    assert main(["router", "fit", "--set", "testA"]) == 1
+    out = capsys.readouterr().out
+    assert "REFUSED" in out and "DEC-060" in out
 
 
 def test_module_entry_point_help() -> None:
