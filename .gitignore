@@ -62,3 +62,16 @@ desktop.ini
 
 # transient run logs
 *.log
+
+# Office lock files. Word and PowerPoint write `~$name.pptx` beside an open document and delete it
+# on close, so one committed on 20 Dec 2026 by a `git add -A` recorded that a file happened to be
+# open, which is not a fact about this project.
+~$*
+
+# Proposal decks and the team proposal, kept out deliberately rather than by accident. They are
+# deliverables for the supervisor and the department, not research artefacts, and the same
+# `git add -A` committed five of them before this line existed. Add one explicitly with
+# `git add -f` if it is ever meant to be in the repository.
+/AgentDoctor_Final_Team_Proposal.pdf
+/AgentDoctor_Proposal_Presentation_*.pdf
+/AgentDoctor_Proposal_Presentation_*.pptx
