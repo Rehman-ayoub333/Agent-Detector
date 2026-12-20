@@ -583,8 +583,8 @@ def render_report(result: CalibrationFit) -> str:
         "**No API call was made**: every point re-reads answers that were already stored and paid "
         "for, which is why all four arms are run and stored before any policy exists (ADR-5).",
         "",
-        "> **Nothing in this file is frozen.** It is the proposal DEC-080 requires Rehman to see "
-        "> *before* the freeze. `agentdoctor policy freeze` is what makes a τ binding, and it "
+        "> **Nothing in this file is frozen.** It is the proposal DEC-080 requires Rehman to see",
+        "> *before* the freeze. `agentdoctor policy freeze` is what makes a τ binding, and it",
         "> refuses until every precondition in `agentdoctor policy check` holds.",
         "",
         "## 1. What was fitted",
