@@ -37,3 +37,4 @@ escalation-policy freeze gates on. Rows written before the column existed carry 
 | 2026-12-18 09:46 | A1 | testA | `71f39b0e3c38` | 43 | 43 | 0 | 0 | 0 | — | 0.0360 | 0.0360 | — |
 | 2026-12-18 10:37 | A1 | val | `71f39b0e3c38` | 3 | 3 | 0 | 0 | 0 | — | 0.0000 | 0.0000 | — |
 | 2026-12-19 15:00 | A3 | routerfit | `71f39b0e3c38` | 46 | 46 | 0 | 0 | 0 | 2 | 0.0331 | 0.0331 | — |
+| 2026-12-19 15:29 | A3 | routerfit | `71f39b0e3c38` | 47 | 47 | 44 | 0 | 0 | 0 | 0.0024 | 0.0024 | — |
