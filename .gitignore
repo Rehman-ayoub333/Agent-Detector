@@ -72,6 +72,6 @@ desktop.ini
 # deliverables for the supervisor and the department, not research artefacts, and the same
 # `git add -A` committed five of them before this line existed. Add one explicitly with
 # `git add -f` if it is ever meant to be in the repository.
-/AgentDoctor_Final_Team_Proposal.pdf
+/AgentDoctor_Final_Team_Proposal*.pdf
 /AgentDoctor_Proposal_Presentation_*.pdf
 /AgentDoctor_Proposal_Presentation_*.pptx
