@@ -90,23 +90,23 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 |---|---|---|
 | M1 | Data foundation, schema, splits, LLM client, cost ledger, first baselines | 100% |
 | M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 95% |
-| M3 | Escalation policy and threshold sweep (RQ2) | 45% |
+| M3 | Escalation policy and threshold sweep (RQ2) | 55% |
 | M4 | Final runs and results | 0% |
 | M5 | Paper draft (due 26 March 2027) | 7% |
 | M6 | RQ3 and ResearchDesk | 0% |
 | M7 | Dashboard | 0% |
 | M8 | Final submission | 0% |
 
-**Overall 33.1%; paper track (M1-M5) 47.3%.** `docs/PROGRESS.md` is the authoritative status file.
+**Overall 34.6%; paper track (M1-M5) 49.4%.** `docs/PROGRESS.md` is the authoritative status file.
 
 What those partial numbers do and do not mean:
 
 - **M2 at 95%** - the step scorer is trained, gated and frozen by hash; the prompt is frozen
   (`prompt-freeze-v1`, 13 December 2026); the strong arm has run on all three sets; the cheap arm
   is running one free-tier day at a time and is **not finished** (seed 0: calibration set complete
-  at 100/100, Test B complete at 120/120 and Test A at 41 of 184; two further seeds not
+  at 100/100, Test B complete at 120/120 and Test A at 76 of 184; two further seeds not
   started; estimated completion 15 January 2027). What remains in M2 is calendar time, not work.
-- **M3 at 45%** - the escalation-policy module is built to the frozen specification and
+- **M3 at 55%** - the escalation-policy module is built to the frozen specification and
   unit-tested, the headroom below is measured, and **the calibration procedure itself is now
   built** (`agentdoctor router fit`, 20 December 2026): it fits both policies on the calibration
   set, sweeps the threshold offline, prices every point from the ledger by arm, matches each
@@ -114,11 +114,12 @@ What those partial numbers do and do not mean:
   freeze command validates and hashes. **A4, the strong filtered arm, is complete on
   the calibration set** (100/100, 18 December 2026). **No escalation policy has been fitted and no
   threshold is frozen**, and none can be until **A3**, the cheap filtered arm, has run on the same
-  set - it is the single remaining input. It **started on 19 December and stands at 92 of 100**
-  (91 answered plus 1 abstention, 1.1%), ahead of the cheap arm's remaining full-log work, so that
-  a fit becomes possible in December rather than mid-January. Run against the live database today,
-  `router fit` **refused** and named A3 at 92/100, which is the behaviour that keeps a threshold
-  from being fitted on a partial set. Because that input now arrives early,
+  set. **A3 is now COMPLETE at 100/100** (1 abstention, 1.0%, finished 21 December), so
+  **the calibration has been run for real** - see the table further down. **The freeze is on hold
+  by choice, not by a missing input:** every mechanical precondition in `agentdoctor policy check`
+  passes, and the operating point the pre-registered rule selects escalates nothing and fails the
+  project's own non-inferiority bar, so which rule governs is a decision that has to be
+  pre-registered first. Because that input arrived early,
   **the policy freeze is no longer held to a fixed date** (DEC-080): it happens once A3 is complete
   and the frozen
   calibration procedure has run, with 7 February 2027 kept as the deadline. The protocol is
@@ -210,6 +211,33 @@ fit was run and is reported as no evidence that the signals work**: it clears th
 threshold rule only because always-cheap is already at 99.3% of that threshold, it gains 1.0 point
 by escalating 5 to 6% of runs, and it lands inside the random control's interval.
 
+### The escalation calibration (calibration set (router-fit), 100 runs) — PROPOSED, not frozen
+
+The filtered arms the policy actually routes between, A3 → A4, fitted 21 December 2026 by
+`agentdoctor router fit`. Offline, no API call, no test label read. Source:
+`reports/escalation_calibration.md`.
+
+| Policy | Step accuracy | Escalation rate | $ per run | Share of always-strong cost |
+|---|---|---|---|---|
+| Always cheap (A3) | 75.0 [66.0, 83.0] | 0% | $0.000742 | 13% |
+| Always strong (A4) | 82.0 [74.0, 89.0] | 100% | $0.005717 | 100% |
+| Oracle policy (uses the label; unreachable) | 89.0 [83.0, 95.0] | 25% | $0.001986 | 35% |
+| Random policy at the same 25% rate | 76.8 [69.3, 83.8] | 25% | $0.001986 | 35% |
+| **Post-call cascade at τ = 0.80** | **87.0** | **30%** | **$0.002457** | **43%** |
+
+**The escalation signals work on this set: the cascade at τ = 0.80 scores 5 points above the strong
+model while spending 43% of its cost** (Δ vs always-strong **+5.0 [+0.0, +10.0]**, paired, so it
+clears the −5 point non-inferiority margin).
+
+**No threshold is frozen, and the freeze is deliberately on hold.** The pre-registered
+operating-point rule (04 §3.5: the cheapest τ scoring at least 90% *of* the strong arm's accuracy)
+selects **τ = 0.00** — escalate nothing — because 90% of 82.0% is a 73.8% floor that the cheap arm
+clears on its own at 75.0%. That point is not a router, its random-escalation control is identical
+to it by construction, and its Δ of **−7.0 [−16.0, +2.0]** fails the project's own non-inferiority
+bar. So the rule and the success criterion disagree on this data, and which one governs is a
+decision that must be pre-registered before any τ is frozen. No test label has been read, so it
+still can be.
+
 ## Research integrity
 
 Two things found in this project's own data are reported here because a reader should not have to
@@ -250,10 +278,10 @@ The budget is a hard constraint, not an estimate.
 - **List-price accounting.** Reported cost is always the published list price, with dated prices in
   `configs/pricing.yaml` carrying their source URL and check date, so a provider's repricing
   cannot silently rewrite history. Batch-API calls are costed at the batch list price.
-- **Spent so far: $4.1071 of $20** across 1176 calls, leaving $15.8929. By model:
+- **Spent so far: $4.1435 of $20** across 1248 calls, leaving $15.8565. By model:
   `claude-sonnet-5-5` $3.6743 (660 calls, at the Batch API's half price,
-  reconciled against the provider's own figures to the cent) and `openai/gpt-oss-20b` $0.3325
-  (485 calls), plus $0.1003 on a model retired in December. No per-purpose cap has been
+  reconciled against the provider's own figures to the cent) and `openai/gpt-oss-20b` $0.3689
+  (557 calls), plus $0.1003 on a model retired in December. No per-purpose cap has been
   breached.
 - **The cheap arm's $0.2958 is list price, not money spent**: it runs on a free tier that bills
   $0. It is counted against the cap anyway, which is conservative in the right direction and keeps
@@ -372,7 +400,7 @@ decisions behind them) and [CITATION.cff](CITATION.cff).
 | Date | Milestone |
 |---|---|
 | **Done 18 December 2026** | A4, the strong filtered arm, on the calibration set (100/100) |
-| ~21 December 2026 | A3, the cheap filtered arm, on the calibration set — **started 19 December, 92 of 100** |
+| ~21 December 2026 | A3, the cheap filtered arm, on the calibration set — **complete 21 December, 100 of 100, 1.0% abstentions** |
 | 15 January 2027 | Cheap arm finishes all three seeds on the free tier (estimated, one day at a time) |
 | As soon as A3 is complete | Escalation policy fitted and threshold swept; **the policy freeze now happens when its inputs exist, not on a fixed date** (DEC-080), with **7 February 2027** kept as the deadline. `docs/FREEZE_CHECKLIST.md` lists the preconditions; `agentdoctor policy check` verifies them |
 | 1 February 2027 | Novelty re-check against new publications |
