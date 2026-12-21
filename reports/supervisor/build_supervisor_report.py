@@ -11,8 +11,8 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table,
                                 TableStyle, KeepTogether)
 
 # ---------------------------------------------------------------- CONTENT
-REPORT_NO = 10
-REPORT_DATE = "19 December 2026"
+REPORT_NO = 11
+REPORT_DATE = "20 December 2026"
 TITLE = ("AgentDoctor: When Is a Cheap Model Enough? Cost-Aware Escalation "
          "for Failure Attribution in LLM Multi-Agent Systems")
 AUTHOR = "Rehman Ayoub - BS Computer Science (Final Year), GCU Faisalabad"
@@ -36,11 +36,11 @@ RQS = [
 PROGRESS = [  # milestone, weight, % done, note
     ("M1 Data, ledger, baselines", 10, 100, "Done 12 Dec (target 16 Dec)"),
     ("M2 Scorer + LLM arms", 15, 95, "Cheap arm: calibration 100/100, Test B 120/120, Test A 41/184"),
-    ("M3 Escalation policy", 15, 35, "Policy module, filtered-view arms (A3/A4) and readiness plan built"), ("M4 Final runs + results", 15, 5, "Pre-registered analysis code built and tested"), ("M5 Paper draft", 15, 9, "Results section started with validation and router-fit tables"),
+    ("M3 Escalation policy", 15, 45, "Policy module, filtered-view arms (A3/A4) and readiness plan built"), ("M4 Final runs + results", 15, 5, "Pre-registered analysis code built and tested"), ("M5 Paper draft", 15, 9, "Results section started with validation and router-fit tables"),
     ("M6", 10, 0, ""), ("M7", 10, 0, ""), ("M8", 10, 0, ""),
 ]
-OVERALL = "31.6%"
-PAPER_TRACK = "45.1%"
+OVERALL = "33.1%"
+PAPER_TRACK = "47.3%"
 
 DONE = [
     "Data pipeline, cost ledger and baselines built and tested (Milestone 1, four days early).",
@@ -69,8 +69,9 @@ DONE = [
     "Cost ledger now records which experiment arm made every call, so costs can never be mixed up; daily runner protected against running twice.",
     "Run order changed so the escalation policy can be fitted around 21 December instead of mid-January (no change to the research).",
     "Freeze safeguards built: one command checks ten preconditions and refuses to freeze the escalation policy until all hold.",
-    "Cheap model on the filtered view (A3) started on the calibration set: 46/100 done.",
-    "876 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
+    "Cheap model on the filtered view (A3): 92/100 on the calibration set, 1.1% abstentions; finishes 21 December.",
+    "Calibration procedure for the escalation policy built exactly to the pre-registered specification (two policies, cross-fitting, random control); it correctly refuses to run until A3 is complete.",
+    "903 automated tests pass; every paid call logged; code pushed to GitHub with daily commits.",
 ]
 
 RESULT_TABLES = [
@@ -101,7 +102,7 @@ RESULT_NOTE = (
     "signal, not a finding. Real results come from the held-out test sets after "
     "the escalation policy is frozen.")
 
-BUDGET = [["Spent so far", "USD 4.07 of 20.00"],
+BUDGET = [["Spent so far", "USD 4.11 of 20.00"],
           ["Test arms", "USD 2.24 of 8.00 cap"],
           ["Calibration-set runs", "USD 0.67 of 3.00 cap"],
           ["Projected full plan", "about USD 6-12 (well inside the cap)"]]
@@ -152,6 +153,7 @@ CHANGELOG = [
     ("18 Dec 2026", "Report 8: A4 calibration complete, Test A started, M3 30%."),
     ("18 Dec 2026", "Report 9: per-arm cost ledger, runner lock, faster run order; escalation-policy freeze moved earlier."),
     ("19 Dec 2026", "Report 10: freeze checks built, A3 46/100, daily scheduled run confirmed working."),
+    ("20 Dec 2026", "Report 11: calibration procedure built, A3 92/100, M3 45%."),
 ]
 # ---------------------------------------------------------------- LAYOUT
 NAVY = colors.HexColor("#1F3A5F")
