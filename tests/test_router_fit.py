@@ -324,6 +324,32 @@ def test_every_fitted_policy_carries_a_random_control_at_its_own_rate(
         )
 
 
+def test_each_policy_reports_its_own_accuracy_with_a_ci(
+    tmp_path: Path, splits: Path, complete
+) -> None:
+    """The control comparison has to be interval against interval, not point against point."""
+    result = _fit(tmp_path, splits)
+    for fit in result.policies.values():
+        assert fit.accuracy is not None, f"{fit.router} has no CI"
+        assert fit.accuracy.low <= fit.accuracy.point <= fit.accuracy.high
+        assert fit.accuracy.n == CALIBRATION_N
+        # The CI is over the *routed* answers, so it must match the curve's own point estimate.
+        assert fit.accuracy.point == pytest.approx(fit.operating.point.accuracy)
+        assert fit.intervals_overlap in (True, False)
+
+
+def test_the_report_states_the_control_verdict_in_words(
+    tmp_path: Path, splits: Path, complete
+) -> None:
+    """Part 2's requirement: say plainly whether each policy beats the control, with CIs."""
+    text = render_report(_fit(tmp_path, splits))
+    assert text.count("random-escalation control (04 §3.6)") == 2  # once per policy
+    assert "BEATS" in text or "does **NOT** beat" in text
+    assert "random escalation at the same rate" in text
+    # An overlap claim must never be presented as a significance test.
+    assert "not a test of no difference" in text or "do not overlap" in text
+
+
 def test_the_fit_is_deterministic_given_the_seed(tmp_path: Path, splits: Path, complete) -> None:
     """Same database, same seed, same proposal — byte for byte apart from the timestamp."""
     first = thresholds_payload(_fit(tmp_path, splits))

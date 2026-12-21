@@ -48,6 +48,7 @@ from typing import Any
 import numpy as np
 
 from agentdoctor.data import db
+from agentdoctor.eval.metrics import Interval, bootstrap_ci
 from agentdoctor.logging_setup import get_logger
 from agentdoctor.policy_freeze import (
     ABSTAIN_CEILING,
@@ -124,6 +125,7 @@ class PolicyFit:
     curve: CostAccuracyCurve | None = None
     operating: OperatingPoint = field(default_factory=OperatingPoint)
     control: ReferencePoint | None = None
+    accuracy: Interval | None = None
     skipped: str = ""
 
     @property
@@ -140,10 +142,31 @@ class PolicyFit:
 
     @property
     def beats_control(self) -> bool:
-        """Does the fitted policy get more right than random escalation at the same rate?"""
+        """Does the fitted policy get more right than random escalation at the same rate?
+
+        Point estimate against point estimate. `intervals_overlap` is reported beside it rather
+        than folded into it, because "the policy scored higher" and "the difference is bigger than
+        the noise" are two different claims and the report has to make both separately.
+        """
         if self.control is None or self.operating.point is None:
             return False
         return self.operating.point.accuracy > self.control.accuracy.point
+
+    @property
+    def intervals_overlap(self) -> bool | None:
+        """Do the policy's and the control's 95% CIs overlap? `None` if either is missing.
+
+        Overlapping intervals are **not** a test of no difference — the comparison is paired, both
+        policies route the same runs, and a paired test would be the right instrument. This is
+        reported so a reader is not left to infer significance from two point estimates, and the
+        report says in those words that it is not a significance test.
+        """
+        if self.accuracy is None or self.control is None:
+            return None
+        return not (
+            self.accuracy.low > self.control.accuracy.high
+            or self.control.accuracy.low > self.accuracy.high
+        )
 
 
 @dataclass
@@ -419,6 +442,13 @@ def fit_calibration(
             fit.curve.points, strong_accuracy=float(strong_correct.mean())
         )
         if fit.operating.point is not None:
+            # The policy's own accuracy with a CI, over **runs** (DEC-025's resampling unit), so
+            # the control comparison is interval against interval rather than point against point.
+            tau = float(fit.operating.tau or 0.0)
+            routed = np.where(probability < tau, strong_correct, cheap_correct)
+            fit.accuracy = bootstrap_ci(
+                [float(value) for value in routed], resamples=resamples, seed=seed
+            )
             # The control of 04 §3.6: random escalation at the **same** rate and the same cost
             # model. Matched to the chosen operating point, not to an arbitrary rate, because the
             # question is whether *this* policy beats chance — not whether any policy could.
@@ -509,6 +539,10 @@ def thresholds_payload(result: CalibrationFit) -> dict[str, Any]:
         "operating_point": {
             "escalation_rate": round(float(point.escalation_rate), 6),
             "accuracy": round(float(point.accuracy), 6),
+            "accuracy_low": round(float(proposal.accuracy.low), 6) if proposal.accuracy else None,
+            "accuracy_high": round(float(proposal.accuracy.high), 6) if proposal.accuracy else None,
+            "beats_control": bool(proposal.beats_control),
+            "control_intervals_overlap": proposal.intervals_overlap,
             "cost_per_run_usd": round(float(point.cost_per_run), 8),
         },
         "set": {
@@ -536,6 +570,12 @@ def thresholds_payload(result: CalibrationFit) -> dict[str, Any]:
             "cost_per_run_usd": round(float(fit.operating.point.cost_per_run), 8),
             "target_met": bool(fit.operating.target_met),
             "beats_control": bool(fit.beats_control),
+            "control_intervals_overlap": fit.intervals_overlap,
+            "accuracy_low": round(float(fit.accuracy.low), 6) if fit.accuracy else None,
+            "accuracy_high": round(float(fit.accuracy.high), 6) if fit.accuracy else None,
+            "control_accuracy": (
+                round(float(fit.control.accuracy.point), 6) if fit.control else None
+            ),
             "signals": list(fit.model.signals) if fit.model else [],
         }
     return payload
@@ -673,12 +713,35 @@ def render_report(result: CalibrationFit) -> str:
             f"- target met: **{'yes' if operating.target_met else 'NO'}**",
         ]
         if fit.control is not None:
-            verdict = "beats" if fit.beats_control else "**does NOT beat**"
+            verdict = "BEATS" if fit.beats_control else "does **NOT** beat"
+            own = fit.accuracy.as_percent() if fit.accuracy else "n/a"
             lines += [
-                f"- **control (04 §3.6):** random escalation at the same "
-                f"{fit.control.escalation_rate * 100:.0f}% rate over {N_RANDOM_DRAWS:,} draws "
-                f"scores {fit.control.accuracy.as_percent()}%, so the fitted policy {verdict} "
-                "chance at the same rate",
+                "",
+                f"**Against the random-escalation control (04 §3.6): the {fit.label} policy "
+                f"{verdict} chance at the same escalation rate.**",
+                "",
+                "| | step accuracy % [95% CI] | escalated | $/run |",
+                "|---|---|---:|---:|",
+                f"| the fitted {fit.label} policy at τ = {operating.tau:.2f} | {own} | "
+                f"{operating.point.escalation_rate * 100:.0f}% | "
+                f"${operating.point.cost_per_run:.6f} |",
+                f"| random escalation at the same rate ({N_RANDOM_DRAWS:,} draws) | "
+                f"{fit.control.accuracy.as_percent()} | "
+                f"{fit.control.escalation_rate * 100:.0f}% | "
+                f"${fit.control.cost_per_run:.6f} |",
+                "",
+                (
+                    "The two 95% intervals **overlap**. That is not a test of no difference: both "
+                    "policies route the same runs, so the comparison is paired and an unpaired "
+                    "interval overlap is the wrong instrument for it. The intervals are shown so "
+                    "that two point estimates are not mistaken for a result."
+                    if fit.intervals_overlap
+                    else "The two 95% intervals **do not overlap**, which is the stronger of the "
+                    "two readings available here. The paired test belongs in M4's analysis, not "
+                    "in a calibration report."
+                )
+                if fit.intervals_overlap is not None
+                else "",
             ]
         lines.append("")
 
