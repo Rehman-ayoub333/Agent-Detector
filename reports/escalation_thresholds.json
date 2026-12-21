@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "status": "PROPOSED",
+  "fitted_on": "routerfit",
+  "seed": 0,
+  "arms": {
+    "cheap": "A3",
+    "strong": "A4"
+  },
+  "tau": 0.0,
+  "cascade": false,
+  "strong_accuracy": 0.82,
+  "target_accuracy": 0.738,
+  "target_met": true,
+  "control": {
+    "random_escalation": {
+      "rate": 0.0,
+      "accuracy": 0.75,
+      "accuracy_low": 0.66,
+      "accuracy_high": 0.83,
+      "draws": 1000,
+      "seed": 42,
+      "beaten": false
+    }
+  },
+  "prompt_hash": "71f39b0e3c38",
+  "generated_at": "2026-12-21T16:50:24+00:00",
+  "selected_policy": "pre",
+  "selection_rule": "meets the pre-registered accuracy target at the lower cost per run",
+  "policy": {
+    "signals": [
+      "scorer_top1_prob",
+      "scorer_margin",
+      "scorer_entropy",
+      "n_steps",
+      "n_agents"
+    ],
+    "coefficients": {
+      "scorer_top1_prob": 0.36126008,
+      "scorer_margin": 0.38862108,
+      "scorer_entropy": -0.81706415,
+      "n_steps": -0.02277812,
+      "n_agents": -0.18827286
+    },
+    "intercept": 2.7356582,
+    "rule": "escalate to the strong arm iff p_hat < tau"
+  },
+  "procedure": {
+    "accuracy_target": 0.9,
+    "n_folds": 5,
+    "fit_seed": 42,
+    "tau_grid": {
+      "low": 0.0,
+      "high": 1.0,
+      "step": 0.01
+    },
+    "abstentions_count_as": "wrong",
+    "cost_source": "llm_calls grouped by arm (DEC-078), list price (DEC-014)"
+  },
+  "operating_point": {
+    "escalation_rate": 0.0,
+    "accuracy": 0.75,
+    "accuracy_low": 0.66,
+    "accuracy_high": 0.83,
+    "beats_control": false,
+    "control_intervals_overlap": true,
+    "cost_per_run_usd": 0.00074196,
+    "delta_vs_strong": {
+      "point": -0.07,
+      "low": -0.16,
+      "high": 0.02
+    },
+    "non_inferior": false,
+    "non_inferiority_margin_points": -5.0
+  },
+  "set": {
+    "n_runs": 100,
+    "cheap_accuracy": 0.75,
+    "cheap_abstentions": 1
+  },
+  "cost_per_run_usd": {
+    "cheap": 0.00074196,
+    "strong": 0.00571732
+  },
+  "policies": {
+    "cascade": {
+      "label": "post-call cascade",
+      "cascade": true,
+      "tau": 0.0,
+      "escalation_rate": 0.0,
+      "accuracy": 0.75,
+      "cost_per_run_usd": 0.00074196,
+      "target_met": true,
+      "beats_control": false,
+      "control_intervals_overlap": true,
+      "accuracy_low": 0.66,
+      "accuracy_high": 0.83,
+      "control_accuracy": 0.75,
+      "signals": [
+        "scorer_top1_prob",
+        "scorer_margin",
+        "scorer_entropy",
+        "n_steps",
+        "n_agents",
+        "cheap_matches_scorer_top1",
+        "cheap_step_distance",
+        "cheap_confidence",
+        "cheap_abstained"
+      ]
+    },
+    "pre": {
+      "label": "pre-call",
+      "cascade": false,
+      "tau": 0.0,
+      "escalation_rate": 0.0,
+      "accuracy": 0.75,
+      "cost_per_run_usd": 0.00074196,
+      "target_met": true,
+      "beats_control": false,
+      "control_intervals_overlap": true,
+      "accuracy_low": 0.66,
+      "accuracy_high": 0.83,
+      "control_accuracy": 0.75,
+      "signals": [
+        "scorer_top1_prob",
+        "scorer_margin",
+        "scorer_entropy",
+        "n_steps",
+        "n_agents"
+      ]
+    }
+  }
+}

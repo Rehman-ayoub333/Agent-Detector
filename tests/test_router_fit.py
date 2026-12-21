@@ -350,6 +350,71 @@ def test_the_report_states_the_control_verdict_in_words(
     assert "not a test of no difference" in text or "do not overlap" in text
 
 
+def test_a_degenerate_operating_point_is_reported_as_failing_the_success_criterion(
+    tmp_path: Path, splits: Path, complete
+) -> None:
+    """04 §3.5's rule and 08 §'s success criterion are different bars and can disagree.
+
+    Pinned because they *did* disagree on the real calibration set on 21 Dec 2026: the cheap arm
+    at 75.0% cleared the 73.8% floor, so the rule chose τ = 0.00 — escalating nothing — while Δ
+    against always-strong was −7.0 [−16.0, +2.0], far below the −5 point margin. A report that
+    printed the proposal without that verdict would read as a basis for freezing.
+    """
+    # Cheap at 92%, strong at 100%: the cheap arm clears the 90% floor on its own, as it really
+    # does, while still being wrong often enough for there to be something to learn.
+    _store_answers(complete, CHEAP_ARM, correct_every=1)
+    _store_answers(complete, STRONG_ARM, correct_every=1)
+    complete.executemany(
+        "UPDATE predictions SET step = 5 WHERE system = ? AND run_id = ?",
+        [(CHEAP_ARM, run_id) for run_id in _run_ids(8)],
+    )
+    complete.commit()
+    result = _fit(tmp_path, splits)
+
+    proposal = result.proposal
+    assert proposal is not None
+    assert proposal.operating.tau == pytest.approx(0.0)
+    assert proposal.operating.point.escalation_rate == pytest.approx(0.0)
+    assert proposal.operating.target_met is True  # the rule's own bar is cleared
+    assert proposal.delta_vs_strong is not None
+
+    text = render_report(result)
+    assert "success criterion" in text
+    assert "different bar" in text
+
+
+def test_the_report_names_the_best_point_under_the_projects_own_criterion(
+    tmp_path: Path, splits: Path, complete
+) -> None:
+    """08 §'s criterion is computed with `at_cost_fraction`, which exists in sweep.py for it."""
+    result = _fit(tmp_path, splits)
+    for fit in result.policies.values():
+        if fit.success_point is None:
+            continue
+        assert fit.success_point.cost_per_run <= 0.5 * result.cost.strong_usd + 1e-12
+        assert fit.success_delta is not None
+    assert "best τ at ≤ 50% cost" in render_report(result)
+
+
+def test_a_passing_point_is_searched_for_across_both_policies(
+    tmp_path: Path, splits: Path, complete
+) -> None:
+    """The first version of §5 cited the proposal's own best point as proof the grid had a passing
+    one — and on the real data that point failed while the other policy's passed. A claim about
+    the grid is checked against the grid."""
+    result = _fit(tmp_path, splits)
+    passing = run_fit._best_passing_point(result)
+    if passing is None:
+        for fit in result.policies.values():
+            assert fit.success_delta is None or (
+                fit.success_delta.low * 100 <= run_fit.NON_INFERIORITY_MARGIN_POINTS
+            )
+    else:
+        name, fit = passing
+        assert name in result.policies
+        assert fit.success_delta.low * 100 > run_fit.NON_INFERIORITY_MARGIN_POINTS
+
+
 def test_the_fit_is_deterministic_given_the_seed(tmp_path: Path, splits: Path, complete) -> None:
     """Same database, same seed, same proposal — byte for byte apart from the timestamp."""
     first = thresholds_payload(_fit(tmp_path, splits))

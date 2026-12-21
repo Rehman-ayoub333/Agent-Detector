@@ -78,6 +78,7 @@ from agentdoctor.router.sweep import (
     TAU_GRID,
     CostAccuracyCurve,
     CostModel,
+    CurvePoint,
     OperatingPoint,
     choose_operating_point,
     cost_accuracy_curve,
@@ -96,6 +97,12 @@ SCHEMA = 1
 
 SEED = 42
 RESAMPLES = 10_000
+
+#: 08 §'s non-inferiority margin, in accuracy points, against the strong arm (03 §8.1).
+NON_INFERIORITY_MARGIN_POINTS = -5.0
+
+#: 08 §'s cost ceiling for the success criterion: at most this fraction of always-strong.
+SUCCESS_COST_FRACTION = 0.50
 
 #: The two policies of 04 §3.4, and how each one is priced.
 POLICIES: dict[str, str] = {
@@ -126,6 +133,10 @@ class PolicyFit:
     operating: OperatingPoint = field(default_factory=OperatingPoint)
     control: ReferencePoint | None = None
     accuracy: Interval | None = None
+    delta_vs_strong: Interval | None = None
+    success_point: CurvePoint | None = None
+    success_delta: Interval | None = None
+    success_tau: float | None = None
     skipped: str = ""
 
     @property
@@ -151,6 +162,27 @@ class PolicyFit:
         if self.control is None or self.operating.point is None:
             return False
         return self.operating.point.accuracy > self.control.accuracy.point
+
+    @property
+    def non_inferior(self) -> bool | None:
+        """Does the operating point clear 08's −5 point non-inferiority margin against A4?
+
+        08 §'s success criterion and 04 §3.5's operating-point rule are **different bars**, and on
+        real data they can disagree: §3.5 takes the cheapest τ above 90% *of* the strong arm's
+        accuracy, which at an 82% strong arm is a 73.8% floor — a floor that tolerates a 7-point
+        deficit, while 08 calls a 7-point deficit a failure. Reported per policy so the report
+        says which bar is being cleared rather than implying both.
+        """
+        if self.delta_vs_strong is None:
+            return None
+        return self.delta_vs_strong.low * 100 > NON_INFERIORITY_MARGIN_POINTS
+
+    @property
+    def success_criterion_met(self) -> bool | None:
+        """08 §'s own criterion at the *proposed* point: ≥ 90% of strong accuracy at ≤ 50% cost."""
+        if self.operating.point is None or self.non_inferior is None:
+            return None
+        return self.non_inferior
 
     @property
     def intervals_overlap(self) -> bool | None:
@@ -449,6 +481,29 @@ def fit_calibration(
             fit.accuracy = bootstrap_ci(
                 [float(value) for value in routed], resamples=resamples, seed=seed
             )
+            # Δ against always-strong, **paired**: both arms answered the same runs, so the
+            # difference is taken per run and resampled, not two independent intervals compared.
+            # This is the quantity 08 § judges, and 04 §3.5's rule does not consult it.
+            fit.delta_vs_strong = bootstrap_ci(
+                [float(value) for value in (routed - strong_correct.astype(np.float64))],
+                resamples=resamples,
+                seed=seed,
+            )
+            # 08 §'s own criterion, computed rather than eyeballed: the most accurate point
+            # costing at most half of always-strong. `at_cost_fraction` exists in `sweep.py` for
+            # exactly this and says so, which is why it is used here instead of a second rule.
+            best = fit.curve.at_cost_fraction(SUCCESS_COST_FRACTION, result.cost.strong_usd)
+            if best is not None:
+                fit.success_point, fit.success_tau = best, best.tau
+                routed_best = np.where(probability < best.tau, strong_correct, cheap_correct)
+                fit.success_delta = bootstrap_ci(
+                    [
+                        float(value)
+                        for value in (routed_best - strong_correct.astype(np.float64))
+                    ],
+                    resamples=resamples,
+                    seed=seed,
+                )
             # The control of 04 §3.6: random escalation at the **same** rate and the same cost
             # model. Matched to the chosen operating point, not to an arbitrary rate, because the
             # question is whether *this* policy beats chance — not whether any policy could.
@@ -544,6 +599,17 @@ def thresholds_payload(result: CalibrationFit) -> dict[str, Any]:
             "beats_control": bool(proposal.beats_control),
             "control_intervals_overlap": proposal.intervals_overlap,
             "cost_per_run_usd": round(float(point.cost_per_run), 8),
+            "delta_vs_strong": (
+                {
+                    "point": round(float(proposal.delta_vs_strong.point), 6),
+                    "low": round(float(proposal.delta_vs_strong.low), 6),
+                    "high": round(float(proposal.delta_vs_strong.high), 6),
+                }
+                if proposal.delta_vs_strong
+                else None
+            ),
+            "non_inferior": proposal.non_inferior,
+            "non_inferiority_margin_points": NON_INFERIORITY_MARGIN_POINTS,
         },
         "set": {
             "n_runs": result.n_runs,
@@ -610,6 +676,142 @@ def _curve_rows(fit: PolicyFit, *, every: int = 5) -> list[str]:
             f"{point.accuracy * 100:.1f} | ${point.cost_per_run:.6f}{mark} |"
         )
     return rows
+
+
+def _best_passing_point(result: CalibrationFit) -> tuple[str, PolicyFit] | None:
+    """The cheapest point on the grid, across both policies, that clears 08 §'s margin.
+
+    Searched across **both** policies on purpose. The first version of this report cited the
+    proposal's own best point as proof that "the grid contains points that pass" — and on the real
+    data that point did **not** pass, while the other policy's did. A claim about the grid has to
+    be checked against the grid.
+    """
+    candidates = [
+        (name, fit)
+        for name, fit in result.policies.items()
+        if fit.success_point is not None
+        and fit.success_delta is not None
+        and fit.success_delta.low * 100 > NON_INFERIORITY_MARGIN_POINTS
+    ]
+    if not candidates:
+        return None
+    return min(candidates, key=lambda item: item[1].success_point.cost_per_run)
+
+
+def _success_criterion_section(result: CalibrationFit) -> list[str]:
+    """§5 — does the proposed point meet the project's own success criterion?
+
+    Separate from §4 on purpose. 04 §3.5 chooses the operating point and 08 § decides whether the
+    project succeeded, and nothing in the frozen design guarantees the first clears the second. A
+    report that printed only the proposal would hide the gap.
+    """
+    cost = result.cost or CostModel(0.0, 0.0)
+    lines = [
+        "## 5. Does the proposal meet the project's success criterion?",
+        "",
+        "08 § asks for **≥ 90% of the strong model's step accuracy at ≤ 50% of its cost**, "
+        "counted as non-inferior only if the **lower 95% CI bound of Δ is above −5 points** "
+        "(03 §8.1). That is a **different bar** from 04 §3.5's operating-point rule, which takes "
+        "the cheapest τ above 90% *of* the strong arm's accuracy — a floor of "
+        f"{0.9 * result.strong_accuracy * 100:.1f}% here, which tolerates a deficit 08 § would "
+        "call a failure. Δ is **paired**: both arms answered the same 100 runs.",
+        "",
+        "| policy | proposed τ | Δ vs always-strong [95% CI] | non-inferior? | "
+        "best τ at ≤ 50% cost | its Δ [95% CI] | non-inferior? |",
+        "|---|---:|---|---|---:|---|---|",
+    ]
+    for name in ("pre", "cascade"):
+        fit = result.policies.get(name)
+        if fit is None or not fit.fitted or fit.operating.point is None:
+            continue
+        delta = (
+            f"{fit.delta_vs_strong.point * 100:+.1f} [{fit.delta_vs_strong.low * 100:+.1f}, "
+            f"{fit.delta_vs_strong.high * 100:+.1f}]"
+            if fit.delta_vs_strong
+            else "n/a"
+        )
+        verdict = {True: "**yes**", False: "**NO**", None: "n/a"}[fit.non_inferior]
+        if fit.success_point is not None and fit.success_delta is not None:
+            best_delta = (
+                f"{fit.success_delta.point * 100:+.1f} [{fit.success_delta.low * 100:+.1f}, "
+                f"{fit.success_delta.high * 100:+.1f}]"
+            )
+            best_ok = (
+                "**yes**"
+                if fit.success_delta.low * 100 > NON_INFERIORITY_MARGIN_POINTS
+                else "**NO**"
+            )
+            best_tau = f"{fit.success_tau:.2f}"
+        else:
+            best_delta, best_ok, best_tau = "n/a", "n/a", "—"
+        lines.append(
+            f"| {fit.label} | {fit.operating.tau:.2f} | {delta} | {verdict} | {best_tau} | "
+            f"{best_delta} | {best_ok} |"
+        )
+
+    proposal = result.proposal
+    lines.append("")
+    if proposal is not None and proposal.non_inferior is False:
+        best = proposal.success_point
+        lines += [
+            "> ⛔ **The proposed operating point does NOT meet the project's success criterion, "
+            "and this report is therefore NOT a basis for freezing.**",
+            ">",
+            f"> 04 §3.5's rule selected **τ = {proposal.operating.tau:.2f}** because it is the "
+            f"cheapest point above the {0.9 * result.strong_accuracy * 100:.1f}% floor. At that "
+            f"point the policy escalates "
+            f"**{proposal.operating.point.escalation_rate * 100:.0f}%** of runs, so it is not a "
+            "router at all, the random-escalation control DEC-080 requires is **identical to it "
+            "by construction** rather than a comparison, and Δ against always-strong is "
+            f"**{proposal.delta_vs_strong.point * 100:+.1f} points "
+            f"[{proposal.delta_vs_strong.low * 100:+.1f}, "
+            f"{proposal.delta_vs_strong.high * 100:+.1f}]** — a lower bound far below the "
+            f"{NON_INFERIORITY_MARGIN_POINTS:.0f}-point margin.",
+        ]
+        passing = _best_passing_point(result)
+        if passing is not None:
+            name, fit = passing
+            best = fit.success_point
+            lines += [
+                ">",
+                f"> **The same pre-registered τ grid contains a point that passes, on the other "
+                f"policy.** The **{fit.label}** policy at **τ = {fit.success_tau:.2f}** scores "
+                f"**{best.accuracy * 100:.1f}%** — *above* the strong arm's "
+                f"{result.strong_accuracy * 100:.1f}% — escalating only "
+                f"**{best.escalation_rate * 100:.0f}%** of runs, at **${best.cost_per_run:.6f}** "
+                f"per run = **{best.cost_per_run / cost.strong_usd * 100:.0f}%** of always-strong, "
+                f"with Δ **{fit.success_delta.point * 100:+.1f} "
+                f"[{fit.success_delta.low * 100:+.1f}, {fit.success_delta.high * 100:+.1f}]**. "
+                "So the escalation signals do carry something; it is the *selection rule* that "
+                "discards it.",
+                ">",
+                "> Whether to amend the operating-point rule is **Rehman's decision and must be "
+                "pre-registered before any τ is frozen** — no test label has been read, so that "
+                f"is still possible. Note that `{name}` is **not** what DEC-081 would pin, "
+                "because DEC-081 ranks by cost among points meeting 04 §3.5's floor and τ = 0.00 "
+                "is the cheapest point there is.",
+            ]
+        elif best is not None:
+            lines += [
+                ">",
+                f"> **No point on the grid passes on either policy.** The proposal's own best "
+                f"point at ≤ 50% cost is τ = {proposal.success_tau:.2f} at "
+                f"**{best.accuracy * 100:.1f}%**, Δ "
+                f"{proposal.success_delta.point * 100:+.1f} "
+                f"[{proposal.success_delta.low * 100:+.1f}, "
+                f"{proposal.success_delta.high * 100:+.1f}], which also misses the margin. On 08 "
+                "§'s own terms that is a negative result to report honestly, not a reason to move "
+                "the bar.",
+            ]
+        lines.append("")
+    elif proposal is not None and proposal.non_inferior:
+        lines += [
+            "> ✅ **The proposed operating point meets both bars**: 04 §3.5's rule chose it and "
+            f"its Δ against always-strong clears 08 §'s {NON_INFERIORITY_MARGIN_POINTS:.0f}-point "
+            "margin.",
+            "",
+        ]
+    return lines
 
 
 def render_report(result: CalibrationFit) -> str:
@@ -777,8 +979,10 @@ def render_report(result: CalibrationFit) -> str:
             "",
         ]
 
+    lines += _success_criterion_section(result)
+
     lines += [
-        "## 5. What happens next",
+        "## 6. What happens next",
         "",
         "1. Rehman reads this file (DEC-080 delegated the *date* of the freeze, not the "
         "operating point).",
