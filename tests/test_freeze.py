@@ -47,6 +47,15 @@ FROZEN_MODEL_HASHES = {
     ),
 }
 
+# DEC-080's policy freeze (22 Dec 2026), operating point chosen under DEC-082. Named rather than
+# hashed here: `policy freeze` writes the hashes into `configs/frozen.yaml` on the day, so pinning
+# them in the test too would mean editing this file during the freeze itself. What must not drift
+# is that the artefacts named in the `policy:` block are the ones `verify` actually re-reads.
+POLICY_ARTEFACTS = (
+    "reports/escalation_calibration.md",
+    "reports/escalation_thresholds.json",
+)
+
 
 def test_frozen_prompt_hashes_are_unchanged() -> None:
     """Fails if any frozen prompt's bytes change. DEC-069."""
@@ -75,7 +84,42 @@ def test_the_repository_matches_the_freeze() -> None:
     """The live config must still match the frozen settings (DEC-061, DEC-065, DEC-067)."""
     report = freeze.verify()
     assert report.ok, report.describe()
-    assert set(report.checked) == set(FROZEN_HASHES) | set(FROZEN_MODEL_HASHES)
+    expected = set(FROZEN_HASHES) | set(FROZEN_MODEL_HASHES) | set(POLICY_ARTEFACTS)
+    assert set(report.checked) == expected
+
+
+def test_the_policy_freezes_artefacts_are_actually_re_hashed() -> None:
+    """DEC-080 hashes the calibration artefacts so tau is re-derivable from checkable bytes.
+
+    Pinned because that claim was false for a day: `verify` read `prompts` and `models` only, so
+    `reports/escalation_calibration.md` and `reports/escalation_thresholds.json` were recorded in
+    the `policy:` block and then never checked again. A hash nothing re-reads is a comment.
+    """
+    frozen = freeze.load_freeze()
+    artefacts = frozen["policy"]["artefacts"]
+    assert set(artefacts) == set(POLICY_ARTEFACTS), "the policy block names other artefacts now"
+    for relative in artefacts:
+        assert relative in freeze.verify().checked, f"{relative} is hashed but never verified"
+
+
+def test_an_edited_calibration_artefact_is_a_violation(tmp_path: Path) -> None:
+    """Re-running `router fit` after the freeze would do exactly this, timestamp alone."""
+    (tmp_path / "configs").mkdir()
+    (tmp_path / "reports").mkdir()
+    (tmp_path / "prompts").mkdir()
+    (tmp_path / "prompts" / ".gitkeep").write_text("", encoding="utf-8")
+    shutil.copy(freeze.FROZEN_PATH, tmp_path / "configs" / "frozen.yaml")
+    for relative in POLICY_ARTEFACTS:
+        shutil.copy(REPO_ROOT / relative, tmp_path / relative)
+    target = tmp_path / "reports/escalation_calibration.md"
+    target.write_text(target.read_text(encoding="utf-8") + "\n<!-- edited -->\n", encoding="utf-8")
+
+    report = freeze.verify(
+        tmp_path / "configs/frozen.yaml", repo_root=tmp_path, check_settings=False
+    )
+    assert not report.ok
+    assert any("escalation_calibration.md has changed" in v for v in report.violations)
+    assert any("DEC-080" in v for v in report.violations)
 
 
 @needs_scorer_artefacts

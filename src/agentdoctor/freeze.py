@@ -98,16 +98,35 @@ def verify(
     # `models` is checked exactly like `prompts` (DEC-073): the trained scorer is a frozen object
     # because its recall is quoted in four reports and in the paper draft, and the only way to
     # repopulate `step_scores` used to be a retrain that overwrote it.
-    for section, hint in (
-        ("prompts", "DEC-024 does not allow editing a frozen prompt; add a new version instead."),
+    # The policy freeze's two calibration artefacts are hashed into the `policy:` block by
+    # `policy freeze` for exactly one reason: so that tau stays re-derivable from bytes a reader
+    # can check. That claim is only true if something re-checks them, and until 22 Dec 2026 nothing
+    # did - `verify` read `prompts` and `models` only, so the curve and the thresholds could have
+    # been edited after the freeze without a single complaint. They are checked here now.
+    sections: list[tuple[str, dict, str]] = [
+        (
+            "prompts",
+            frozen.get("prompts") or {},
+            "DEC-024 does not allow editing a frozen prompt; add a new version instead.",
+        ),
         (
             "models",
+            frozen.get("models") or {},
             "DEC-073 freezes the scorer artefact. Repopulate `step_scores` with "
             "`agentdoctor scorer score`, which loads this model instead of retraining it; a "
             "genuine retrain is a new scorer version with a new DEC.",
         ),
-    ):
-        for relative, entry in (frozen.get(section) or {}).items():
+        (
+            "policy.artefacts",
+            ((frozen.get("policy") or {}).get("artefacts") or {}),
+            "DEC-080 pins the escalation policy to these exact bytes: tau is derivable from them "
+            "and from nothing else in the config. Re-running `agentdoctor router fit` rewrites "
+            "them (its timestamp alone changes the hash), which is why it must not be re-run "
+            "after the freeze. Restore the tagged version, or freeze a new policy with a new DEC.",
+        ),
+    ]
+    for _section, entries, hint in sections:
+        for relative, entry in entries.items():
             target = root / relative
             report.checked.append(relative)
             if not target.is_file():

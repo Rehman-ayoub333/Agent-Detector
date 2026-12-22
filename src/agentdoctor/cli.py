@@ -269,7 +269,7 @@ def _cmd_policy_check(_args: argparse.Namespace) -> int:
 
 
 def _cmd_policy_freeze(args: argparse.Namespace) -> int:
-    """DEC-080's freeze: thresholds into the config, the config committed, then that commit tagged."""
+    """DEC-080's freeze: thresholds into the config, committed, then that commit tagged."""
     from agentdoctor.policy_freeze import PolicyFreezeRefused, freeze
 
     try:
