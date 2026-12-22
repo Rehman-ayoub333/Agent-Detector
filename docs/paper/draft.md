@@ -637,10 +637,21 @@ are reported as *no evidence that the signals work*.
 
 ### 5.4 RQ2 — cost–accuracy curve and escalation result
 
-*[PLACEHOLDER — after the escalation-policy freeze of 7 Feb 2027. Must contain: the cost–accuracy curve on
-Test A and Test B with the frozen τ marked; the headline table of cost as a percentage of
-always-strong with Δ step accuracy and its CI; the McNemar results with Holm correction; and the
-non-inferiority verdict from §4.6, whichever way it goes.]*
+*[PLACEHOLDER — the escalation policy was frozen on 22 December 2026 (`policy-freeze-v1`), ahead of
+the 7 February 2027 deadline, at the post-call cascade with **τ = 0.80**; the test sets stay closed
+until the pre-registered analysis has every input (`agentdoctor analysis --dry`). Must contain: the
+cost–accuracy curve on Test A and Test B with the frozen τ marked; the headline table of cost as a
+percentage of always-strong with Δ step accuracy and its CI; the McNemar results with Holm
+correction; the non-inferiority verdict from §4.6, whichever way it goes; and — per DEC-082 — what
+**both** selection rules chose and what the superseded rule's operating point would have scored,
+beside the frozen one, for **both** AD-pre and AD-cascade (§3.6, §9).]*
+
+The calibration the policy was frozen from, which is **not** a result and is on the set the policy
+was fitted on: the cheap filtered arm (A3) scores 75.0% [66.0, 83.0] at \$0.000742 per run and the
+strong filtered arm (A4) 82.0% [74.0, 89.0] at \$0.005717; the frozen cascade at τ = 0.80 scores
+87.0% [80.0, 93.0] while escalating 30% of runs at \$0.002457 — 43% of always-strong — against
+77.2% [70.0, 84.2] for random escalation at the same rate. Paired Δ against always-strong is
++5.0 [+0.0, +10.0] points. Source: `reports/escalation_calibration.md`.
 
 ### 5.5 In-domain versus out-of-domain
 

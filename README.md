@@ -90,14 +90,14 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 |---|---|---|
 | M1 | Data foundation, schema, splits, LLM client, cost ledger, first baselines | 100% |
 | M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 95% |
-| M3 | Escalation policy and threshold sweep (RQ2) | 55% |
-| M4 | Final runs and results | 0% |
-| M5 | Paper draft (due 26 March 2027) | 7% |
+| M3 | Escalation policy and threshold sweep (RQ2) | 85% |
+| M4 | Final runs and results | 5% |
+| M5 | Paper draft (due 26 March 2027) | 10% |
 | M6 | RQ3 and ResearchDesk | 0% |
 | M7 | Dashboard | 0% |
 | M8 | Final submission | 0% |
 
-**Overall 34.6%; paper track (M1-M5) 49.4%.** `docs/PROGRESS.md` is the authoritative status file.
+**Overall 39.3%; paper track (M1-M5) 56.1%.** `docs/PROGRESS.md` is the authoritative status file.
 
 What those partial numbers do and do not mean:
 
@@ -106,39 +106,37 @@ What those partial numbers do and do not mean:
   is running one free-tier day at a time and is **not finished** (seed 0: calibration set complete
   at 100/100, Test B complete at 120/120 and Test A at 76 of 184; two further seeds not
   started; estimated completion 15 January 2027). What remains in M2 is calendar time, not work.
-- **M3 at 55%** - the escalation-policy module is built to the frozen specification and
-  unit-tested, the headroom below is measured, and **the calibration procedure itself is now
-  built** (`agentdoctor router fit`, 20 December 2026): it fits both policies on the calibration
-  set, sweeps the threshold offline, prices every point from the ledger by arm, matches each
-  policy against a random-escalation control, and writes a **proposed** threshold file that the
-  freeze command validates and hashes. **A4, the strong filtered arm, is complete on
-  the calibration set** (100/100, 18 December 2026). **No escalation policy has been fitted and no
-  threshold is frozen**, and none can be until **A3**, the cheap filtered arm, has run on the same
-  set. **A3 is now COMPLETE at 100/100** (1 abstention, 1.0%, finished 21 December), so
-  **the calibration has been run for real** - see the table further down. **The freeze is on hold
-  by choice, not by a missing input:** every mechanical precondition in `agentdoctor policy check`
-  passes, and the operating point the pre-registered rule selects escalates nothing and fails the
-  project's own non-inferiority bar, so which rule governs is a decision that has to be
-  pre-registered first. Because that input arrived early,
-  **the policy freeze is no longer held to a fixed date** (DEC-080): it happens once A3 is complete
-  and the frozen
-  calibration procedure has run, with 7 February 2027 kept as the deadline. The protocol is
-  unchanged - calibration set only, no test labels before the freeze, a random-escalation control
-  and pre-registered thresholds - and the preconditions are checked by `agentdoctor policy check`
-  rather than recalled (`docs/FREEZE_CHECKLIST.md`).
-- **M5 at 7%** - six of the paper draft's nine sections are written and all 28 references are in
-  place, with every arXiv ID verified against the arXiv API (`reports/reference_check.md`). The
-  abstract, the RQ2 results and the conclusion are placeholders.
+- **M3 at 85% - the escalation policy is FROZEN** (`policy-freeze-v1`, 22 December 2026): the
+  post-call cascade at **τ = 0.80**, written into `configs/frozen.yaml` with the sha256 of both
+  calibration artefacts and tagged on the commit that holds it. Everything it needed is in place:
+  both filtered arms complete on the calibration set (A4 on 18 December, A3 on 21 December at
+  100/100 with 1.0% abstentions), the calibration procedure built to the frozen specification and
+  run for real (`agentdoctor router fit`, offline, no test label read), both policies fitted with
+  5-fold cross-fitted probabilities, the threshold swept 0 to 1 in steps of 0.01, every point
+  priced from the ledger by arm, and each policy matched against a random-escalation control at its
+  own rate. The ten mechanical preconditions are checked by `agentdoctor policy check`, not
+  recalled (`docs/FREEZE_CHECKLIST.md`). It is **not higher than 85%** because the frozen policy
+  has not yet been *applied* to anything: the test sets open in M4, under DEC-060.
+- **M4 at 5%** - the pre-registered analysis is written and tested, and `agentdoctor analysis
+  --dry` lists exactly which inputs it still needs. **Four of its twelve arm-by-set cells are
+  ready, four partial, four missing** - the filtered arms have not run on either test set, and the
+  cheap arm is still advancing one free-tier day at a time. No test metric has been computed.
+- **M5 at 10%** - six of the paper draft's nine sections are written and all 28 references are in
+  place, with every arXiv ID verified against the arXiv API (`reports/reference_check.md`). §9 now
+  carries both disclosed deviations, including the operating-point rule amended before the freeze
+  (DEC-082). The abstract, the RQ2 results and the conclusion are placeholders.
 
 No test-set accuracy has been computed, for any system, by design.
 
 ## Results so far
 
 > **No test-set number appears below, and none has been computed for any system.** The project's
-> own rules hold every test metric back until after the escalation threshold is frozen, so that
-> nothing can be tuned against them, and the evaluation code raises an exception rather than
-> scoring a test split. What follows is: diagnosis results on 30 prompt-development traces, and
-> step-scorer results on the validation split. Both are in-domain.
+> own rules held every test metric back until the escalation threshold was frozen, which happened
+> on 22 December 2026 (`policy-freeze-v1`). The test sets stay closed until the pre-registered
+> analysis has every input it needs — `agentdoctor analysis --dry` says which are still missing —
+> and the evaluation code raises an exception rather than scoring a test split before then. What
+> follows is: diagnosis results on 30 prompt-development traces, step-scorer results on the
+> validation split, and the calibration the policy was fitted on. All in-domain.
 
 Every result below, at a glance — **split, size and what it is allowed to support**:
 
@@ -146,7 +144,8 @@ Every result below, at a glance — **split, size and what it is allowed to supp
 |---|---|---:|---|
 | Diagnosis accuracy, both arms | prompt-dev (a sample of validation) | 30 | in-domain, **not test** |
 | RQ1 step-scorer ranking | validation | 915 | in-domain, **not test** |
-| Escalation headroom | calibration set (router-fit) | 100 | exploratory, no threshold frozen, **not test** |
+| Escalation headroom | calibration set (router-fit) | 100 | exploratory, full-log arms, **not test** |
+| The escalation calibration (frozen τ) | calibration set (router-fit) | 100 | fitted on this set, **not test** |
 | Anything on Test A or Test B | — | — | **not computed, by rule** |
 
 Diagnosis on the 30 prompt-development traces, with 95% bootstrap confidence intervals
@@ -211,11 +210,10 @@ fit was run and is reported as no evidence that the signals work**: it clears th
 threshold rule only because always-cheap is already at 99.3% of that threshold, it gains 1.0 point
 by escalating 5 to 6% of runs, and it lands inside the random control's interval.
 
-### The escalation calibration (calibration set (router-fit), 100 runs) — PROPOSED, not frozen
+### The escalation calibration (calibration set (router-fit), 100 runs) — FROZEN 22 December 2026
 
-The filtered arms the policy actually routes between, A3 → A4, fitted 21 December 2026 by
-`agentdoctor router fit`. Offline, no API call, no test label read. Source:
-`reports/escalation_calibration.md`.
+The filtered arms the policy actually routes between, A3 → A4, fitted by `agentdoctor router fit`.
+Offline, no API call, no test label read. Source: `reports/escalation_calibration.md`.
 
 | Policy | Step accuracy | Escalation rate | $ per run | Share of always-strong cost |
 |---|---|---|---|---|
@@ -223,20 +221,30 @@ The filtered arms the policy actually routes between, A3 → A4, fitted 21 Decem
 | Always strong (A4) | 82.0 [74.0, 89.0] | 100% | $0.005717 | 100% |
 | Oracle policy (uses the label; unreachable) | 89.0 [83.0, 95.0] | 25% | $0.001986 | 35% |
 | Random policy at the same 25% rate | 76.8 [69.3, 83.8] | 25% | $0.001986 | 35% |
-| **Post-call cascade at τ = 0.80** | **87.0** | **30%** | **$0.002457** | **43%** |
+| **Post-call cascade at τ = 0.80 (FROZEN)** | **87.0 [80.0, 93.0]** | **30%** | **$0.002457** | **43%** |
+| Random policy at that same 30% rate | 77.2 [70.0, 84.2] | 30% | $0.002457 | 43% |
 
 **The escalation signals work on this set: the cascade at τ = 0.80 scores 5 points above the strong
 model while spending 43% of its cost** (Δ vs always-strong **+5.0 [+0.0, +10.0]**, paired, so it
-clears the −5 point non-inferiority margin).
+clears the −5 point non-inferiority margin), and it beats random escalation at the same rate
+(87.0 against 77.2).
 
-**No threshold is frozen, and the freeze is deliberately on hold.** The pre-registered
-operating-point rule (04 §3.5: the cheapest τ scoring at least 90% *of* the strong arm's accuracy)
-selects **τ = 0.00** — escalate nothing — because 90% of 82.0% is a 73.8% floor that the cheap arm
-clears on its own at 75.0%. That point is not a router, its random-escalation control is identical
-to it by construction, and its Δ of **−7.0 [−16.0, +2.0]** fails the project's own non-inferiority
-bar. So the rule and the success criterion disagree on this data, and which one governs is a
-decision that must be pre-registered before any τ is frozen. No test label has been read, so it
-still can be.
+**The policy is frozen** — `policy-freeze-v1`, 22 December 2026, commit `a0b0cd6`. The `policy:`
+block in `configs/frozen.yaml` pins τ = 0.80, `cascade: true`, and the sha256 of both calibration
+artefacts, so τ stays re-derivable from bytes a reader can check. Test metrics come next, and not
+before (DEC-060).
+
+**One deviation is disclosed with it.** Two of the project's own frozen documents specified the
+operating point differently, and on this data they chose differently. The system specification's
+rule (04 §3.5: the cheapest τ scoring at least 90% *of* the strong arm's accuracy) selects
+**τ = 0.00** — escalate nothing — because 90% of 82.0% is a 73.8% floor the cheap arm clears on its
+own at 75.0%. That point is not a router, its random-escalation control is identical to it by
+construction, and its Δ of **−7.0 [−16.0, +2.0]** fails the project's own non-inferiority bar. The
+master specification's success criterion — most accurate τ at ≤ 50% of always-strong cost, required
+to beat the random control — selects the cascade at τ = 0.80 instead. **DEC-082 resolved the
+conflict in favour of the master specification, before any test label was read, and nothing was
+refitted:** both points were already on the pre-registered τ grid. Both rules and both policies are
+reported in `reports/escalation_thresholds.json` and in the paper's §9.
 
 ## Research integrity
 
@@ -286,11 +294,13 @@ The budget is a hard constraint, not an estimate.
 - **The cheap arm's $0.2958 is list price, not money spent**: it runs on a free tier that bills
   $0. It is counted against the cap anyway, which is conservative in the right direction and keeps
   one number meaningful instead of two.
-- **The free tier is measured, not assumed.** One live call's `x-ratelimit-*` headers on
-  18 December 2026 give **8,000 tokens per minute** and **100 requests per day**; the
-  200,000-tokens-per-day limit appears in no header and comes from the provider's own refusal
-  message. Tokens per day is the binding constraint, so the cheap arm advances about 40 calls a
-  day and no faster.
+- **The free tier is measured, not assumed, and re-measured when it might have changed.** One live
+  call's `x-ratelimit-*` headers give **8,000 tokens per minute** and **100 requests per day** —
+  read on 14 and 18 December and again on **22 December 2026**, unchanged, which is how the
+  account is known to be on the free tier still rather than the Developer tier
+  (`scripts/groq_tier_probe.py`, DEC-083). The 200,000-tokens-per-day limit appears in no header
+  and comes from the provider's own refusal message. Tokens per day is the binding constraint, so
+  the cheap arm advances about 40 calls a day and no faster.
 
 Run `agentdoctor budget` for the live figure and `agentdoctor strong project` for the projection;
 neither makes an API call.
