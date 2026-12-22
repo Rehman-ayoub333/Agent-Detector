@@ -114,3 +114,42 @@ settings:
   filter_width:
     ratio: 0.10
     floor: 2
+
+# THE ESCALATION-POLICY FREEZE (DEC-080; the 7 Feb gate was set by DEC-045, which
+# replaced the 31 Jan of DEC-024 and ADR-5). Do not edit any value in this block.
+#
+# DEC-080 moved this freeze earlier - to as soon as A3 seed 0 was complete on the
+# calibration set and the frozen calibration procedure had run - and changed nothing
+# else: calibration set only, no test labels before the freeze, a random-escalation
+# control, and thresholds pre-registered before any test number exists (DEC-060).
+#
+# tau is not re-derivable from this file alone, on purpose: it is derivable from the two
+# hashed artefacts below, which is the claim a reader can actually check.
+policy:
+  freeze_id: policy-freeze-v1
+  frozen_at: 2026-12-22
+  decision: DEC-080
+  gate: DEC-045
+  protocol: DEC-060
+  git_tag: policy-freeze-v1
+  fitted_on: routerfit
+  seed: 0
+  prompt_hash: 71f39b0e3c38
+  arms:
+    cheap: A3
+    strong: A4
+  thresholds:
+    tau: 0.8000
+    cascade: true
+    strong_accuracy: 0.8200
+    target_accuracy: 0.7380
+    target_met: true
+  artefacts:
+    reports/escalation_calibration.md:
+      sha256: b42fba42e9df92c72f04fd41f916584c6832aa90d124694fd73de0e1712ebe76
+      bytes: 12840
+      short: b42fba42e9df
+    reports/escalation_thresholds.json:
+      sha256: 0761d861f7e8fea3757fdbdb13f692ea78b4f7c5cacdee9118a8fe61cf0fd8e8
+      bytes: 5696
+      short: 0761d861f7e8
