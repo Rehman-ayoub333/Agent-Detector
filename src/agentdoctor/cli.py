@@ -269,7 +269,7 @@ def _cmd_policy_check(_args: argparse.Namespace) -> int:
 
 
 def _cmd_policy_freeze(args: argparse.Namespace) -> int:
-    """The one command DEC-080's freeze is: thresholds into the config, then the git tag."""
+    """DEC-080's freeze: thresholds into the config, the config committed, then that commit tagged."""
     from agentdoctor.policy_freeze import PolicyFreezeRefused, freeze
 
     try:
@@ -492,12 +492,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_cmd_policy_check)
     p = policy_sub.add_parser(
         "freeze",
-        help="write the thresholds into configs/frozen.yaml and tag policy-freeze-v1",
+        help="write the thresholds into configs/frozen.yaml, commit it, and tag policy-freeze-v1",
     )
     p.add_argument(
         "--no-tag",
         action="store_true",
-        help="write the config block but make no git tag (for a dry run on a dirty branch)",
+        help="write the config block but touch git not at all - no commit, no tag (dry run)",
     )
     p.set_defaults(func=_cmd_policy_freeze)
 

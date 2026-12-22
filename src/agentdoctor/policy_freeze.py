@@ -9,7 +9,9 @@ the preconditions machine-checked instead of a thing someone remembers on the da
 * `readiness()` answers "may the policy be frozen?" with one line per precondition and an exit
   code, and it spends nothing;
 * `freeze()` refuses unless every mechanical precondition holds, then writes the `policy:` block
-  into `configs/frozen.yaml` and tags the commit `policy-freeze-v1`.
+  into `configs/frozen.yaml`, **commits that write**, and tags *that* commit `policy-freeze-v1`.
+  The order matters and was wrong at first: tagging before committing names the one commit in
+  which the frozen τ does not exist yet.
 
 Why a thresholds **artefact** and not numbers typed into the config: the freeze has to name the
 exact file the calibration produced, so a reader can re-derive τ from the same bytes. The config
@@ -38,6 +40,10 @@ log = get_logger("policy_freeze")
 
 POLICY_FREEZE_ID = "policy-freeze-v1"
 GIT_TAG = "policy-freeze-v1"
+
+#: Every commit and tag this module makes is the project's, not whoever's shell it ran in.
+GIT_AUTHOR_NAME = "Rehman Ayoub"
+GIT_AUTHOR_EMAIL = "ranarehman333x@gmail.com"
 
 #: The freeze is fitted on the calibration set only — no test label is read before it (DEC-060).
 CALIBRATION_SET = "routerfit"
@@ -315,6 +321,45 @@ def _freeze_state_checks(frozen_path: Path, repo_root: Path) -> list[Check]:
     return checks
 
 
+def _git(args: list[str], *, repo_root: Path) -> subprocess.CompletedProcess[str]:
+    """Run one git command in the repo, with the project's author on anything it writes."""
+    return subprocess.run(
+        ["git", *args],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        check=True,
+        env={
+            **os.environ,
+            "GIT_COMMITTER_NAME": GIT_AUTHOR_NAME,
+            "GIT_COMMITTER_EMAIL": GIT_AUTHOR_EMAIL,
+            "GIT_AUTHOR_NAME": GIT_AUTHOR_NAME,
+            "GIT_AUTHOR_EMAIL": GIT_AUTHOR_EMAIL,
+        },
+    )
+
+
+def git_tag_exists(tag: str = GIT_TAG, repo_root: Path | None = None) -> bool:
+    """Is the freeze tag already in the repository?
+
+    Checked as a precondition rather than discovered as a `git tag` failure: the tag existing means
+    a policy was already frozen, and the useful message is "there is already a policy-freeze-v1",
+    not "fatal: tag already exists" after the config has been written.
+    """
+    root = REPO_ROOT if repo_root is None else repo_root
+    try:
+        done = subprocess.run(
+            ["git", "tag", "--list", tag],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):  # pragma: no cover - defensive
+        return False
+    return bool(done.stdout.strip())
+
+
 def git_status_clean(repo_root: Path | None = None) -> tuple[bool, str]:
     """Is the working tree clean? The tag has to name exactly what the tests ran against."""
     root = REPO_ROOT if repo_root is None else repo_root
@@ -373,6 +418,20 @@ def readiness(
 
     clean, detail = git_status_clean(repo_root)
     checks.append(Check(name="the working tree is committed", ok=clean, detail=detail))
+    tagged = git_tag_exists(repo_root=repo_root)
+    checks.append(
+        Check(
+            name=f"the `{GIT_TAG}` tag does not exist yet",
+            ok=not tagged,
+            detail=(
+                f"`{GIT_TAG}` is already in this repository, so a policy has already been frozen; "
+                "re-freezing would move a published operating point"
+                if tagged
+                else f"no `{GIT_TAG}` tag yet; `policy freeze` commits the config change and tags "
+                "that commit"
+            ),
+        )
+    )
     checks.append(
         Check(
             name="the full test suite is green at this commit",
@@ -468,10 +527,13 @@ def freeze(
     repo_root: Path | None = None,
     tag: bool = True,
 ) -> str:
-    """Write the policy block and tag the commit. Refuses unless every mechanical check passes.
+    """Write the policy block, commit it, and tag that commit. Refuses unless every check passes.
 
     One command, by design: the thresholds reaching the config and the tag naming the commit that
     produced them are the same event, and a two-step version is a version where one step happens.
+
+    `tag=False` writes the block and touches git not at all — used by the tests, and by anyone who
+    wants to inspect the block before it becomes a commit.
     """
     now = datetime.now(UTC) if now is None else now
     report_path = REPORT_PATH if report_path is None else report_path
@@ -507,15 +569,49 @@ def freeze(
     log.info("policy freeze written to %s (tau=%.4f)", path, float(data["tau"]))
 
     if tag:
-        message = (
+        # COMMIT FIRST, THEN TAG. The earlier version tagged before committing the write, so the
+        # tag named the commit *before* the policy block — the one state of the repository in which
+        # the frozen τ does not exist. Anyone checking out the tag got a config with no `policy:`
+        # block and a verify step that could not find the thresholds the tag was supposed to pin.
+        # The order is the whole guarantee here, so it is asserted below rather than assumed.
+        summary = (
             f"escalation policy frozen: tau={float(data['tau']):.4f} on {data['fitted_on']} "
             f"seed {int(data['seed'])} (DEC-080)"
         )
-        subprocess.run(
-            ["git", "tag", "-a", GIT_TAG, "-m", message],
-            cwd=root,
-            check=True,
-            env={**os.environ, "GIT_COMMITTER_NAME": "Rehman Ayoub"},
-        )
-        log.info("tagged %s", GIT_TAG)
+        relative = path.relative_to(root).as_posix()
+        try:
+            _git(["add", "--", relative], repo_root=root)
+            _git(
+                [
+                    "commit",
+                    "-m",
+                    f"chore(freeze): {summary}",
+                    "--only",
+                    "--",
+                    relative,
+                ],
+                repo_root=root,
+            )
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise PolicyFreezeRefused(
+                f"the policy block was written to {path} but could not be committed, so nothing "
+                f"was tagged: {exc}. Commit it by hand, then tag that commit as {GIT_TAG}."
+            ) from exc
+        commit = _git(["rev-parse", "HEAD"], repo_root=root).stdout.strip()
+        log.info("committed the policy block as %s", commit[:12])
+
+        try:
+            _git(["tag", "-a", GIT_TAG, "-m", f"{summary}; commit {commit[:12]}"], repo_root=root)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise PolicyFreezeRefused(
+                f"the policy block was committed as {commit[:12]} but tagging failed: {exc}. "
+                f"Tag that commit as {GIT_TAG} by hand; nothing needs rewriting."
+            ) from exc
+        tagged = _git(["rev-list", "-n", "1", GIT_TAG], repo_root=root).stdout.strip()
+        if tagged != commit:  # pragma: no cover - defensive; the bug this ordering fixes
+            raise PolicyFreezeRefused(
+                f"{GIT_TAG} names {tagged[:12]} but the policy block was committed as "
+                f"{commit[:12]}; the tag does not name the frozen config"
+            )
+        log.info("tagged %s at %s", GIT_TAG, commit[:12])
     return block

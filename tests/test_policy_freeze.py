@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -127,6 +128,7 @@ def ready(tmp_path: Path, conn: sqlite3.Connection, monkeypatch) -> dict:
     # here they are held at "fine" so a failure points at the policy checks.
     monkeypatch.setattr(policy_freeze, "verify", lambda *a, **k: _FreezeOk())
     monkeypatch.setattr(policy_freeze, "git_status_clean", lambda *a, **k: (True, "clean"))
+    monkeypatch.setattr(policy_freeze, "git_tag_exists", lambda *a, **k: False)
     return {
         "conn": conn,
         "report_path": report,
@@ -311,6 +313,79 @@ def test_freeze_writes_the_policy_block_and_keeps_the_file_comments(ready: dict)
     # Unquoted, like `frozen_at` in the prompt-freeze block above it, so YAML reads it as a date.
     assert str(parsed["policy"]["frozen_at"]) == "2026-12-21"
     assert parsed["policy"]["fitted_on"] == CALIBRATION_SET
+
+
+def test_an_existing_tag_blocks_the_freeze(ready: dict, monkeypatch) -> None:
+    """A repository that already carries `policy-freeze-v1` has already frozen a policy."""
+    monkeypatch.setattr(policy_freeze, "git_tag_exists", lambda *a, **k: True)
+    state = _readiness(ready)
+    assert not state.ok
+    assert any("tag does not exist yet" in check.name for check in state.blocking)
+
+
+# --------------------------------------------------------------------------- commit, then tag
+
+
+def _git(args: list[str], *, cwd: Path) -> str:
+    done = subprocess.run(
+        ["git", *args], cwd=cwd, capture_output=True, text=True, check=True
+    )
+    return done.stdout.strip()
+
+
+@pytest.fixture
+def git_repo(ready: dict, monkeypatch) -> dict:
+    """`ready`, but with a real throwaway git repository as the root.
+
+    The ordering bug this guards cannot be caught with a mocked git: the whole failure was *which
+    commit the tag named*, which only exists once there are real commits.
+    """
+    root = ready["repo_root"]
+    _git(["init", "-q", "-b", "main"], cwd=root)
+    _git(["config", "user.name", "Test"], cwd=root)
+    _git(["config", "user.email", "test@example.com"], cwd=root)
+    _git(["config", "commit.gpgsign", "false"], cwd=root)
+    _git(["config", "tag.gpgsign", "false"], cwd=root)
+    _git(["add", "-A"], cwd=root)
+    _git(["commit", "-q", "-m", "the commit before the freeze"], cwd=root)
+    # The real `git_status_clean` would now pass too, but the fixture's stub is kept so this test
+    # is about the ordering and nothing else.
+    monkeypatch.setattr(policy_freeze, "git_tag_exists", lambda *a, **k: False)
+    return ready
+
+
+def test_the_tag_names_the_commit_that_holds_the_policy_block(git_repo: dict) -> None:
+    """The fix: commit the config change FIRST, then tag *that* commit.
+
+    Before the fix the tag was made while the write was still uncommitted, so `policy-freeze-v1`
+    named the parent — the one state of the repository in which the frozen τ does not exist. The
+    assertion that matters is not "a tag exists" but "the tag's tree contains the policy block".
+    """
+    root = git_repo["repo_root"]
+    before = _git(["rev-parse", "HEAD"], cwd=root)
+
+    freeze(
+        git_repo["conn"],
+        now=NOW,
+        report_path=git_repo["report_path"],
+        thresholds_path=git_repo["thresholds_path"],
+        frozen_path=git_repo["frozen_path"],
+        repo_root=root,
+        tag=True,
+    )
+
+    head = _git(["rev-parse", "HEAD"], cwd=root)
+    assert head != before, "the freeze must create a commit, not leave the write uncommitted"
+    assert _git(["rev-list", "-n", "1", policy_freeze.GIT_TAG], cwd=root) == head
+
+    # The tagged tree itself carries the frozen block — the claim the tag is supposed to make.
+    name = git_repo["frozen_path"].name
+    assert "policy:" in _git(["show", f"{policy_freeze.GIT_TAG}:{name}"], cwd=root)
+    assert "policy:" not in _git(["show", f"{before}:{name}"], cwd=root)
+
+    # And the commit carries only the config: the freeze must not sweep up unrelated changes.
+    assert _git(["show", "--name-only", "--format=", head], cwd=root).split() == [name]
+    assert _git(["status", "--porcelain"], cwd=root) == ""
 
 
 def test_freeze_refuses_and_writes_nothing_when_a_precondition_fails(ready: dict) -> None:
