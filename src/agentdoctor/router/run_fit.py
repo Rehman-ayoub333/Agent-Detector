@@ -17,10 +17,13 @@ exists to ask whether the signals carry anything at all. This one is the real th
   strong arm when it escalates, because by then the cheap call has already happened.
 * **p̂:** 5-fold cross-fitted, so the τ sweep only ever sees out-of-fold probabilities. An in-fold
   p̂ would make the curve look better than the policy can ever be, and τ is chosen off that curve.
-* **τ:** swept 0 → 1 in steps of 0.01, offline, no API call. The operating point is 04 §3.5's
-  pre-registered rule — the smallest-cost τ holding ≥ 90% of the strong arm's accuracy on this set,
-  with 04 §3.5's own fallback if none does, reported as a missed target rather than quietly
-  presented as the answer.
+* **τ:** swept 0 → 1 in steps of 0.01, offline, no API call. The operating point is **DEC-082's**
+  rule — the most accurate τ costing ≤ 50% of always-strong that also beats the random-escalation
+  control at its own rate, which is 08 §'s success criterion used as the selection rule. 04 §3.5's
+  rule (cheapest τ above 90% *of* the strong arm's accuracy, with its own fallback if none clears
+  it) is still computed and reported per policy: the two conflicted on the real calibration data
+  and DEC-082 resolved the conflict in favour of 08 §, the master specification, **before any test
+  label was read**. Both rules' choices appear in both artefacts; neither is hidden.
 * **Control:** the random policy of 04 §3.6, escalating the **same share** of runs uniformly at
   random, averaged over 1,000 draws. If the fitted policy does not beat it, routing adds nothing,
   and the freeze is required to carry that comparison rather than leave it to a reader.
@@ -75,11 +78,14 @@ from agentdoctor.router.run_router import (
 from agentdoctor.router.signals import SignalTable, build_signal_table
 from agentdoctor.router.sweep import (
     ACCURACY_TARGET,
+    SUCCESS_COST_FRACTION,
     TAU_GRID,
     CostAccuracyCurve,
     CostModel,
     CurvePoint,
+    MasterPoint,
     OperatingPoint,
+    choose_master_operating_point,
     choose_operating_point,
     cost_accuracy_curve,
 )
@@ -101,8 +107,8 @@ RESAMPLES = 10_000
 #: 08 §'s non-inferiority margin, in accuracy points, against the strong arm (03 §8.1).
 NON_INFERIORITY_MARGIN_POINTS = -5.0
 
-#: 08 §'s cost ceiling for the success criterion: at most this fraction of always-strong.
-SUCCESS_COST_FRACTION = 0.50
+# 08 §'s cost ceiling (`SUCCESS_COST_FRACTION`) now lives in `sweep`, beside the two selection
+# rules that use it, and is imported above rather than defined twice.
 
 #: The two policies of 04 §3.4, and how each one is priced.
 POLICIES: dict[str, str] = {
@@ -137,6 +143,13 @@ class PolicyFit:
     success_point: CurvePoint | None = None
     success_delta: Interval | None = None
     success_tau: float | None = None
+    #: DEC-082's operating point for this policy — 08 §'s criterion used as the selection rule —
+    #: with its own control, accuracy interval and paired Δ. Kept beside `operating` rather than
+    #: replacing it, because the paper has to disclose both rules and what each one chose.
+    master: MasterPoint = field(default_factory=MasterPoint)
+    master_control: ReferencePoint | None = None
+    master_accuracy: Interval | None = None
+    master_delta: Interval | None = None
     skipped: str = ""
 
     @property
@@ -185,6 +198,28 @@ class PolicyFit:
         return self.non_inferior
 
     @property
+    def master_non_inferior(self) -> bool | None:
+        """Does DEC-082's operating point clear 08 §'s −5-point margin against always-strong?
+
+        The rule DEC-082 states selects on accuracy under a cost ceiling and a control test; this
+        is the separate question of whether the point it selected also clears the margin. Kept
+        separate so the artefact reports what the rule guarantees and what it does not.
+        """
+        if self.master_delta is None:
+            return None
+        return self.master_delta.low * 100 > NON_INFERIORITY_MARGIN_POINTS
+
+    @property
+    def master_intervals_overlap(self) -> bool | None:
+        """Do DEC-082's point and its own control have overlapping 95% CIs? Not a paired test."""
+        if self.master_accuracy is None or self.master_control is None:
+            return None
+        return not (
+            self.master_accuracy.low > self.master_control.accuracy.high
+            or self.master_control.accuracy.low > self.master_accuracy.high
+        )
+
+    @property
     def intervals_overlap(self) -> bool | None:
         """Do the policy's and the control's 95% CIs overlap? `None` if either is missing.
 
@@ -219,8 +254,12 @@ class CalibrationFit:
     references: list[ReferencePoint] = field(default_factory=list)
     table: SignalTable | None = None
     policies: dict[str, PolicyFit] = field(default_factory=dict)
+    #: 04 §3.5 + DEC-081's choice — kept and reported even when DEC-082 overrides it.
     selected: str = ""
     selection_note: str = ""
+    #: DEC-082's choice: the policy and τ the freeze actually pins. Empty if nothing qualifies.
+    pinned_router: str = ""
+    pinned_note: str = ""
     generated_at: str = ""
     total_seconds: float = 0.0
 
@@ -234,7 +273,27 @@ class CalibrationFit:
 
     @property
     def proposal(self) -> PolicyFit | None:
+        """What 04 §3.5 + DEC-081 would have proposed. Reported, no longer what gets frozen."""
         return self.policies.get(self.selected)
+
+    @property
+    def pinned(self) -> PolicyFit | None:
+        """What DEC-082 pins — the policy whose τ `policy freeze` writes into the config."""
+        return self.policies.get(self.pinned_router)
+
+    @property
+    def rules_disagree(self) -> bool:
+        """Do the two frozen documents' rules select different operating points on this data?
+
+        The condition DEC-082 exists to resolve, computed rather than asserted, so the report says
+        "they disagreed here" only when they actually did.
+        """
+        pinned, proposal = self.pinned, self.proposal
+        if pinned is None or proposal is None or pinned.master.tau is None:
+            return False
+        return self.pinned_router != self.selected or abs(
+            pinned.master.tau - float(proposal.operating.tau or 0.0)
+        ) > 1e-9
 
 
 # --------------------------------------------------------------------------- the refusals
@@ -393,6 +452,49 @@ def select_policy(policies: dict[str, PolicyFit]) -> tuple[str, str]:
     return name, reason
 
 
+def select_pinned_policy(policies: dict[str, PolicyFit]) -> tuple[str, str]:
+    """DEC-082: which policy's operating point the freeze pins, across both policies.
+
+    The rule is 08 §'s, applied across the pair rather than within one of them: of the qualifying
+    points — most accurate τ at ≤ 50% of always-strong, beating its own random-escalation control —
+    take the **most accurate**. Ties go to the cheaper point and then, per DEC-081's surviving
+    tie-break, to the pre-call policy.
+
+    Returns `("", reason)` when nothing qualifies, which is a refusal rather than a fallback:
+    DEC-082 says that if no τ qualifies, nothing is frozen and the conflict is reported. A rule
+    whose failure mode is "pick something anyway" is not a pre-registration.
+    """
+    qualifying = {
+        name: fit
+        for name, fit in policies.items()
+        if fit.fitted and fit.master.found and fit.master.beats_control
+    }
+    if not qualifying:
+        fitted = [name for name, fit in policies.items() if fit.fitted]
+        if not fitted:
+            return "", "no policy could be fitted"
+        return "", (
+            "NO QUALIFYING OPERATING POINT on either policy: no tau inside 08 section's cost "
+            "ceiling beats the random-escalation control at its own rate (DEC-082)"
+        )
+
+    name = min(
+        qualifying,
+        key=lambda key: (
+            -qualifying[key].master.point.accuracy,
+            qualifying[key].master.point.cost_per_run,
+            key != "pre",
+        ),
+    )
+    reason = (
+        "DEC-082: the most accurate threshold at or below 50% of always-strong cost that beats "
+        "the random-escalation control, taken across both policies"
+    )
+    if len(qualifying) == 1:
+        reason += " (the only policy with a qualifying point)"
+    return name, reason
+
+
 def fit_calibration(
     *,
     set_name: str = CALIBRATION_SET,
@@ -518,13 +620,73 @@ def fit_calibration(
                 resamples=resamples,
             )
 
+        # DEC-082's operating point, selected by 08 §'s own criterion. Built for every fitted
+        # policy, including one whose §3.5 point could not be chosen, because the two rules are
+        # independent and the report has to be able to say what each one selected.
+        if fit.curve is not None:
+            controls: dict[float, ReferencePoint] = {}
+
+            def _control_for(
+                point: CurvePoint,
+                *,
+                _fit=fit,
+                _store=controls,
+                _cheap=cheap_correct,
+                _strong=strong_correct,
+            ) -> ReferencePoint:
+                # Cached by rate: the sweep repeats escalation rates across neighbouring τ, and
+                # each control is 1,000 draws plus a bootstrap. Defaults bind this iteration's
+                # arrays, so the closure cannot read a later policy's correctness vectors.
+                rate = round(float(point.escalation_rate), 6)
+                if rate not in _store:
+                    _store[rate] = random_router(
+                        _cheap,
+                        _strong,
+                        result.cost,
+                        rate=rate,
+                        cascade=_fit.cascade,
+                        draws=draws,
+                        seed=seed,
+                        resamples=resamples,
+                    )
+                return _store[rate]
+
+            def _beats(point: CurvePoint) -> bool:
+                # Point estimate against point estimate, the same test `beats_control` applies to
+                # 04 §3.5's point — so the two rules are judged by one standard, not two.
+                return point.accuracy > _control_for(point).accuracy.point
+
+            fit.master = choose_master_operating_point(
+                fit.curve.points,
+                strong_cost=float(result.cost.strong_usd) if result.cost else 0.0,
+                beats_control=_beats,
+                fraction=SUCCESS_COST_FRACTION,
+            )
+            if fit.master.point is not None:
+                master_tau = float(fit.master.tau or 0.0)
+                master_routed = np.where(probability < master_tau, strong_correct, cheap_correct)
+                fit.master_accuracy = bootstrap_ci(
+                    [float(value) for value in master_routed], resamples=resamples, seed=seed
+                )
+                fit.master_delta = bootstrap_ci(
+                    [
+                        float(value)
+                        for value in (master_routed - strong_correct.astype(np.float64))
+                    ],
+                    resamples=resamples,
+                    seed=seed,
+                )
+                fit.master_control = _control_for(fit.master.point)
+
     result.selected, result.selection_note = select_policy(result.policies)
+    result.pinned_router, result.pinned_note = select_pinned_policy(result.policies)
     result.generated_at = datetime.now(UTC).isoformat(timespec="seconds")
     result.total_seconds = time.perf_counter() - started
     log.info(
-        "calibration fit on %d runs: proposed %s policy",
+        "calibration fit on %d runs: 04 3.5 proposes %s, DEC-082 pins %s",
         result.n_runs,
         result.selected or "none",
+        result.pinned_router or "none",
         extra={"event": "calibration_fitted"},
     )
     return result
@@ -540,13 +702,20 @@ def thresholds_payload(result: CalibrationFit) -> dict[str, Any]:
     the policy: the signal order, the coefficients, the intercept and both policies' curves in
     summary. `status` is PROPOSED and stays PROPOSED — `policy freeze` is what makes it binding.
     """
-    proposal = result.proposal
-    if proposal is None or proposal.operating.point is None:
-        raise CalibrationRefused("no policy was fitted, so there is no proposal to write")
+    pinned = result.pinned
+    if pinned is None or pinned.master.point is None:
+        raise CalibrationRefused(
+            "DEC-082's rule selected no operating point, so there is nothing to freeze: "
+            + (result.pinned_note or "no policy was fitted")
+        )
 
-    point = proposal.operating.point
-    model = proposal.model
+    point = pinned.master.point
+    model = pinned.model
     assert model is not None  # noqa: S101 - guaranteed by `fitted`; keeps the type checker honest
+
+    # 04 §3.5 + DEC-081's choice, which DEC-082 supersedes but the artefact still has to carry.
+    proposal = result.proposal
+    old_point = proposal.operating.point if proposal is not None else None
 
     payload: dict[str, Any] = {
         "schema": SCHEMA,
@@ -554,29 +723,32 @@ def thresholds_payload(result: CalibrationFit) -> dict[str, Any]:
         "fitted_on": result.dataset,
         "seed": result.seed,
         "arms": {"cheap": CHEAP_ARM, "strong": STRONG_ARM},
-        "tau": round(float(proposal.operating.tau or 0.0), 4),
-        "cascade": bool(proposal.cascade),
-        "strong_accuracy": round(float(proposal.operating.strong_accuracy), 6),
-        "target_accuracy": round(float(proposal.operating.target_accuracy), 6),
-        "target_met": bool(proposal.operating.target_met),
+        # The top-level operating point is DEC-082's: 08 §'s master criterion, which wins where
+        # 04 §3.5's rule conflicts with it. 04 §3.5's own choice is kept under `rules` below, not
+        # dropped — the paper has to disclose both and say which one the config pins.
+        "tau": round(float(pinned.master.tau or 0.0), 4),
+        "cascade": bool(pinned.cascade),
+        "strong_accuracy": round(float(result.strong_accuracy), 6),
+        "target_accuracy": round(float(pinned.operating.target_accuracy), 6),
+        "target_met": bool(point.accuracy >= pinned.operating.target_accuracy),
         "control": {
             "random_escalation": {
-                "rate": round(float(proposal.control.escalation_rate), 6),
-                "accuracy": round(float(proposal.control.accuracy.point), 6),
-                "accuracy_low": round(float(proposal.control.accuracy.low), 6),
-                "accuracy_high": round(float(proposal.control.accuracy.high), 6),
+                "rate": round(float(pinned.master_control.escalation_rate), 6),
+                "accuracy": round(float(pinned.master_control.accuracy.point), 6),
+                "accuracy_low": round(float(pinned.master_control.accuracy.low), 6),
+                "accuracy_high": round(float(pinned.master_control.accuracy.high), 6),
                 "draws": N_RANDOM_DRAWS,
                 "seed": result.fit_seed,
-                "beaten": bool(proposal.beats_control),
+                "beaten": bool(pinned.master.beats_control),
             }
-            if proposal.control is not None
+            if pinned.master_control is not None
             else {}
         },
         "prompt_hash": result.prompt_hash,
         "generated_at": result.generated_at,
         # ---- what the operating point actually is, beyond tau
-        "selected_policy": result.selected,
-        "selection_rule": result.selection_note,
+        "selected_policy": result.pinned_router,
+        "selection_rule": result.pinned_note,
         "policy": {
             "signals": list(model.signals),
             "coefficients": {name: round(value, 8) for name, value in model.coefficients.items()},
@@ -594,22 +766,71 @@ def thresholds_payload(result: CalibrationFit) -> dict[str, Any]:
         "operating_point": {
             "escalation_rate": round(float(point.escalation_rate), 6),
             "accuracy": round(float(point.accuracy), 6),
-            "accuracy_low": round(float(proposal.accuracy.low), 6) if proposal.accuracy else None,
-            "accuracy_high": round(float(proposal.accuracy.high), 6) if proposal.accuracy else None,
-            "beats_control": bool(proposal.beats_control),
-            "control_intervals_overlap": proposal.intervals_overlap,
+            "accuracy_low": (
+                round(float(pinned.master_accuracy.low), 6) if pinned.master_accuracy else None
+            ),
+            "accuracy_high": (
+                round(float(pinned.master_accuracy.high), 6) if pinned.master_accuracy else None
+            ),
+            "beats_control": bool(pinned.master.beats_control),
+            "control_intervals_overlap": pinned.master_intervals_overlap,
             "cost_per_run_usd": round(float(point.cost_per_run), 8),
+            "cost_fraction_of_strong": round(float(pinned.master.cost_share), 6),
+            "cost_ceiling_usd": round(float(pinned.master.cost_ceiling), 8),
             "delta_vs_strong": (
                 {
-                    "point": round(float(proposal.delta_vs_strong.point), 6),
-                    "low": round(float(proposal.delta_vs_strong.low), 6),
-                    "high": round(float(proposal.delta_vs_strong.high), 6),
+                    "point": round(float(pinned.master_delta.point), 6),
+                    "low": round(float(pinned.master_delta.low), 6),
+                    "high": round(float(pinned.master_delta.high), 6),
                 }
-                if proposal.delta_vs_strong
+                if pinned.master_delta
                 else None
             ),
-            "non_inferior": proposal.non_inferior,
+            "non_inferior": pinned.master_non_inferior,
             "non_inferiority_margin_points": NON_INFERIORITY_MARGIN_POINTS,
+        },
+        # ---- DEC-082's disclosure: both rules, what each selected, and whether they disagreed.
+        "rules": {
+            "governing": "DEC-082",
+            "conflict": result.rules_disagree,
+            "master_08": {
+                "decision": "DEC-082",
+                "rule": (
+                    "most accurate tau at or below "
+                    f"{SUCCESS_COST_FRACTION:.0%} of always-strong cost, required to beat the "
+                    "random-escalation control at the same rate"
+                ),
+                "selected_policy": result.pinned_router,
+                "tau": round(float(pinned.master.tau or 0.0), 4),
+                "accuracy": round(float(point.accuracy), 6),
+                "cost_per_run_usd": round(float(point.cost_per_run), 8),
+                "rejected_more_accurate_taus": [
+                    {"tau": round(float(tau), 2), "accuracy": round(float(accuracy), 6)}
+                    for tau, accuracy in pinned.master.rejected
+                ],
+                "note": pinned.master.note,
+            },
+            "superseded_04_3_5": {
+                "decision": "DEC-081",
+                "rule": (
+                    "cheapest tau whose accuracy is at least "
+                    f"{ACCURACY_TARGET:.0%} of the strong arm's, ties to the pre-call policy"
+                ),
+                "selected_policy": result.selected,
+                "tau": (
+                    round(float(proposal.operating.tau or 0.0), 4)
+                    if proposal is not None and old_point is not None
+                    else None
+                ),
+                "accuracy": round(float(old_point.accuracy), 6) if old_point is not None else None,
+                "non_inferior": proposal.non_inferior if proposal is not None else None,
+                "why_not_used": (
+                    "its selected point fails 08 section's non-inferiority margin and escalates "
+                    "nothing, so the random-escalation control is identical to it by construction"
+                    if result.rules_disagree
+                    else "both rules selected the same operating point on this data"
+                ),
+            },
         },
         "set": {
             "n_runs": result.n_runs,
@@ -643,6 +864,41 @@ def thresholds_payload(result: CalibrationFit) -> dict[str, Any]:
                 round(float(fit.control.accuracy.point), 6) if fit.control else None
             ),
             "signals": list(fit.model.signals) if fit.model else [],
+            # DEC-082's point for this policy, so 04 §3.7's "report both policies" requirement is
+            # met under the rule that now governs, not only under the superseded one.
+            "master_08": (
+                {
+                    "tau": round(float(fit.master.tau or 0.0), 4),
+                    "escalation_rate": round(float(fit.master.point.escalation_rate), 6),
+                    "accuracy": round(float(fit.master.point.accuracy), 6),
+                    "accuracy_low": (
+                        round(float(fit.master_accuracy.low), 6) if fit.master_accuracy else None
+                    ),
+                    "accuracy_high": (
+                        round(float(fit.master_accuracy.high), 6) if fit.master_accuracy else None
+                    ),
+                    "cost_per_run_usd": round(float(fit.master.point.cost_per_run), 8),
+                    "cost_fraction_of_strong": round(float(fit.master.cost_share), 6),
+                    "beats_control": bool(fit.master.beats_control),
+                    "control_accuracy": (
+                        round(float(fit.master_control.accuracy.point), 6)
+                        if fit.master_control
+                        else None
+                    ),
+                    "delta_vs_strong": (
+                        {
+                            "point": round(float(fit.master_delta.point), 6),
+                            "low": round(float(fit.master_delta.low), 6),
+                            "high": round(float(fit.master_delta.high), 6),
+                        }
+                        if fit.master_delta
+                        else None
+                    ),
+                    "non_inferior": fit.master_non_inferior,
+                }
+                if fit.master.point is not None
+                else {"note": fit.master.note}
+            ),
         }
     return payload
 
@@ -659,18 +915,33 @@ def write_thresholds(result: CalibrationFit, path: Path | None = None) -> Path:
 
 
 def _curve_rows(fit: PolicyFit, *, every: int = 5) -> list[str]:
-    """A readable slice of the 101-point sweep: every 5th τ, plus the operating point."""
+    """A readable slice of the 101-point sweep: every 5th τ, plus **both** rules' τ.
+
+    Both are marked because DEC-082 requires the report to disclose the conflict rather than show
+    only the winner: a reader should be able to see the two points on the same curve.
+    """
     if fit.curve is None:
         return []
-    chosen = fit.operating.tau
+    old, new = fit.operating.tau, fit.master.tau
+
+    def same(tau: float, other: float | None) -> bool:
+        return other is not None and abs(tau - other) < 1e-9
+
     rows = []
     for point in fit.curve.points:
-        keep = abs(round(point.tau / 0.01) % every) == 0 or (
-            chosen is not None and abs(point.tau - chosen) < 1e-9
+        keep = (
+            abs(round(point.tau / 0.01) % every) == 0
+            or same(point.tau, old)
+            or same(point.tau, new)
         )
         if not keep:
             continue
-        mark = " **← proposed**" if chosen is not None and abs(point.tau - chosen) < 1e-9 else ""
+        marks = []
+        if same(point.tau, new):
+            marks.append("**← DEC-082**")
+        if same(point.tau, old):
+            marks.append("**← 04 §3.5**")
+        mark = (" " + " ".join(marks)) if marks else ""
         rows.append(
             f"| {point.tau:.2f} | {point.n_escalated_percent:.0f}% | "
             f"{point.accuracy * 100:.1f} | ${point.cost_per_run:.6f}{mark} |"
@@ -698,26 +969,178 @@ def _best_passing_point(result: CalibrationFit) -> tuple[str, PolicyFit] | None:
     return min(candidates, key=lambda item: item[1].success_point.cost_per_run)
 
 
-def _success_criterion_section(result: CalibrationFit) -> list[str]:
-    """§5 — does the proposed point meet the project's own success criterion?
+def _proposal_section(result: CalibrationFit) -> list[str]:
+    """§4 — the operating point the freeze pins, and the rule conflict DEC-082 resolved.
 
-    Separate from §4 on purpose. 04 §3.5 chooses the operating point and 08 § decides whether the
-    project succeeded, and nothing in the frozen design guarantees the first clears the second. A
-    report that printed only the proposal would hide the gap.
+    Written to disclose rather than to announce: DEC-082 made 08 §'s criterion govern, so this
+    section has to show 04 §3.5's choice beside it and say why it was not used. A reader who only
+    ever sees the winning point cannot check that the losing one was considered.
+    """
+    cost = result.cost or CostModel(0.0, 0.0)
+    pinned, proposal = result.pinned, result.proposal
+    lines = ["## 4. The operating point the freeze pins (DEC-082)", ""]
+
+    if pinned is None or pinned.master.point is None:
+        lines += [
+            "⛔ **No operating point qualifies under DEC-082's rule, so nothing can be frozen.** "
+            f"{result.pinned_note or 'No policy could be fitted.'}",
+            "",
+        ]
+        return lines
+
+    point = pinned.master.point
+    accuracy_ci = (
+        f" [{pinned.master_accuracy.low * 100:.1f}, {pinned.master_accuracy.high * 100:.1f}]"
+        if pinned.master_accuracy
+        else ""
+    )
+    delta = (
+        f"{pinned.master_delta.point * 100:+.1f} [{pinned.master_delta.low * 100:+.1f}, "
+        f"{pinned.master_delta.high * 100:+.1f}]"
+        if pinned.master_delta
+        else "n/a"
+    )
+    verdict = {True: "yes", False: "NO", None: "n/a"}[pinned.master_non_inferior]
+    control_detail = (
+        f" ({pinned.master_control.accuracy.point * 100:.1f}% random vs "
+        f"{point.accuracy * 100:.1f}% policy, {N_RANDOM_DRAWS:,} draws)"
+        if pinned.master_control
+        else ""
+    )
+    lines += [
+        f"**The {pinned.label} policy at τ = {pinned.master.tau:.2f}** — {result.pinned_note}.",
+        "",
+        "| field | value |",
+        "|---|---|",
+        f"| policy | {pinned.label} (`{pinned.router}`) |",
+        f"| τ | **{pinned.master.tau:.2f}** |",
+        f"| escalation rate | {point.escalation_rate * 100:.0f}% |",
+        f"| step accuracy | {point.accuracy * 100:.1f}%{accuracy_ci} |",
+        f"| cost per run | ${point.cost_per_run:.6f} = "
+        f"{pinned.master.cost_share * 100:.0f}% of always-strong (ceiling "
+        f"{pinned.master.cost_fraction:.0%}) |",
+        f"| Δ vs always-strong, paired | {delta} |",
+        f"| non-inferior (margin {NON_INFERIORITY_MARGIN_POINTS:.0f} points) | {verdict} |",
+        "| beats the random control at the same rate | "
+        f"{'yes' if pinned.master.beats_control else 'NO'}{control_detail} |",
+        f"| 04 §3.5's accuracy floor ({ACCURACY_TARGET:.0%} of strong) | "
+        f"{pinned.operating.target_accuracy * 100:.1f}%, "
+        f"{'cleared' if point.accuracy >= pinned.operating.target_accuracy else 'MISSED'} |",
+        "",
+    ]
+    if pinned.master.rejected:
+        rejected = ", ".join(
+            f"τ = {tau:.2f} ({accuracy * 100:.1f}%)" for tau, accuracy in pinned.master.rejected
+        )
+        lines += [
+            "More accurate affordable τ(s) **rejected for not beating their own control**: "
+            f"{rejected}.",
+            "",
+        ]
+
+    # ---- the disclosure DEC-082 requires
+    lines += [
+        "### 4.1 The rule conflict, disclosed (DEC-082)",
+        "",
+    ]
+    if not result.rules_disagree:
+        lines += [
+            "On this data **both rules select the same operating point**, so DEC-082 changed "
+            "nothing here. It is still recorded, because the conflict it resolves is a property of "
+            "the two documents, not of this run.",
+            "",
+        ]
+        return lines
+
+    old_tau = f"{proposal.operating.tau:.2f}" if proposal and proposal.operating.point else "n/a"
+    old_desc = "n/a"
+    if proposal is not None and proposal.operating.point is not None:
+        old_desc = (
+            f"the **{proposal.label}** policy at **τ = {old_tau}** — "
+            f"{proposal.operating.point.accuracy * 100:.1f}%, escalating "
+            f"{proposal.operating.point.escalation_rate * 100:.0f}% of runs at "
+            f"${proposal.operating.point.cost_per_run:.6f}"
+            + (
+                f", Δ {proposal.delta_vs_strong.point * 100:+.1f} "
+                f"[{proposal.delta_vs_strong.low * 100:+.1f}, "
+                f"{proposal.delta_vs_strong.high * 100:+.1f}]"
+                if proposal.delta_vs_strong
+                else ""
+            )
+        )
+    lines += [
+        "**Two frozen documents disagree on which τ to pin, and on this calibration data they "
+        "select different points.** Both are stated here; DEC-082 (22 Dec 2026) decided that where "
+        "they conflict, **08 § — the master specification, and where the success criterion lives "
+        "— wins**. The decision was taken **before any test label was read**, which is what makes "
+        "it a pre-registration and not a result.",
+        "",
+        "| rule | what it optimises | what it selected here | used? |",
+        "|---|---|---|---|",
+        f"| **08 § / DEC-082** | the most accurate τ at ≤ "
+        f"{SUCCESS_COST_FRACTION:.0%} of always-strong cost, required to beat the random control "
+        f"| the **{pinned.label}** policy at **τ = {pinned.master.tau:.2f}** — "
+        f"{point.accuracy * 100:.1f}%, {point.escalation_rate * 100:.0f}% escalation, "
+        f"${point.cost_per_run:.6f} = {pinned.master.cost_share * 100:.0f}% of always-strong "
+        f"| **YES — pinned** |",
+        f"| 04 §3.5 / DEC-081 | the **cheapest** τ scoring ≥ {ACCURACY_TARGET:.0%} *of* the strong "
+        f"arm's accuracy, ties to the pre-call policy | {old_desc} | no — superseded |",
+        "",
+        f"Why they diverge: 04 §3.5 optimises **cost** subject to a weak accuracy floor "
+        f"({ACCURACY_TARGET:.0%} *of* the strong arm = "
+        f"{0.9 * result.strong_accuracy * 100:.1f}% here), while 08 § judges **non-inferiority** "
+        f"(Δ's lower bound above {NON_INFERIORITY_MARGIN_POINTS:.0f} points) at ≤ "
+        f"{SUCCESS_COST_FRACTION:.0%} cost. A floor of "
+        f"{0.9 * result.strong_accuracy * 100:.1f}% tolerates a deficit 08 § calls a failure, "
+        "which is exactly what happened: §3.5's point escalates nothing, so it is not a router, "
+        "its mandated random-escalation control is identical to it by construction, and its Δ's "
+        "lower bound sits far below the margin.",
+        "",
+        "**Nothing was refitted.** The logistic model, its signals and coefficients, the fit seed, "
+        "the 5-fold cross-fitting and the τ grid are unchanged; only the selection step that reads "
+        "the already-computed sweep differs. Both points were on the grid before DEC-082 existed.",
+        "",
+        "Both policies' thresholds and both rules' choices are in "
+        "`reports/escalation_thresholds.json` under `rules`, and 04 §3.7's requirement to report "
+        "AD-pre **and** AD-cascade is unchanged. The paper discloses the conflict in §9 "
+        "(deviations) and beside the results.",
+        "",
+        "τ alone does not define the policy: p̂ comes from the fitted logistic model, so the "
+        "coefficients are in `reports/escalation_thresholds.json` beside it, and `policy freeze` "
+        "hashes that file.",
+        "",
+    ]
+    if cost.strong_usd:
+        lines += [
+            f"*Cost ceiling in dollars: ${pinned.master.cost_ceiling:.6f} per run "
+            f"({SUCCESS_COST_FRACTION:.0%} of always-strong at ${cost.strong_usd:.6f}).*",
+            "",
+        ]
+    return lines
+
+
+def _success_criterion_section(result: CalibrationFit) -> list[str]:
+    """§5 — does the pinned point meet the project's own success criterion?
+
+    Separate from §4 on purpose. §4 says which point is pinned and under which rule; this section
+    judges it against 08 §'s bar and shows what **both** rules' points score, so the conflict
+    DEC-082 resolved can be checked rather than taken on trust.
     """
     cost = result.cost or CostModel(0.0, 0.0)
     lines = [
-        "## 5. Does the proposal meet the project's success criterion?",
+        "## 5. Does the pinned point meet the project's success criterion?",
         "",
         "08 § asks for **≥ 90% of the strong model's step accuracy at ≤ 50% of its cost**, "
         "counted as non-inferior only if the **lower 95% CI bound of Δ is above −5 points** "
         "(03 §8.1). That is a **different bar** from 04 §3.5's operating-point rule, which takes "
         "the cheapest τ above 90% *of* the strong arm's accuracy — a floor of "
         f"{0.9 * result.strong_accuracy * 100:.1f}% here, which tolerates a deficit 08 § would "
-        "call a failure. Δ is **paired**: both arms answered the same 100 runs.",
+        "call a failure. **DEC-082 resolved that conflict in favour of 08 §** (see §4.1); this "
+        "table shows what each rule's point scores. Δ is **paired**: both arms answered the same "
+        f"{result.n_runs} runs.",
         "",
-        "| policy | proposed τ | Δ vs always-strong [95% CI] | non-inferior? | "
-        "best τ at ≤ 50% cost | its Δ [95% CI] | non-inferior? |",
+        "| policy | 04 §3.5's τ | Δ vs always-strong [95% CI] | non-inferior? | "
+        "DEC-082's τ (≤ 50% cost) | its Δ [95% CI] | non-inferior? |",
         "|---|---:|---|---|---:|---|---|",
     ]
     for name in ("pre", "cascade"):
@@ -731,17 +1154,14 @@ def _success_criterion_section(result: CalibrationFit) -> list[str]:
             else "n/a"
         )
         verdict = {True: "**yes**", False: "**NO**", None: "n/a"}[fit.non_inferior]
-        if fit.success_point is not None and fit.success_delta is not None:
+        if fit.master.point is not None and fit.master_delta is not None:
+            # DEC-082's point, which is `success_point` plus the control test the rule requires.
             best_delta = (
-                f"{fit.success_delta.point * 100:+.1f} [{fit.success_delta.low * 100:+.1f}, "
-                f"{fit.success_delta.high * 100:+.1f}]"
+                f"{fit.master_delta.point * 100:+.1f} [{fit.master_delta.low * 100:+.1f}, "
+                f"{fit.master_delta.high * 100:+.1f}]"
             )
-            best_ok = (
-                "**yes**"
-                if fit.success_delta.low * 100 > NON_INFERIORITY_MARGIN_POINTS
-                else "**NO**"
-            )
-            best_tau = f"{fit.success_tau:.2f}"
+            best_ok = {True: "**yes**", False: "**NO**", None: "n/a"}[fit.master_non_inferior]
+            best_tau = f"{fit.master.tau:.2f}"
         else:
             best_delta, best_ok, best_tau = "n/a", "n/a", "—"
         lines.append(
@@ -749,13 +1169,52 @@ def _success_criterion_section(result: CalibrationFit) -> list[str]:
             f"{best_delta} | {best_ok} |"
         )
 
-    proposal = result.proposal
+    # The verdict is about the point the freeze pins (DEC-082), not about 04 §3.5's superseded
+    # choice: a report that judged the point nobody will freeze would be answering the wrong
+    # question. §4.1 carries what §3.5 chose and why it was not used.
+    pinned, proposal = result.pinned, result.proposal
     lines.append("")
+    if pinned is not None and pinned.master.point is not None:
+        master_point = pinned.master.point
+        master_delta = (
+            f"{pinned.master_delta.point * 100:+.1f} [{pinned.master_delta.low * 100:+.1f}, "
+            f"{pinned.master_delta.high * 100:+.1f}]"
+            if pinned.master_delta
+            else "n/a"
+        )
+        if pinned.master_non_inferior:
+            lines += [
+                "> ✅ **The pinned operating point meets the project's success criterion.** The "
+                f"**{pinned.label}** policy at **τ = {pinned.master.tau:.2f}** scores "
+                f"**{master_point.accuracy * 100:.1f}%** against the strong arm's "
+                f"{result.strong_accuracy * 100:.1f}%, escalating "
+                f"**{master_point.escalation_rate * 100:.0f}%** of runs at "
+                f"**${master_point.cost_per_run:.6f}** = "
+                f"**{pinned.master.cost_share * 100:.0f}%** of always-strong, with paired Δ "
+                f"**{master_delta}** — a lower bound above the "
+                f"{NON_INFERIORITY_MARGIN_POINTS:.0f}-point margin — and it beats the "
+                "random-escalation control at its own rate.",
+                ">",
+                "> ⚠️ **This is the calibration set, which the policy was fitted on.** It is not a "
+                "result: non-inferiority is decided on the held-out test sets by M4's "
+                "pre-registered analysis, after the freeze.",
+                "",
+            ]
+        else:
+            lines += [
+                "> ⛔ **The pinned operating point does NOT clear 08 §'s margin**, which DEC-082's "
+                "own rule does not guarantee: it selects on accuracy under a cost ceiling and a "
+                f"control test. The **{pinned.label}** policy at **τ = "
+                f"{pinned.master.tau:.2f}** has paired Δ **{master_delta}** against the "
+                f"{NON_INFERIORITY_MARGIN_POINTS:.0f}-point margin. On 08 §'s own terms that is a "
+                "negative result to report honestly, not a reason to move the bar again.",
+                "",
+            ]
     if proposal is not None and proposal.non_inferior is False:
         best = proposal.success_point
         lines += [
-            "> ⛔ **The proposed operating point does NOT meet the project's success criterion, "
-            "and this report is therefore NOT a basis for freezing.**",
+            "> 🔎 **04 §3.5's superseded choice, for the record.** It does NOT meet the project's "
+            "success criterion, which is why DEC-082 resolved the conflict in favour of 08 §.",
             ">",
             f"> 04 §3.5's rule selected **τ = {proposal.operating.tau:.2f}** because it is the "
             f"cheapest point above the {0.9 * result.strong_accuracy * 100:.1f}% floor. At that "
@@ -947,37 +1406,7 @@ def render_report(result: CalibrationFit) -> str:
             ]
         lines.append("")
 
-    proposal = result.proposal
-    lines += ["## 4. The proposal", ""]
-    if proposal is None or proposal.operating.point is None:
-        lines += ["**No policy could be fitted.** Nothing is proposed.", ""]
-    else:
-        lines += [
-            f"**The {proposal.label} policy at τ = {proposal.operating.tau:.2f}** — "
-            f"{result.selection_note}.",
-            "",
-            "| field | value |",
-            "|---|---|",
-            f"| policy | {proposal.label} (`{proposal.router}`) |",
-            f"| τ | **{proposal.operating.tau:.2f}** |",
-            f"| escalation rate | {proposal.operating.point.escalation_rate * 100:.0f}% |",
-            f"| step accuracy | {proposal.operating.point.accuracy * 100:.1f}% |",
-            f"| cost per run | ${proposal.operating.point.cost_per_run:.6f} |",
-            f"| target met | {'yes' if proposal.operating.target_met else 'NO'} |",
-            f"| beats the random control | {'yes' if proposal.beats_control else 'NO'} |",
-            "",
-            "⚠️ **One judgement here is not fixed by 04 §3.** That section fixes τ *per policy* "
-            "and §3.7 reports both AD-pre and AD-cascade, but the freeze contract pins a single "
-            "τ, so the procedure has to name one. The rule it applies — cheapest operating point "
-            "among those meeting the accuracy target, ties to the pre-call policy — is stated in "
-            "`select_policy` and is **a question for the advisor**, not frozen protocol. Both "
-            "policies' thresholds are in the JSON either way.",
-            "",
-            "τ alone does not define the policy: p̂ comes from the fitted logistic model, so the "
-            "coefficients are in `reports/escalation_thresholds.json` beside it, and "
-            "`policy freeze` hashes that file.",
-            "",
-        ]
+    lines += _proposal_section(result)
 
     lines += _success_criterion_section(result)
 
@@ -985,7 +1414,7 @@ def render_report(result: CalibrationFit) -> str:
         "## 6. What happens next",
         "",
         "1. Rehman reads this file (DEC-080 delegated the *date* of the freeze, not the "
-        "operating point).",
+        "operating point; DEC-082 fixed the rule that chooses it).",
         "2. `agentdoctor policy check` must show every mechanical precondition green.",
         "3. `agentdoctor policy freeze` writes the `policy:` block into `configs/frozen.yaml`, "
         "hashes both artefacts and tags `policy-freeze-v1`.",

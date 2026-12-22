@@ -48,7 +48,7 @@ from agentdoctor.router.run_fit import (
     thresholds_payload,
 )
 from agentdoctor.router.signals import ScorerSignals
-from agentdoctor.router.sweep import CurvePoint, OperatingPoint
+from agentdoctor.router.sweep import CurvePoint, MasterPoint, OperatingPoint
 
 from agentdoctor.data import db  # isort: skip
 from helpers import seed_runs, toy_frame  # isort: skip
@@ -165,16 +165,26 @@ def complete(conn: sqlite3.Connection, monkeypatch) -> sqlite3.Connection:
     _store_calls(conn, STRONG_ARM, 0.0060)
 
     def _signals(runs, **_kwargs) -> dict[str, ScorerSignals]:
-        """Scorer signals that carry real information: confident when A3 is right."""
+        """Scorer signals that carry real information: confident when A3 is right.
+
+        **Graded, not two-valued.** Two confidence levels would give the sweep only two escalation
+        rates — 0% and 50% — and a 50% rate can never fit inside 08 §'s ceiling of half the strong
+        arm's cost, because the policy still pays the cheap call. The real curve has ~100 distinct
+        rates (`reports/escalation_calibration.md`), so the toy has a spread too: within each of
+        the two groups confidence falls with the run index, which makes p̂ a continuum and lets the
+        sweep reach the intermediate rates both selection rules are defined over.
+        """
         out = {}
         for index, run_id in enumerate(_run_ids()):
             confident = index % 2 == 0
+            rank = index // 2  # 0 .. 49 within each group
+            drift = rank / 200  # up to 0.245, so the groups stay ordered and never cross
             out[run_id] = ScorerSignals(
                 run_id=run_id,
                 top1_step=3 if confident else 5,
-                top1_prob=0.80 if confident else 0.30,
-                margin=0.60 if confident else 0.05,
-                entropy=0.40 if confident else 1.50,
+                top1_prob=(0.80 - drift) if confident else (0.30 - drift),
+                margin=(0.60 - drift) if confident else (0.05 + drift / 10),
+                entropy=(0.40 + drift) if confident else (1.50 + drift),
                 n_steps=N_STEPS,
                 n_agents=2,
             )
@@ -393,7 +403,7 @@ def test_the_report_names_the_best_point_under_the_projects_own_criterion(
             continue
         assert fit.success_point.cost_per_run <= 0.5 * result.cost.strong_usd + 1e-12
         assert fit.success_delta is not None
-    assert "best τ at ≤ 50% cost" in render_report(result)
+    assert "DEC-082's τ (≤ 50% cost)" in render_report(result)
 
 
 def test_a_passing_point_is_searched_for_across_both_policies(
@@ -580,5 +590,114 @@ def test_every_refusal_is_printable_on_a_windows_console(
 
 def test_no_fitted_policy_means_no_proposal() -> None:
     assert select_policy({}) == ("", "no policy could be fitted")
-    with pytest.raises(CalibrationRefused, match="no proposal"):
+    assert run_fit.select_pinned_policy({}) == ("", "no policy could be fitted")
+    with pytest.raises(CalibrationRefused, match="nothing to freeze"):
         thresholds_payload(run_fit.CalibrationFit())
+
+
+# ------------------------------------------------------------------ DEC-082: which rule governs
+
+
+def _master(router: str, *, tau: float, accuracy: float, cost: float, beats: bool):
+    """A PolicyFit carrying only what `select_pinned_policy` consults."""
+    point = CurvePoint(tau=tau, escalation_rate=0.3, accuracy=accuracy, cost_per_run=cost)
+    fit = run_fit.PolicyFit(router=router)
+    fit.model = object()
+    fit.curve = object()
+    fit.master = MasterPoint(tau=tau, point=point, beats_control=beats, strong_cost=0.006)
+    return fit
+
+
+def test_dec082_pins_the_most_accurate_qualifying_point_across_both_policies() -> None:
+    """08 § judges accuracy under a cost ceiling, so the rule ranks on accuracy, not on cost.
+
+    This is the whole substance of DEC-082: DEC-081 would have taken the cheaper point (`pre`
+    here), and on the real calibration data that was the point escalating nothing.
+    """
+    policies = {
+        "pre": _master("pre", tau=0.80, accuracy=0.80, cost=0.00268, beats=True),
+        "cascade": _master("cascade", tau=0.80, accuracy=0.87, cost=0.00246, beats=True),
+    }
+    name, reason = run_fit.select_pinned_policy(policies)
+    assert name == "cascade"
+    assert "DEC-082" in reason
+
+
+def test_dec082_ignores_a_policy_that_cannot_beat_its_own_control() -> None:
+    """A more accurate point that does not beat chance at its own rate is not an operating point."""
+    policies = {
+        "pre": _master("pre", tau=0.10, accuracy=0.95, cost=0.00100, beats=False),
+        "cascade": _master("cascade", tau=0.80, accuracy=0.70, cost=0.00246, beats=True),
+    }
+    name, _ = run_fit.select_pinned_policy(policies)
+    assert name == "cascade"
+
+
+def test_dec082_pins_nothing_when_no_point_qualifies() -> None:
+    """DEC-082's failure mode is a refusal, not a fallback: nothing is frozen, and it says why."""
+    policies = {
+        "pre": _master("pre", tau=0.10, accuracy=0.95, cost=0.00100, beats=False),
+        "cascade": _master("cascade", tau=0.20, accuracy=0.90, cost=0.00200, beats=False),
+    }
+    name, reason = run_fit.select_pinned_policy(policies)
+    assert name == ""
+    assert "NO QUALIFYING OPERATING POINT" in reason
+
+    result = run_fit.CalibrationFit(policies=policies, pinned_router=name, pinned_note=reason)
+    with pytest.raises(CalibrationRefused, match="nothing to freeze"):
+        thresholds_payload(result)
+
+
+def test_the_pinned_point_obeys_08s_cost_ceiling_and_beats_its_control(
+    tmp_path: Path, splits: Path, complete
+) -> None:
+    """The two constraints DEC-082's rule is made of, checked on a real fit rather than a stub."""
+    result = _fit(tmp_path, splits)
+    pinned = result.pinned
+    assert pinned is not None and pinned.master.point is not None, result.pinned_note
+
+    ceiling = run_fit.SUCCESS_COST_FRACTION * result.cost.strong_usd
+    assert pinned.master.point.cost_per_run <= ceiling + 1e-12
+    assert pinned.master.cost_share <= run_fit.SUCCESS_COST_FRACTION + 1e-9
+    assert pinned.master.beats_control
+    assert pinned.master_control is not None
+    assert pinned.master.point.accuracy > pinned.master_control.accuracy.point
+    # And the accuracy interval is over the *routed* answers at DEC-082's τ, not at 04 §3.5's.
+    assert pinned.master_accuracy is not None
+    assert pinned.master_accuracy.point == pytest.approx(pinned.master.point.accuracy)
+    assert pinned.master_delta is not None
+
+
+def test_both_rules_and_both_policies_are_disclosed(
+    tmp_path: Path, splits: Path, complete
+) -> None:
+    """DEC-082 made disclosure part of the decision: the superseded rule cannot be dropped."""
+    result = _fit(tmp_path, splits)
+    payload = thresholds_payload(result)
+
+    rules = payload["rules"]
+    assert rules["governing"] == "DEC-082"
+    assert rules["master_08"]["selected_policy"] == result.pinned_router
+    assert rules["superseded_04_3_5"]["decision"] == "DEC-081"
+    assert rules["superseded_04_3_5"]["selected_policy"] == result.selected
+    # 04 §3.7: both policies reported under the rule that now governs, not only under the old one.
+    for name in ("pre", "cascade"):
+        assert payload["policies"][name]["master_08"]["tau"] is not None
+    # The top-level block `policy freeze` consumes is DEC-082's point, not 04 §3.5's.
+    assert payload["tau"] == pytest.approx(float(result.pinned.master.tau))
+    assert payload["cascade"] is result.pinned.cascade
+
+    text = render_report(result)
+    assert "DEC-082" in text and "04 §3.5" in text
+    assert "The operating point the freeze pins" in text
+
+
+def test_the_conflict_is_only_claimed_when_the_rules_actually_disagree(
+    tmp_path: Path, splits: Path, complete
+) -> None:
+    """`rules_disagree` is computed, so the report cannot assert a conflict that did not happen."""
+    result = _fit(tmp_path, splits)
+    if result.rules_disagree:
+        assert "### 4.1 The rule conflict, disclosed" in render_report(result)
+    else:
+        assert "both rules select the same operating point" in render_report(result)

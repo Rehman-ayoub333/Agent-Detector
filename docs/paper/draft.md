@@ -346,9 +346,17 @@ it can skip that call; its cost is `cost(A3)` when it keeps and `cost(A4)` when 
 Both models are fitted on the 100-trace calibration set (router-fit) with **5-fold cross-fitting**, so every
 trace's `p̂` is out-of-fold and the τ sweep never sees an in-fold probability. τ is swept from 0
 to 1 in steps of 0.01 **offline**, with no API call: all four arms are stored in advance, so every
-curve point is a re-reading of answers already paid for. The operating point is the **cheapest τ
-whose validation step accuracy is at least 90% of A4's**, and it is then **frozen and applied
-unchanged** to the test sets.
+curve point is a re-reading of answers already paid for. The operating point is the **most accurate
+τ costing at most 50% of always-strong that also beats a random-escalation control at the same
+rate**, and it is then **frozen and applied unchanged** to the test sets.
+
+> **Deviation, disclosed (DEC-082, 22 December 2026).** The pre-registered design named a
+> *different* selection rule — the **cheapest** τ whose calibration step accuracy is at least 90%
+> *of* A4's — and on the real calibration data that rule selected **τ = 0.00**, which escalates
+> nothing. The rule above is the project's own success criterion (§4.6) used as the selection rule
+> instead. Both rules, both policies and both selected operating points are reported in §5.4, and
+> §9 states what was changed, when, and why it is still a pre-registration: **the decision was made
+> before any test label was read**. Nothing was refitted.
 
 Four reference policies bracket the result (§4.4): always-cheap, always-strong, an **oracle**
 that escalates exactly when the cheap answer is wrong, and a **random policy at a matched
@@ -866,10 +874,42 @@ four regression tests pin it by storing a *correct* prediction on each test spli
 on prompt-dev, so a recurrence would raise the reported figure rather than leave it unchanged.
 Recorded as DEC-076.
 
+**A second disclosed deviation: the operating-point rule was amended before the freeze (DEC-082,
+22 December 2026).** Two of our own frozen documents specified the escalation policy's operating
+point differently, and on the real calibration data they selected different points. The system
+specification's rule takes the **cheapest** τ whose calibration accuracy is at least 90% *of* the
+strong arm's; the project's master specification defines success as **non-inferiority** — the lower
+95% bound of Δ against always-strong above −5 points (§4.6) — at **≤ 50%** of always-strong cost.
+With the strong arm at 82.0% on the calibration set, the 90%-of-strong floor is **73.8%**, and the
+cheap arm alone scores **75.0%**: the cheapest qualifying τ is therefore **0.00**, which escalates
+nothing. That point is not an escalation policy at all (it is identical to the always-cheap
+baseline), it makes the random-escalation control identical to the policy by construction at a 0%
+rate, and its Δ against always-strong is **−7.0 points [−16.0, +2.0]** — a lower bound far below our
+own −5-point margin. The same pre-registered τ grid already contained a point that passes: the
+post-call cascade at **τ = 0.80**, scoring **87.0%** at **43%** of always-strong cost with Δ
+**+5.0 [+0.0, +10.0]**.
+
+We resolved the conflict in favour of the master specification and **pre-registered the amendment
+before freezing**: the operating point is the most accurate τ at ≤ 50% of always-strong cost that
+also beats the random-escalation control at its own rate, and if no τ qualifies, nothing is frozen.
+Three things make this a disclosure rather than a result-driven choice, and a reader should check
+all three: (i) **no test label had been read** when the decision was recorded — the amendment is
+dated in `docs/decisions.md`'s git history before the `policy-freeze-v1` tag, and every test-set
+metric was computed after it; (ii) **nothing was refitted** — the logistic model, its signals and
+coefficients, the fit seed, the 5-fold cross-fitting and the τ grid are unchanged, so both
+operating points existed on disk in `reports/escalation_thresholds.json` before the rule changed;
+and (iii) **both rules and both policies are reported** — §5.4 gives the cost–accuracy curve for
+AD-pre and AD-cascade and names what each rule selected, so the result under the superseded rule is
+recoverable from the paper itself. We note the obvious objection plainly: a selection rule changed
+after seeing calibration numbers is a weaker pre-registration than one never changed at all, and
+the reason it was changed is that the original rule's choice failed the project's own definition of
+success on data the policy was fitted on.
+
 **Pre-registration.** The statistics protocol (§4.5), the non-inferiority margin (§4.6), the
-operating-point rule (§3.6) and the decision to withhold all test-set metrics until after the
-escalation-policy freeze (DEC-060) were all fixed in `docs/decisions.md` before any test set was touched, and
-each is dated in that file's git history.
+operating-point rule (§3.6, as amended by DEC-082 above — before any test label was read) and the
+decision to withhold all test-set metrics until after the escalation-policy freeze (DEC-060) were
+all fixed in `docs/decisions.md` before any test set was touched, and each is dated in that file's
+git history.
 
 ---
 

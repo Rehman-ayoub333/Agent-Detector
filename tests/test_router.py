@@ -42,7 +42,9 @@ from agentdoctor.router.signals import (
 )
 from agentdoctor.router.sweep import (
     TAU_GRID,
+    CostAccuracyCurve,
     CostModel,
+    choose_master_operating_point,
     choose_operating_point,
     cost_accuracy_curve,
     route,
@@ -232,6 +234,79 @@ def test_operating_point_says_so_when_the_target_cannot_be_met() -> None:
 def test_empty_curve_is_reported_not_crashed() -> None:
     chosen = choose_operating_point([], strong_accuracy=0.5)
     assert not chosen.found and chosen.note == "empty curve"
+
+
+# --------------------------------------------------- DEC-082's operating point (08 §'s criterion)
+
+
+def _curve_for_master() -> CostAccuracyCurve:
+    """A perfectly separating signal: escalating the two wrong runs fixes both."""
+    probability = np.array([0.2, 0.2, 0.8, 0.8, 0.8])
+    return cost_accuracy_curve(
+        probability,
+        cheap_correct=np.array([0, 0, 1, 1, 1]),
+        strong_correct=np.array([1, 1, 1, 1, 1]),
+        cost=COST,
+        cascade=False,
+    )
+
+
+def test_master_point_takes_the_most_accurate_tau_inside_the_cost_ceiling() -> None:
+    """DEC-082 ranks on accuracy under 08 §'s cost ceiling, where 04 §3.5 ranks on cost."""
+    curve = _curve_for_master()
+    chosen = choose_master_operating_point(
+        curve.points, strong_cost=COST.strong_usd, beats_control=lambda _point: True
+    )
+
+    assert chosen.found and chosen.beats_control
+    assert chosen.point.accuracy == pytest.approx(1.0), "the ceiling is wide enough to fix both"
+    assert chosen.point.cost_per_run <= chosen.cost_ceiling + 1e-12
+    assert chosen.cost_share <= 0.5 + 1e-9
+    assert "DEC-082" in chosen.note
+
+
+def test_master_point_rejects_candidates_that_do_not_beat_their_control() -> None:
+    """The control test is part of the rule, and what it rejected has to be visible."""
+    curve = _curve_for_master()
+    best = max(
+        point.accuracy
+        for point in curve.points
+        if point.cost_per_run <= 0.5 * COST.strong_usd + 1e-12
+    )
+    chosen = choose_master_operating_point(
+        curve.points,
+        strong_cost=COST.strong_usd,
+        # Refuse exactly the top of the ranking, as a control at that rate would.
+        beats_control=lambda point: point.accuracy < best,
+    )
+
+    assert chosen.found
+    assert chosen.point.accuracy < best
+    assert chosen.rejected, "a rejected candidate must be recorded, not silently skipped"
+    assert all(accuracy >= chosen.point.accuracy for _tau, accuracy in chosen.rejected)
+
+
+def test_master_point_refuses_rather_than_falls_back() -> None:
+    """DEC-082: if no tau qualifies, nothing is frozen and the artefact says why."""
+    curve = _curve_for_master()
+    chosen = choose_master_operating_point(
+        curve.points, strong_cost=COST.strong_usd, beats_control=lambda _point: False
+    )
+    assert not chosen.found
+    assert "NO QUALIFYING TAU" in chosen.note
+
+    empty = choose_master_operating_point(
+        [], strong_cost=COST.strong_usd, beats_control=lambda _point: True
+    )
+    assert not empty.found and empty.note == "empty curve"
+
+
+def test_master_point_needs_a_cost_ceiling_it_can_compute() -> None:
+    """With no strong-arm cost there is no 50% of it, which is a refusal rather than a guess."""
+    chosen = choose_master_operating_point(
+        _curve_for_master().points, strong_cost=0.0, beats_control=lambda _point: True
+    )
+    assert not chosen.found and "cost ceiling" in chosen.note
 
 
 def test_pareto_frontier_drops_dominated_points() -> None:

@@ -1,6 +1,6 @@
 # Escalation calibration on the calibration set — **PROPOSED, NOT FROZEN**
 
-Generated 2026-12-21 16:50 UTC by `agentdoctor router fit` in 86.7 s. **No API call was made**: every point re-reads answers that were already stored and paid for, which is why all four arms are run and stored before any policy exists (ADR-5).
+Generated 2026-12-22 09:40 UTC by `agentdoctor router fit` in 103.0 s. **No API call was made**: every point re-reads answers that were already stored and paid for, which is why all four arms are run and stored before any policy exists (ADR-5).
 
 > **Nothing in this file is frozen.** It is the proposal DEC-080 requires Rehman to see
 > *before* the freeze. `agentdoctor policy freeze` is what makes a τ binding, and it
@@ -44,7 +44,7 @@ Cost model: the cheap arm **or** the strong arm, never both (04 §3.4) — this 
 
 | τ | escalated | step acc % | $/run |
 |---:|---:|---:|---:|
-| 0.00 | 0% | 75.0 | $0.000742 **← proposed** |
+| 0.00 | 0% | 75.0 | $0.000742 **← 04 §3.5** |
 | 0.05 | 0% | 75.0 | $0.000742 |
 | 0.10 | 0% | 75.0 | $0.000742 |
 | 0.15 | 1% | 75.0 | $0.000792 |
@@ -60,7 +60,7 @@ Cost model: the cheap arm **or** the strong arm, never both (04 §3.4) — this 
 | 0.65 | 26% | 78.0 | $0.002036 |
 | 0.70 | 27% | 78.0 | $0.002085 |
 | 0.75 | 30% | 79.0 | $0.002235 |
-| 0.80 | 39% | 80.0 | $0.002682 |
+| 0.80 | 39% | 80.0 | $0.002682 **← DEC-082** |
 | 0.85 | 54% | 82.0 | $0.003429 |
 | 0.90 | 87% | 82.0 | $0.005071 |
 | 0.95 | 100% | 82.0 | $0.005717 |
@@ -90,7 +90,7 @@ Cost model: the cheap call is **always** paid and the strong arm is added on esc
 
 | τ | escalated | step acc % | $/run |
 |---:|---:|---:|---:|
-| 0.00 | 0% | 75.0 | $0.000742 **← proposed** |
+| 0.00 | 0% | 75.0 | $0.000742 **← 04 §3.5** |
 | 0.05 | 3% | 74.0 | $0.000913 |
 | 0.10 | 4% | 75.0 | $0.000971 |
 | 0.15 | 6% | 75.0 | $0.001085 |
@@ -106,7 +106,7 @@ Cost model: the cheap call is **always** paid and the strong arm is added on esc
 | 0.65 | 27% | 86.0 | $0.002286 |
 | 0.70 | 27% | 86.0 | $0.002286 |
 | 0.75 | 29% | 86.0 | $0.002400 |
-| 0.80 | 30% | 87.0 | $0.002457 |
+| 0.80 | 30% | 87.0 | $0.002457 **← DEC-082** |
 | 0.85 | 31% | 87.0 | $0.002514 |
 | 0.90 | 41% | 87.0 | $0.003086 |
 | 0.95 | 97% | 82.0 | $0.006288 |
@@ -128,34 +128,55 @@ Cost model: the cheap call is **always** paid and the strong arm is added on esc
 
 The two 95% intervals **overlap**. That is not a test of no difference: both policies route the same runs, so the comparison is paired and an unpaired interval overlap is the wrong instrument for it. The intervals are shown so that two point estimates are not mistaken for a result.
 
-## 4. The proposal
+## 4. The operating point the freeze pins (DEC-082)
 
-**The pre-call policy at τ = 0.00** — meets the pre-registered accuracy target at the lower cost per run.
+**The post-call cascade policy at τ = 0.80** — DEC-082: the most accurate threshold at or below 50% of always-strong cost that beats the random-escalation control, taken across both policies.
 
 | field | value |
 |---|---|
-| policy | pre-call (`pre`) |
-| τ | **0.00** |
-| escalation rate | 0% |
-| step accuracy | 75.0% |
-| cost per run | $0.000742 |
-| target met | yes |
-| beats the random control | NO |
+| policy | post-call cascade (`cascade`) |
+| τ | **0.80** |
+| escalation rate | 30% |
+| step accuracy | 87.0% [80.0, 93.0] |
+| cost per run | $0.002457 = 43% of always-strong (ceiling 50%) |
+| Δ vs always-strong, paired | +5.0 [+0.0, +10.0] |
+| non-inferior (margin -5 points) | yes |
+| beats the random control at the same rate | yes (77.2% random vs 87.0% policy, 1,000 draws) |
+| 04 §3.5's accuracy floor (90% of strong) | 73.8%, cleared |
 
-⚠️ **One judgement here is not fixed by 04 §3.** That section fixes τ *per policy* and §3.7 reports both AD-pre and AD-cascade, but the freeze contract pins a single τ, so the procedure has to name one. The rule it applies — cheapest operating point among those meeting the accuracy target, ties to the pre-call policy — is stated in `select_policy` and is **a question for the advisor**, not frozen protocol. Both policies' thresholds are in the JSON either way.
+### 4.1 The rule conflict, disclosed (DEC-082)
+
+**Two frozen documents disagree on which τ to pin, and on this calibration data they select different points.** Both are stated here; DEC-082 (22 Dec 2026) decided that where they conflict, **08 § — the master specification, and where the success criterion lives — wins**. The decision was taken **before any test label was read**, which is what makes it a pre-registration and not a result.
+
+| rule | what it optimises | what it selected here | used? |
+|---|---|---|---|
+| **08 § / DEC-082** | the most accurate τ at ≤ 50% of always-strong cost, required to beat the random control | the **post-call cascade** policy at **τ = 0.80** — 87.0%, 30% escalation, $0.002457 = 43% of always-strong | **YES — pinned** |
+| 04 §3.5 / DEC-081 | the **cheapest** τ scoring ≥ 90% *of* the strong arm's accuracy, ties to the pre-call policy | the **pre-call** policy at **τ = 0.00** — 75.0%, escalating 0% of runs at $0.000742, Δ -7.0 [-16.0, +2.0] | no — superseded |
+
+Why they diverge: 04 §3.5 optimises **cost** subject to a weak accuracy floor (90% *of* the strong arm = 73.8% here), while 08 § judges **non-inferiority** (Δ's lower bound above -5 points) at ≤ 50% cost. A floor of 73.8% tolerates a deficit 08 § calls a failure, which is exactly what happened: §3.5's point escalates nothing, so it is not a router, its mandated random-escalation control is identical to it by construction, and its Δ's lower bound sits far below the margin.
+
+**Nothing was refitted.** The logistic model, its signals and coefficients, the fit seed, the 5-fold cross-fitting and the τ grid are unchanged; only the selection step that reads the already-computed sweep differs. Both points were on the grid before DEC-082 existed.
+
+Both policies' thresholds and both rules' choices are in `reports/escalation_thresholds.json` under `rules`, and 04 §3.7's requirement to report AD-pre **and** AD-cascade is unchanged. The paper discloses the conflict in §9 (deviations) and beside the results.
 
 τ alone does not define the policy: p̂ comes from the fitted logistic model, so the coefficients are in `reports/escalation_thresholds.json` beside it, and `policy freeze` hashes that file.
 
-## 5. Does the proposal meet the project's success criterion?
+*Cost ceiling in dollars: $0.002859 per run (50% of always-strong at $0.005717).*
 
-08 § asks for **≥ 90% of the strong model's step accuracy at ≤ 50% of its cost**, counted as non-inferior only if the **lower 95% CI bound of Δ is above −5 points** (03 §8.1). That is a **different bar** from 04 §3.5's operating-point rule, which takes the cheapest τ above 90% *of* the strong arm's accuracy — a floor of 73.8% here, which tolerates a deficit 08 § would call a failure. Δ is **paired**: both arms answered the same 100 runs.
+## 5. Does the pinned point meet the project's success criterion?
 
-| policy | proposed τ | Δ vs always-strong [95% CI] | non-inferior? | best τ at ≤ 50% cost | its Δ [95% CI] | non-inferior? |
+08 § asks for **≥ 90% of the strong model's step accuracy at ≤ 50% of its cost**, counted as non-inferior only if the **lower 95% CI bound of Δ is above −5 points** (03 §8.1). That is a **different bar** from 04 §3.5's operating-point rule, which takes the cheapest τ above 90% *of* the strong arm's accuracy — a floor of 73.8% here, which tolerates a deficit 08 § would call a failure. **DEC-082 resolved that conflict in favour of 08 §** (see §4.1); this table shows what each rule's point scores. Δ is **paired**: both arms answered the same 100 runs.
+
+| policy | 04 §3.5's τ | Δ vs always-strong [95% CI] | non-inferior? | DEC-082's τ (≤ 50% cost) | its Δ [95% CI] | non-inferior? |
 |---|---:|---|---|---:|---|---|
 | pre-call | 0.00 | -7.0 [-16.0, +2.0] | **NO** | 0.80 | -2.0 [-9.0, +5.0] | **NO** |
 | post-call cascade | 0.00 | -7.0 [-16.0, +2.0] | **NO** | 0.80 | +5.0 [+0.0, +10.0] | **yes** |
 
-> ⛔ **The proposed operating point does NOT meet the project's success criterion, and this report is therefore NOT a basis for freezing.**
+> ✅ **The pinned operating point meets the project's success criterion.** The **post-call cascade** policy at **τ = 0.80** scores **87.0%** against the strong arm's 82.0%, escalating **30%** of runs at **$0.002457** = **43%** of always-strong, with paired Δ **+5.0 [+0.0, +10.0]** — a lower bound above the -5-point margin — and it beats the random-escalation control at its own rate.
+>
+> ⚠️ **This is the calibration set, which the policy was fitted on.** It is not a result: non-inferiority is decided on the held-out test sets by M4's pre-registered analysis, after the freeze.
+
+> 🔎 **04 §3.5's superseded choice, for the record.** It does NOT meet the project's success criterion, which is why DEC-082 resolved the conflict in favour of 08 §.
 >
 > 04 §3.5's rule selected **τ = 0.00** because it is the cheapest point above the 73.8% floor. At that point the policy escalates **0%** of runs, so it is not a router at all, the random-escalation control DEC-080 requires is **identical to it by construction** rather than a comparison, and Δ against always-strong is **-7.0 points [-16.0, +2.0]** — a lower bound far below the -5-point margin.
 >
@@ -165,7 +186,7 @@ The two 95% intervals **overlap**. That is not a test of no difference: both pol
 
 ## 6. What happens next
 
-1. Rehman reads this file (DEC-080 delegated the *date* of the freeze, not the operating point).
+1. Rehman reads this file (DEC-080 delegated the *date* of the freeze, not the operating point; DEC-082 fixed the rule that chooses it).
 2. `agentdoctor policy check` must show every mechanical precondition green.
 3. `agentdoctor policy freeze` writes the `policy:` block into `configs/frozen.yaml`, hashes both artefacts and tags `policy-freeze-v1`.
 4. Only then do Tests A and B get the policy applied — **unchanged** (04 §3.5).

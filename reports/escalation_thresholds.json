@@ -7,42 +7,50 @@
     "cheap": "A3",
     "strong": "A4"
   },
-  "tau": 0.0,
-  "cascade": false,
+  "tau": 0.8,
+  "cascade": true,
   "strong_accuracy": 0.82,
   "target_accuracy": 0.738,
   "target_met": true,
   "control": {
     "random_escalation": {
-      "rate": 0.0,
-      "accuracy": 0.75,
-      "accuracy_low": 0.66,
-      "accuracy_high": 0.83,
+      "rate": 0.3,
+      "accuracy": 0.77237,
+      "accuracy_low": 0.700029,
+      "accuracy_high": 0.841613,
       "draws": 1000,
       "seed": 42,
-      "beaten": false
+      "beaten": true
     }
   },
   "prompt_hash": "71f39b0e3c38",
-  "generated_at": "2026-12-21T16:50:24+00:00",
-  "selected_policy": "pre",
-  "selection_rule": "meets the pre-registered accuracy target at the lower cost per run",
+  "generated_at": "2026-12-22T09:40:11+00:00",
+  "selected_policy": "cascade",
+  "selection_rule": "DEC-082: the most accurate threshold at or below 50% of always-strong cost that beats the random-escalation control, taken across both policies",
   "policy": {
     "signals": [
       "scorer_top1_prob",
       "scorer_margin",
       "scorer_entropy",
       "n_steps",
-      "n_agents"
+      "n_agents",
+      "cheap_matches_scorer_top1",
+      "cheap_step_distance",
+      "cheap_confidence",
+      "cheap_abstained"
     ],
     "coefficients": {
-      "scorer_top1_prob": 0.36126008,
-      "scorer_margin": 0.38862108,
-      "scorer_entropy": -0.81706415,
-      "n_steps": -0.02277812,
-      "n_agents": -0.18827286
+      "scorer_top1_prob": 0.09933463,
+      "scorer_margin": 0.18967488,
+      "scorer_entropy": -0.03344679,
+      "n_steps": -0.0321186,
+      "n_agents": -0.1212895,
+      "cheap_matches_scorer_top1": 2.35980487,
+      "cheap_step_distance": -0.2508386,
+      "cheap_confidence": 0.08571011,
+      "cheap_abstained": -0.08401508
     },
-    "intercept": 2.7356582,
+    "intercept": 0.79712608,
     "rule": "escalate to the strong arm iff p_hat < tau"
   },
   "procedure": {
@@ -58,20 +66,45 @@
     "cost_source": "llm_calls grouped by arm (DEC-078), list price (DEC-014)"
   },
   "operating_point": {
-    "escalation_rate": 0.0,
-    "accuracy": 0.75,
-    "accuracy_low": 0.66,
-    "accuracy_high": 0.83,
-    "beats_control": false,
+    "escalation_rate": 0.3,
+    "accuracy": 0.87,
+    "accuracy_low": 0.8,
+    "accuracy_high": 0.93,
+    "beats_control": true,
     "control_intervals_overlap": true,
-    "cost_per_run_usd": 0.00074196,
+    "cost_per_run_usd": 0.00245716,
+    "cost_fraction_of_strong": 0.429774,
+    "cost_ceiling_usd": 0.00285866,
     "delta_vs_strong": {
-      "point": -0.07,
-      "low": -0.16,
-      "high": 0.02
+      "point": 0.05,
+      "low": 0.0,
+      "high": 0.1
     },
-    "non_inferior": false,
+    "non_inferior": true,
     "non_inferiority_margin_points": -5.0
+  },
+  "rules": {
+    "governing": "DEC-082",
+    "conflict": true,
+    "master_08": {
+      "decision": "DEC-082",
+      "rule": "most accurate tau at or below 50% of always-strong cost, required to beat the random-escalation control at the same rate",
+      "selected_policy": "cascade",
+      "tau": 0.8,
+      "accuracy": 0.87,
+      "cost_per_run_usd": 0.00245716,
+      "rejected_more_accurate_taus": [],
+      "note": "most accurate tau costing at most 50% of always-strong that also beats the random-escalation control at the same rate (DEC-082)"
+    },
+    "superseded_04_3_5": {
+      "decision": "DEC-081",
+      "rule": "cheapest tau whose accuracy is at least 90% of the strong arm's, ties to the pre-call policy",
+      "selected_policy": "pre",
+      "tau": 0.0,
+      "accuracy": 0.75,
+      "non_inferior": false,
+      "why_not_used": "its selected point fails 08 section's non-inferiority margin and escalates nothing, so the random-escalation control is identical to it by construction"
+    }
   },
   "set": {
     "n_runs": 100,
@@ -106,7 +139,24 @@
         "cheap_step_distance",
         "cheap_confidence",
         "cheap_abstained"
-      ]
+      ],
+      "master_08": {
+        "tau": 0.8,
+        "escalation_rate": 0.3,
+        "accuracy": 0.87,
+        "accuracy_low": 0.8,
+        "accuracy_high": 0.93,
+        "cost_per_run_usd": 0.00245716,
+        "cost_fraction_of_strong": 0.429774,
+        "beats_control": true,
+        "control_accuracy": 0.77237,
+        "delta_vs_strong": {
+          "point": 0.05,
+          "low": 0.0,
+          "high": 0.1
+        },
+        "non_inferior": true
+      }
     },
     "pre": {
       "label": "pre-call",
@@ -127,7 +177,24 @@
         "scorer_entropy",
         "n_steps",
         "n_agents"
-      ]
+      ],
+      "master_08": {
+        "tau": 0.8,
+        "escalation_rate": 0.39,
+        "accuracy": 0.8,
+        "accuracy_low": 0.72,
+        "accuracy_high": 0.88,
+        "cost_per_run_usd": 0.00268235,
+        "cost_fraction_of_strong": 0.469162,
+        "beats_control": true,
+        "control_accuracy": 0.77657,
+        "delta_vs_strong": {
+          "point": -0.02,
+          "low": -0.09,
+          "high": 0.05
+        },
+        "non_inferior": false
+      }
     }
   }
 }

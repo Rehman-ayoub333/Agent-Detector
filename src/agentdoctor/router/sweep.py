@@ -29,6 +29,10 @@ TAU_STEP = 0.01
 TAU_GRID: tuple[float, ...] = tuple(round(i * TAU_STEP, 2) for i in range(101))
 ACCURACY_TARGET = 0.90  # of the strong arm's accuracy on the same set
 
+#: 08 §'s cost ceiling for the success criterion: at most this fraction of always-strong.
+#: DEC-082 makes it the binding constraint of the operating-point rule, not just a reported check.
+SUCCESS_COST_FRACTION = 0.50
+
 
 @dataclass(frozen=True)
 class CostModel:
@@ -165,6 +169,99 @@ def choose_operating_point(
     result.note = (
         f"TARGET MISSED: no tau reaches {result.target_accuracy:.1%}; this is 04 section 3.5's "
         "fallback, the tau maximising accuracy per unit cost"
+    )
+    return result
+
+
+@dataclass
+class MasterPoint:
+    """DEC-082's rule, applied: 08 §'s own success criterion used to *select* the operating point.
+
+    04 §3.5 optimises **cost** subject to a weak accuracy floor (90% *of* the strong arm), while
+    08 § judges **non-inferiority** at ≤ 50% of always-strong cost. On the real calibration data
+    those disagree, and §3.5's choice failed 08 §'s bar; DEC-082 resolves the conflict in favour of
+    the master specification. The rule here is therefore 08 §'s own shape: the **most accurate** τ
+    inside the cost ceiling, required to **beat the random-escalation control** at its own rate.
+
+    The control test is why this cannot live in `at_cost_fraction`: whether a point beats chance
+    depends on a resampled control fitted at *that point's* escalation rate, which only the caller
+    can build. Candidates are offered most-accurate-first and the first one that beats its control
+    wins, so the rejected ones are recorded rather than silently skipped.
+    """
+
+    tau: float | None = None
+    point: CurvePoint | None = None
+    cost_ceiling: float = 0.0
+    cost_fraction: float = SUCCESS_COST_FRACTION
+    strong_cost: float = 0.0
+    beats_control: bool = False
+    #: (tau, accuracy) of each more-accurate candidate that failed the control test, in order.
+    rejected: list[tuple[float, float]] = field(default_factory=list)
+    note: str = ""
+
+    @property
+    def found(self) -> bool:
+        return self.point is not None
+
+    @property
+    def cost_share(self) -> float:
+        """The chosen point's cost as a fraction of always-strong, the quantity 08 § bounds."""
+        if self.point is None or not self.strong_cost:
+            return 0.0
+        return self.point.cost_per_run / self.strong_cost
+
+
+def choose_master_operating_point(
+    curve: list[CurvePoint],
+    *,
+    strong_cost: float,
+    beats_control,
+    fraction: float = SUCCESS_COST_FRACTION,
+) -> MasterPoint:
+    """DEC-082: the most accurate τ at ≤ `fraction` of always-strong that beats its own control.
+
+    `beats_control(point)` is called in most-accurate-first order and must answer whether the
+    policy at that point gets more right than random escalation at the same rate. It is a callable
+    rather than a precomputed flag because each candidate needs its own control, and building them
+    all would resample 101 controls to use one.
+
+    Ties on accuracy go to the **cheaper** point, then to the lower τ: among equally accurate
+    operating points the cheaper one is strictly better on 08 §'s own terms, and fixing the order
+    makes the selection reproducible rather than dependent on grid iteration order.
+    """
+    result = MasterPoint(
+        cost_fraction=fraction,
+        strong_cost=strong_cost,
+        cost_ceiling=fraction * strong_cost,
+    )
+    if not curve:
+        result.note = "empty curve"
+        return result
+    if strong_cost <= 0:
+        result.note = "no strong-arm cost, so 08 section's cost ceiling cannot be applied"
+        return result
+
+    affordable = [point for point in curve if point.cost_per_run <= result.cost_ceiling]
+    if not affordable:
+        result.note = (
+            f"no tau costs at most {fraction:.0%} of always-strong (${result.cost_ceiling:.6f})"
+        )
+        return result
+
+    ranked = sorted(affordable, key=lambda point: (-point.accuracy, point.cost_per_run, point.tau))
+    for candidate in ranked:
+        if beats_control(candidate):
+            result.tau, result.point, result.beats_control = candidate.tau, candidate, True
+            result.note = (
+                f"most accurate tau costing at most {fraction:.0%} of always-strong that also "
+                "beats the random-escalation control at the same rate (DEC-082)"
+            )
+            return result
+        result.rejected.append((candidate.tau, candidate.accuracy))
+
+    result.note = (
+        f"NO QUALIFYING TAU: {len(ranked)} tau(s) cost at most {fraction:.0%} of always-strong "
+        "and none of them beats the random-escalation control at its own rate (DEC-082)"
     )
     return result
 
