@@ -265,7 +265,10 @@ def _cmd_policy_check(_args: argparse.Namespace) -> int:
 
     state = readiness()
     print(state.describe())
-    return 0 if state.ok else 1
+    # `satisfied`, not `ok`: after a completed freeze two preconditions are *meant* to fail (there
+    # is a policy block now, and a tag), and exiting non-zero then would make CI red for the one
+    # outcome this command exists to reach.
+    return 0 if state.satisfied else 1
 
 
 def _cmd_policy_freeze(args: argparse.Namespace) -> int:
@@ -487,7 +490,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     policy_sub = policy.add_subparsers(dest="policy_command", metavar="<subcommand>")
     p = policy_sub.add_parser(
-        "check", help="what must be true before the freeze; exits non-zero while anything is left"
+        "check",
+        help=(
+            "what must be true before the freeze; exits non-zero while anything is left, and "
+            "reports ALREADY FROZEN once it has happened"
+        ),
     )
     p.set_defaults(func=_cmd_policy_check)
     p = policy_sub.add_parser(

@@ -33,6 +33,12 @@ It calls nothing and spends nothing, so run it as often as you like.
 Items 9 and 10 are printed in the same list, marked `[not auto-checked]`. A Python function cannot
 honestly assert either one, and a checklist that pretends otherwise is worse than one that says so.
 
+**After the freeze, items 7 and 8a are *supposed* to fail** — there is a `policy:` block now, and a
+tag. `policy check` detects both together, prints **`ALREADY FROZEN`** with the pinned τ, and exits
+0; it says "NOT READY" only when something that should hold does not. To verify a freeze rather
+than ask whether one may happen, run **`agentdoctor freeze`**, which re-hashes all eight frozen
+files including both calibration artefacts.
+
 ## What produces items 4 and 5
 
 ```

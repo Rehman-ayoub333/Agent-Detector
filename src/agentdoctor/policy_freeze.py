@@ -114,14 +114,38 @@ class Readiness:
     """The whole checklist. `ok` is about the mechanical checks only."""
 
     checks: list[Check] = field(default_factory=list)
+    #: Set when the policy has already been frozen - a `policy:` block **and** the tag both exist.
+    #: Two of the preconditions here are "there is no policy block yet" and "there is no tag yet",
+    #: so after a successful freeze this command necessarily reports them as outstanding. Without
+    #: this flag it prints `NOT READY: 2 precondition(s) outstanding` at exactly the moment
+    #: everything has gone right, which reads as a broken freeze to anyone running it afterwards.
+    already_frozen: bool = False
+    frozen_detail: str = ""
 
     @property
     def ok(self) -> bool:
         return all(check.ok for check in self.checks if check.mechanical)
 
     @property
+    def satisfied(self) -> bool:
+        """Is there nothing left to do? True both before a legal freeze and after a done one."""
+        return self.ok or self.already_frozen
+
+    @property
     def blocking(self) -> list[Check]:
         return [check for check in self.checks if check.mechanical and not check.ok]
+
+    @property
+    def outstanding(self) -> list[Check]:
+        """What is blocking, minus the two checks a completed freeze is *supposed* to fail."""
+        if not self.already_frozen:
+            return self.blocking
+        return [
+            check
+            for check in self.blocking
+            if "no `policy:` block yet" not in check.name
+            and "tag does not exist yet" not in check.name
+        ]
 
     def describe(self) -> str:
         lines = [
@@ -130,7 +154,19 @@ class Readiness:
         ]
         lines.extend(check.describe() for check in self.checks)
         lines.append("")
-        if self.ok:
+        if self.already_frozen:
+            lines.append(
+                f"ALREADY FROZEN: {self.frozen_detail}. The two TODOs above about the `policy:` "
+                "block and the tag are what a *completed* freeze looks like, not a problem - this "
+                "command asks whether the policy MAY be frozen, and it already is. Verify it with "
+                "`agentdoctor freeze`, which re-hashes both calibration artefacts."
+            )
+            if self.outstanding:
+                lines.append(
+                    f"But {len(self.outstanding)} other precondition(s) no longer hold: "
+                    + "; ".join(check.name for check in self.outstanding)
+                )
+        elif self.ok:
             lines.append(
                 "All mechanical preconditions hold. Confirm the two unchecked items above, then: "
                 "agentdoctor policy freeze"
@@ -451,7 +487,21 @@ def readiness(
             mechanical=False,
         )
     )
-    return Readiness(checks=checks)
+
+    # A `policy:` block **and** the tag together mean the freeze happened. Both, not either: a
+    # block without a tag is a half-finished freeze (the bug fixed on 22 Dec), and a tag without a
+    # block would mean the config had been reverted under a tag that claims it.
+    block = (load_freeze(frozen_path) or {}).get("policy") or {}
+    already = bool(block) and tagged
+    detail = ""
+    if already:
+        thresholds = block.get("thresholds") or {}
+        detail = (
+            f"`{GIT_TAG}` tagged {block.get('frozen_at', '?')}, tau="
+            f"{thresholds.get('tau', '?')}, cascade={thresholds.get('cascade', '?')}, "
+            f"fitted on {block.get('fitted_on', '?')} seed {block.get('seed', '?')}"
+        )
+    return Readiness(checks=checks, already_frozen=already, frozen_detail=detail)
 
 
 # --------------------------------------------------------------------------- the freeze itself

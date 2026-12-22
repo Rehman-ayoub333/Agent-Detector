@@ -236,6 +236,46 @@ def test_an_existing_policy_block_blocks_a_second_freeze(ready: dict) -> None:
     assert any("no `policy:` block yet" in check.name for check in state.blocking)
 
 
+def test_a_completed_freeze_reports_itself_rather_than_NOT_READY(ready: dict, monkeypatch) -> None:
+    """After the freeze, two preconditions are *meant* to fail. Say so, do not cry wolf.
+
+    `policy check` asks "may the policy be frozen?", and two of its answers are "there is no
+    `policy:` block yet" and "there is no tag yet". A successful freeze makes both false, so the
+    command printed `NOT READY: 2 precondition(s) outstanding` at exactly the moment everything had
+    gone right - which reads as a broken freeze to whoever runs it next, and would make CI red.
+    """
+    ready["frozen_path"].write_text(
+        FROZEN_HEAD
+        + "policy:\n  freeze_id: policy-freeze-v1\n  frozen_at: 2026-12-22\n"
+        + "  fitted_on: routerfit\n  seed: 0\n  thresholds:\n    tau: 0.8000\n"
+        + "    cascade: true\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(policy_freeze, "git_tag_exists", lambda *a, **k: True)
+
+    state = _readiness(ready)
+    assert state.already_frozen
+    assert not state.ok, "the two freeze-shaped checks still fail, and still say what they are"
+    assert state.satisfied, "but there is nothing left to do"
+    assert state.outstanding == [], "neither of them counts as outstanding once frozen"
+
+    text = state.describe()
+    assert "ALREADY FROZEN" in text and "tau=0.8" in text
+    assert "NOT READY" not in text
+
+
+def test_a_policy_block_without_a_tag_is_not_a_completed_freeze(ready: dict, monkeypatch) -> None:
+    """Half a freeze is not a freeze - this is the state the 22 Dec ordering bug would leave."""
+    ready["frozen_path"].write_text(
+        FROZEN_HEAD + "policy:\n  freeze_id: policy-freeze-v1\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(policy_freeze, "git_tag_exists", lambda *a, **k: False)
+
+    state = _readiness(ready)
+    assert not state.already_frozen and not state.satisfied
+    assert "NOT READY" in state.describe()
+
+
 def test_a_dirty_working_tree_blocks(ready: dict, monkeypatch) -> None:
     """The tag has to name exactly the commit the suite ran against."""
     monkeypatch.setattr(

@@ -104,7 +104,7 @@ What those partial numbers do and do not mean:
 - **M2 at 95%** - the step scorer is trained, gated and frozen by hash; the prompt is frozen
   (`prompt-freeze-v1`, 13 December 2026); the strong arm has run on all three sets; the cheap arm
   is running one free-tier day at a time and is **not finished** (seed 0: calibration set complete
-  at 100/100, Test B complete at 120/120 and Test A at 76 of 184; two further seeds not
+  at 100/100, Test B complete at 120/120 and Test A at 116 of 184; two further seeds not
   started; estimated completion 15 January 2027). What remains in M2 is calendar time, not work.
 - **M3 at 85% - the escalation policy is FROZEN** (`policy-freeze-v1`, 22 December 2026): the
   post-call cascade at **τ = 0.80**, written into `configs/frozen.yaml` with the sha256 of both
@@ -286,12 +286,13 @@ The budget is a hard constraint, not an estimate.
 - **List-price accounting.** Reported cost is always the published list price, with dated prices in
   `configs/pricing.yaml` carrying their source URL and check date, so a provider's repricing
   cannot silently rewrite history. Batch-API calls are costed at the batch list price.
-- **Spent so far: $4.1435 of $20** across 1248 calls, leaving $15.8565. By model:
+- **Spent so far: $4.1806 of $20** across 1,293 calls, leaving $15.8194. By model:
   `claude-sonnet-5-5` $3.6743 (660 calls, at the Batch API's half price,
-  reconciled against the provider's own figures to the cent) and `openai/gpt-oss-20b` $0.3689
-  (557 calls), plus $0.1003 on a model retired in December. No per-purpose cap has been
-  breached.
-- **The cheap arm's $0.2958 is list price, not money spent**: it runs on a free tier that bills
+  reconciled against the provider's own figures to the cent) and `openai/gpt-oss-20b` $0.4060
+  (602 calls), plus $0.1003 on a model retired in December. Per purpose: `test_arms` $2.4398 of
+  its $8.00 cap and `routerfit_arms` $1.3631 of its $3.00. **No per-purpose cap has been
+  breached, and none is close.**
+- **The cheap model's $0.4060 is list price, not money spent**: it runs on a free tier that bills
   $0. It is counted against the cap anyway, which is conservative in the right direction and keeps
   one number meaningful instead of two.
 - **The free tier is measured, not assumed, and re-measured when it might have changed.** One live
