@@ -89,24 +89,27 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 | Milestone | Scope | Share done |
 |---|---|---|
 | M1 | Data foundation, schema, splits, LLM client, cost ledger, first baselines | 100% |
-| M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 95% |
-| M3 | Escalation policy and threshold sweep (RQ2) | 85% |
-| M4 | Final runs and results | 5% |
-| M5 | Paper draft (due 26 March 2027) | 10% |
+| M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 100% |
+| M3 | Escalation policy and threshold sweep (RQ2) | 100% |
+| M4 | Final runs and results | 80% |
+| M5 | Paper draft (due 26 March 2027) | 35% |
 | M6 | RQ3 and ResearchDesk | 0% |
 | M7 | Dashboard | 0% |
 | M8 | Final submission | 0% |
 
-**Overall 39.3%; paper track (M1-M5) 56.1%.** `docs/PROGRESS.md` is the authoritative status file.
+**Overall 57.3%; paper track (M1-M5) 81.8%.** `docs/PROGRESS.md` is the authoritative status file.
 
 What those partial numbers do and do not mean:
 
-- **M2 at 95%** - the step scorer is trained, gated and frozen by hash; the prompt is frozen
-  (`prompt-freeze-v1`, 13 December 2026); the strong arm has run on all three sets; the cheap arm
-  is running one free-tier day at a time and is **not finished** (seed 0: calibration set complete
-  at 100/100, Test B complete at 120/120 and Test A at 116 of 184; two further seeds not
-  started; estimated completion 15 January 2027). What remains in M2 is calendar time, not work.
-- **M3 at 85% - the escalation policy is FROZEN** (`policy-freeze-v1`, 22 December 2026): the
+- **M2 at 100%** - the step scorer is trained, gated and frozen by hash; the prompt is frozen
+  (`prompt-freeze-v1`, 13 December 2026, amended once by DEC-088 in the client-side request rate
+  only); the strong arm has run on all three sets; and **the cheap arm is now complete on all three
+  sets at all three seeds** (calibration 300/300, Test B 360/360, Test A 552/552). The free-tier
+  day-at-a-time schedule that put completion at 15 January 2027 ended when the Groq Developer tier
+  took effect on 23 December (DEC-086), which raised the pacer from 8,000 to 250,000 tokens a
+  minute and turned three weeks of queued calls into one afternoon.
+- **M3 at 100% - the escalation policy is FROZEN and has now been APPLIED** (`policy-freeze-v1`,
+  22 December 2026): the
   post-call cascade at **τ = 0.80**, written into `configs/frozen.yaml` with the sha256 of both
   calibration artefacts and tagged on the commit that holds it. Everything it needed is in place:
   both filtered arms complete on the calibration set (A4 on 18 December, A3 on 21 December at
@@ -115,28 +118,68 @@ What those partial numbers do and do not mean:
   5-fold cross-fitted probabilities, the threshold swept 0 to 1 in steps of 0.01, every point
   priced from the ledger by arm, and each policy matched against a random-escalation control at its
   own rate. The ten mechanical preconditions are checked by `agentdoctor policy check`, not
-  recalled (`docs/FREEZE_CHECKLIST.md`). It is **not higher than 85%** because the frozen policy
-  has not yet been *applied* to anything: the test sets open in M4, under DEC-060.
-- **M4 at 5%** - the pre-registered analysis is written and tested, and `agentdoctor analysis
-  --dry` lists exactly which inputs it still needs. **Four of its twelve arm-by-set cells are
-  ready, four partial, four missing** - the filtered arms have not run on either test set, and the
-  cheap arm is still advancing one free-tier day at a time. No test metric has been computed.
-- **M5 at 10%** - six of the paper draft's nine sections are written and all 28 references are in
-  place, with every arXiv ID verified against the arXiv API (`reports/reference_check.md`). §9 now
-  carries both disclosed deviations, including the operating-point rule amended before the freeze
-  (DEC-082). The abstract, the RQ2 results and the conclusion are placeholders.
+  recalled (`docs/FREEZE_CHECKLIST.md`). It reached **100% on 23 December**, when the frozen policy
+  was *applied* to both test sets without being refitted - which was the one thing still missing.
+- **M4 at 80%** - **all twelve arm-by-set cells are ready** (`agentdoctor analysis --dry`), the
+  **test sets were opened on 23 December 2026 under DEC-084**, recorded and committed before any
+  metric was computed, and the pre-registered analysis has run: `reports/m4_results.md`. What
+  remains is the 1 February novelty re-check, the F1/F2 figures as figures rather than tables, and
+  the 28 February M4 freeze.
+- **M5 at 35%** - **eight of the paper draft's nine sections are written**, including the abstract
+  and §5.4-§5.6's test-set results, and all 28 references are in place with every arXiv ID verified
+  against the arXiv API (`reports/reference_check.md`). §9 carries all three disclosed deviations
+  (DEC-082's amended operating-point rule, DEC-088's amended request rate, and the test-set rule
+  itself). **§8, the conclusion, is the one remaining placeholder.**
 
-No test-set accuracy has been computed, for any system, by design.
+The test sets are open as of 23 December 2026 (DEC-084). Every test-set number in this README comes
+from `reports/m4_results.md` and none of it was changed after it was seen.
 
-## Results so far
+## Results
 
-> **No test-set number appears below, and none has been computed for any system.** The project's
-> own rules held every test metric back until the escalation threshold was frozen, which happened
-> on 22 December 2026 (`policy-freeze-v1`). The test sets stay closed until the pre-registered
-> analysis has every input it needs — `agentdoctor analysis --dry` says which are still missing —
-> and the evaluation code raises an exception rather than scoring a test split before then. What
-> follows is: diagnosis results on 30 prompt-development traces, step-scorer results on the
-> validation split, and the calibration the policy was fitted on. All in-domain.
+> **The test sets were opened on 23 December 2026 (DEC-084), and the headline result is split.**
+> The project's own rules held every test metric back until the escalation policy was frozen
+> (`policy-freeze-v1`, 22 December) **and** until all twelve pre-registered analysis inputs
+> existed. Both conditions were met on 23 December; DEC-084 was recorded and committed *before any
+> metric was computed*, so its position in git history is checkable. The frozen policy was
+> **applied, never refitted**, and nothing — τ, the margin, the baselines, the selection rule — was
+> changed after the numbers were seen.
+
+### RQ2: the frozen escalation policy on both test sets
+
+Post-call cascade, **τ = 0.80**, frozen on the calibration set before any test label was read.
+Source: `reports/m4_results.md`. Seed 0 is the headline because τ was selected on seed 0; the other
+two seeds agree to within 1.6 points and change no verdict.
+
+| | **Test B** (WWP-test, n = 120) | **Test A** (Who&When, n = 184) |
+|---|---|---|
+| cheap arm (A3) | 75.8% [68.3, 83.3] | 23.4% [17.4, 29.9] |
+| strong arm (A4) | 79.2% [71.7, 85.8] | 35.9% [28.8, 42.9] |
+| **AD-cascade (frozen)** | **90.0% [84.2, 95.0]** | **33.7% [27.2, 40.8]** |
+| escalation rate | 25% | 90% |
+| cost as % of always-strong | **38.1%** | **103.1%** |
+| Δ vs always-strong | **+10.8 [+5.0, +16.7]** | **−2.2 [−4.9, +0.0]** |
+| beats random escalation at the same rate? | **yes** (90.0% vs 76.7%) | **no** (33.7% vs 34.6%) |
+| pre-registered criterion | **PASS** | **FAIL (non-inferior)** |
+
+**On Test B the method works**: 10.8 points *more* accurate than always calling the strong model, at
+38% of its cost. **On Test A it fails its own criterion** — it escalates 90% of runs, ends up more
+expensive than always-strong, and does not beat a random control at that rate, which is a null and
+is reported as one.
+
+**The cause is measured, not guessed.** The frozen step scorer's recall@3 is 97.0% [95.8, 98.1] on
+validation and 96.0% [92.0, 99.0] on the calibration set, but **35.4% [28.2, 42.5] on Test A**, and
+five of the nine escalation signals depend on that scorer. An escalation policy inherits the
+distribution shift of whatever it escalates on.
+
+**The cue-controlled baselines say the same thing about RQ1, and we report it.** On Test A the
+frozen scorer's recall@1 is **5.5% [2.2, 8.8]**, *below* the trivial always-first-step baseline at
+**11.0% [6.6, 16.0]**. Our RQ1 claims are in-domain claims and do not transfer.
+
+### Earlier, in-domain results
+
+What follows is: diagnosis results on 30 prompt-development traces, step-scorer results on the
+validation split, and the calibration the policy was fitted on. All in-domain, and all labelled as
+such.
 
 Every result below, at a glance — **split, size and what it is allowed to support**:
 
@@ -146,7 +189,9 @@ Every result below, at a glance — **split, size and what it is allowed to supp
 | RQ1 step-scorer ranking | validation | 915 | in-domain, **not test** |
 | Escalation headroom | calibration set (router-fit) | 100 | exploratory, full-log arms, **not test** |
 | The escalation calibration (frozen τ) | calibration set (router-fit) | 100 | fitted on this set, **not test** |
-| Anything on Test A or Test B | — | — | **not computed, by rule** |
+| **RQ2 escalation result, frozen policy applied** | **Test B** (WWP-test) | **120** | **test set, opened 23 Dec 2026 under DEC-084** |
+| **RQ2 escalation result, frozen policy applied** | **Test A** (Who&When) | **184** | **test set, opened 23 Dec 2026 under DEC-084** |
+| **RQ1 scorer vs DEC-071 baselines** | **Test A** (Who&When) | **184** | **test set, out of domain** |
 
 Diagnosis on the 30 prompt-development traces, with 95% bootstrap confidence intervals
 (`reports/prompt_dev.md`):
@@ -286,22 +331,27 @@ The budget is a hard constraint, not an estimate.
 - **List-price accounting.** Reported cost is always the published list price, with dated prices in
   `configs/pricing.yaml` carrying their source URL and check date, so a provider's repricing
   cannot silently rewrite history. Batch-API calls are costed at the batch list price.
-- **Spent so far: $4.1806 of $20** across 1,293 calls, leaving $15.8194. By model:
-  `claude-sonnet-5-5` $3.6743 (660 calls, at the Batch API's half price,
-  reconciled against the provider's own figures to the cent) and `openai/gpt-oss-20b` $0.4060
-  (602 calls), plus $0.1003 on a model retired in December. Per purpose: `test_arms` $2.4398 of
-  its $8.00 cap and `routerfit_arms` $1.3631 of its $3.00. **No per-purpose cap has been
-  breached, and none is close.**
-- **The cheap model's $0.4060 is list price, not money spent**: it runs on a free tier that bills
-  $0. It is counted against the cap anyway, which is conservative in the right direction and keeps
-  one number meaningful instead of two.
-- **The free tier is measured, not assumed, and re-measured when it might have changed.** One live
-  call's `x-ratelimit-*` headers give **8,000 tokens per minute** and **100 requests per day** —
-  read on 14 and 18 December and again on **22 December 2026**, unchanged, which is how the
-  account is known to be on the free tier still rather than the Developer tier
-  (`scripts/groq_tier_probe.py`, DEC-083). The 200,000-tokens-per-day limit appears in no header
-  and comes from the provider's own refusal message. Tokens per day is the binding constraint, so
-  the cheap arm advances about 40 calls a day and no faster.
+- **Spent so far: $7.8221 of $20** across 3,755 calls, leaving $12.1779. By model:
+  `claude-sonnet-5-5` $5.5938 (964 calls, at the Batch API's half price, reconciled against the
+  provider's own figures to the cent) and `openai/gpt-oss-20b` $2.1280 (2,760 calls), plus $0.1003
+  on a model retired in December. Per purpose: `test_arms` $5.7796 of its $8.00 cap and
+  `routerfit_arms` $1.6648 of its $3.00. **No per-purpose cap has been breached.** Every one of the
+  2,292 calls that finished the experiment on 23 December was dry-run against its cap first.
+- **The cheap model's $2.1280 was list price on a free tier until 23 December, and is real money
+  after it.** Groq's free tier bills $0 and was charged at list price anyway (DEC-014), which is
+  conservative in the right direction; the Developer tier that took effect on 23 December (DEC-086)
+  bills for real, so the convention and the invoice now agree.
+- **The tier is measured, not assumed, and re-measured when it might have changed.** One live
+  call's `x-ratelimit-*` headers gave **8,000 tokens per minute** and **100 requests per day** on
+  14, 18 and 22 December; on **23 December 2026** the same probe
+  (`scripts/groq_tier_probe.py`) read **250,000 tokens per minute** and **500,000 requests per
+  day**, so the Developer tier had taken effect (DEC-086). The free tier's
+  200,000-tokens-per-day limit appeared in no header and came from the provider's own refusal
+  message; the paid tier reports no per-day token limit at all, so the value in
+  `configs/models.yaml` is labelled as a **self-imposed** ceiling rather than a measurement, and
+  the binding guards are the per-purpose USD caps. While the free tier was in force the cheap arm
+  advanced about 40 calls a day and no faster, which is why it took three weeks to get most of the
+  way through Test A and one afternoon to finish everything else.
 
 Run `agentdoctor budget` for the live figure and `agentdoctor strong project` for the projection;
 neither makes an API call.

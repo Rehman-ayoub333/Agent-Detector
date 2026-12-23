@@ -597,18 +597,22 @@ def test_a_second_seed_does_not_disturb_the_first(
 
 
 def test_the_measured_free_tier_limits_are_in_the_config() -> None:
-    """DEC-070 recorded these from the `x-ratelimit-*` headers and the 429 body on 14 Dec 2026.
+    """The limits in `configs/models.yaml`, pinned to whatever was last measured.
 
-    `groq_rpd` was re-measured on 18 Dec 2026 and had moved: Groq cut the free tier from 1,000
-    requests a day to 100 (DEC-077). The value is pinned here rather than left loose because
-    `daily_limits` exists so that a change in the provider's limits is visible, which is DEC-070's
-    own revisit trigger — a test that accepted any number would have hidden exactly this.
+    History, because the point of pinning them is that a provider change is visible: DEC-070 read
+    1,000 RPD / 8,000 TPM on 14 Dec 2026; DEC-077 found the free tier cut to 100 RPD on 18 Dec;
+    DEC-083 confirmed it unchanged on 22 Dec; **DEC-086 measured the Developer tier live on 23 Dec
+    at 500,000 RPD / 250,000 TPM**. This test failing is the designed outcome of such a change, not
+    a nuisance — a test that accepted any number would have hidden every one of those moves.
     """
     limits = daily_limits()
 
-    assert limits["groq_tpd"] == 200_000
-    assert limits["groq_rpd"] == 100, "DEC-077: cut from 1,000 on 18 Dec 2026"
-    assert limits["groq_tpm"] == 8_000, "the same limit the DEC-066 pacer enforces per minute"
+    # NOT a measured provider limit: no tier reports tokens-per-day in any header, and nothing has
+    # produced a 429 on the paid tier. This is the self-imposed ceiling DEC-086 labelled as such,
+    # with the per-purpose USD caps as the real guard.
+    assert limits["groq_tpd"] == 8_000_000
+    assert limits["groq_rpd"] == 500_000, "DEC-086: the Developer tier, measured 23 Dec 2026"
+    assert limits["groq_tpm"] == 250_000, "the same limit the DEC-066 pacer enforces per minute"
     assert "assumed" in str(limits["day_boundary"]), "the reset time is an assumption, not a fact"
 
 

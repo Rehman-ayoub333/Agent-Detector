@@ -603,8 +603,12 @@ def test_real_config_sets_the_dec061_budgets_and_pacing() -> None:
 
     # DEC-066 replaced DEC-061's fixed `groq: 2.0` with a token-aware budget, and DEC-064 removed
     # Gemini entirely (the Batches API queues server-side, so Anthropic needs no pacing).
+    # DEC-088 (23 Dec 2026) amended the frozen value from the free tier's 8,000 to the Developer
+    # tier's measured 250,000 — the one frozen value that may move, because a client-side rate
+    # limiter cannot change a prompt or a returned token. The prompt cap is pinned separately by
+    # `GROQ_TPM = 8000` in `diagnose/trim.py` and deliberately did NOT move with it.
     paces = pacing_seconds()
-    assert paces == {"groq_tpm": 8000.0}
+    assert paces == {"groq_tpm": 250_000.0}
 
 
 def test_backoff_is_exponential_without_retry_after() -> None:

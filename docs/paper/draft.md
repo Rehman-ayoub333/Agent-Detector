@@ -9,9 +9,11 @@ draft gate. **Status: draft. Nothing has been submitted.**
 
 > **Reading notes for every co-author and reviewer of this draft.**
 >
-> 1. **Sections 5 and 8 are placeholders.** The only results in this draft are RQ1 on the
->    Who&When Pro **validation** split, and they are labelled as such on every table. DEC-060
->    holds every test-set number until after the escalation-policy freeze (7 Feb 2027).
+> 1. **Section 5 now contains test-set results; section 8 is still a placeholder.** The test sets
+>    were opened on **23 December 2026** under DEC-084, after the escalation policy was frozen
+>    (`policy-freeze-v1`, 22 Dec) and after all twelve analysis inputs existed — DEC-060's gate was
+>    every input existing rather than a date (DEC-080). Every table still carries its **set** and
+>    its **status** in the heading. Nothing in §5.4–§5.6 was changed after the numbers were seen.
 > 2. **Every number in this file comes from a file in `reports/` or from the publication file**
 >    (`docs/paper/AgentDoctor_publication_file.pdf`, literature checked 14 Dec 2026). The source
 >    is named beside each one. No number has been estimated, rounded from memory, or carried over
@@ -23,10 +25,29 @@ draft gate. **Status: draft. Nothing has been submitted.**
 
 ## Abstract
 
-*[PLACEHOLDER — to be written once the test results exist. It must state: the question, the
-escalation result with its cost ratio and confidence interval, the non-inferiority verdict, and the
-cue-baseline caveat. It must not claim a headline accuracy without the cue-controlled baselines of
-§4.3 beside it.]*
+When an LLM multi-agent system fails, attributing the failure to a step and an agent is useful
+enough to be worth paying for and expensive enough to be worth not overpaying for. We ask when a
+cheap model is enough, and we answer it with a pre-registered escalation policy: a step scorer
+produces per-run signals, a logistic model turns them into `p̂`, the probability that the cheap
+model's answer is step-exact correct, and a run escalates to the strong model iff `p̂ < τ`. The
+policy, its signals, its coefficients, the threshold τ = 0.80 and the prompt were frozen and tagged
+on the calibration set before any test label was read, and the analysis plan was written and tested
+on synthetic data before the data existed. **The result is split between our two test sets, and we
+report both.** On the in-domain test split (n = 120) the frozen policy scores **90.0% [84.2, 95.0]**
+step-exact accuracy against **79.2% [71.7, 85.8]** for always calling the strong model — **+10.8
+points [+5.0, +16.7]** — at **38.1% of its cost**, escalating 25% of runs and beating a matched
+random-escalation control by 13.3 points. On the out-of-domain set (n = 184, a different failure
+benchmark) the same policy **fails its own pre-registered criterion**: it escalates 90% of runs,
+costs **103.1%** of always-strong, scores 2.2 points below it (**−2.2 [−4.9, +0.0]**, technically
+non-inferior but at no saving), and does **not** beat the random control at that rate. The cause is
+measurable rather than mysterious — the frozen scorer's recall@3 falls from 96.0% on the calibration
+set to 35.4% out of domain, and five of the nine escalation signals depend on that scorer — so an
+escalation policy inherits the distribution shift of whatever it escalates on. We also report the
+cue-controlled baselines this benchmark family requires, and they are sobering: out of domain the
+frozen scorer's recall@1 (5.5% [2.2, 8.8]) is *below* the trivial always-first-step baseline (11.0%
+[6.6, 16.0]), so our RQ1 claims hold in domain and do not transfer. To our knowledge this is the
+first cost-aware escalation policy for failure attribution that is frozen before the test sets are
+opened and reported against a random-escalation control on both sides of a distribution shift.
 
 ---
 
@@ -479,12 +500,13 @@ direction that matters.
 
 ## 5. Results
 
-> **Only RQ1 validation results and the calibration-set headroom analysis exist. Everything else is a
-> placeholder.** Every table below carries its **set** and its **status** in the subsection
-> heading. §5.1 is validation, in-domain. §5.2 is validation and train (plus the input-side counts
-> for every other split). §5.3 is calibration-set only and exploratory, with no τ frozen. **§5.4–§5.6
-> are placeholders and will stay placeholders until after the escalation-policy freeze of 7 Feb 2027
-> (DEC-060): no test-set number appears anywhere in this draft.**
+> **Every table below carries its set and its status in the subsection heading.** §5.1 is
+> validation, in-domain. §5.2 is validation and train (plus the input-side counts for every other
+> split). §5.3 is calibration-set only and exploratory, with no τ frozen. **§5.4–§5.6 are test-set
+> results**, computed on 23 December 2026 after DEC-084 opened the sets and after the policy was
+> frozen on 22 December. The frozen policy was **applied, never refitted**, and the analysis plan
+> was written and unit-tested on synthetic data on 17 December, before any test label existed.
+> Source for every test-set number: `reports/m4_results.md`.
 
 ### 5.1 RQ1 — step scorer and cue-controlled baselines (**validation, in-domain**)
 
@@ -635,36 +657,117 @@ oracle's and the random control's intervals overlap, so the calibration set alon
 a good policy from a lucky one; the exploratory fits land inside the random control's interval and
 are reported as *no evidence that the signals work*.
 
-### 5.4 RQ2 — cost–accuracy curve and escalation result
+### 5.4 RQ2 — cost–accuracy curve and escalation result (**test sets, frozen policy applied**)
 
-*[PLACEHOLDER — the escalation policy was frozen on 22 December 2026 (`policy-freeze-v1`), ahead of
-the 7 February 2027 deadline, at the post-call cascade with **τ = 0.80**; the test sets stay closed
-until the pre-registered analysis has every input (`agentdoctor analysis --dry`). Must contain: the
-cost–accuracy curve on Test A and Test B with the frozen τ marked; the headline table of cost as a
-percentage of always-strong with Δ step accuracy and its CI; the McNemar results with Holm
-correction; the non-inferiority verdict from §4.6, whichever way it goes; and — per DEC-082 — what
-**both** selection rules chose and what the superseded rule's operating point would have scored,
-beside the frozen one, for **both** AD-pre and AD-cascade (§3.6, §9).]*
+The test sets were opened on 23 December 2026 under DEC-084, which was recorded and committed
+before any metric was computed; the escalation policy was frozen the day before
+(`policy-freeze-v1`, post-call cascade, **τ = 0.80**). The policy is **applied, not refitted**:
+`p̂ = σ(intercept + Σ coefᵢ·xᵢ)` from the coefficients pinned in the freeze, escalating iff
+`p̂ < τ`. Source for every number in this subsection: `reports/m4_results.md`.
+**Status: test set, frozen policy, pre-registered analysis. Nothing was changed after seeing it.**
 
-The calibration the policy was frozen from, which is **not** a result and is on the set the policy
-was fitted on: the cheap filtered arm (A3) scores 75.0% [66.0, 83.0] at \$0.000742 per run and the
-strong filtered arm (A4) 82.0% [74.0, 89.0] at \$0.005717; the frozen cascade at τ = 0.80 scores
-87.0% [80.0, 93.0] while escalating 30% of runs at \$0.002457 — 43% of always-strong — against
-77.2% [70.0, 84.2] for random escalation at the same rate. Paired Δ against always-strong is
-+5.0 [+0.0, +10.0] points. Source: `reports/escalation_calibration.md`.
+**The result is split between the two test sets, and we report it that way.**
 
-### 5.5 In-domain versus out-of-domain
+| | Test B (WWP-test, n = 120) | Test A (Who&When, n = 184) |
+|---|---|---|
+| cheap filtered arm (A3) | 75.8% [68.3, 83.3] at \$0.000762 | 23.4% [17.4, 29.9] at \$0.000892 |
+| strong filtered arm (A4) | 79.2% [71.7, 85.8] at \$0.005818 | 35.9% [28.8, 42.9] at \$0.006637 |
+| **AD-cascade (frozen, τ = 0.80)** | **90.0% [84.2, 95.0]** at \$0.002216 | **33.7% [27.2, 40.8]** at \$0.006844 |
+| escalation rate | 25% | 90% |
+| cost as % of always-strong | **38.1%** | **103.1%** |
+| Δ step accuracy vs always-strong | **+10.8 [+5.0, +16.7]** | **−2.2 [−4.9, +0.0]** |
+| McNemar p (Holm-adjusted) | 0.0010 (0.0029) | 0.2188 (0.4375) |
+| non-inferior (lower bound > −5)? | yes | yes |
+| beats random escalation at the same rate? | **yes**, 90.0% against 76.7% [72.5, 80.8] | **no**, 33.7% against 34.6% [32.6, 37.0] |
+| oracle | 91.7% [86.7, 95.8] at 24% | 41.8% [34.8, 49.5] at 77% |
+| **pre-registered criterion (§4.6)** | **PASS** | **FAIL (non-inferior)** |
 
-*[PLACEHOLDER — the Who&When Pro test split beside Who&When (Test A), side by side, as G5
-requires. We already know the direction: B0 falls from 36.9% on Who&When Pro validation to 2.7%
-on Who&When, because the position prior that makes always-last strong on one dataset is wrong on
-the other.]*
+**On Test B the policy does what the method was designed to do.** It is **10.8 points more
+accurate than always-strong** — not merely non-inferior — at **38.1% of its cost**, escalating a
+quarter of runs, and it beats a random escalation control at the same rate by 13.3 points. The
+oracle scores 91.7%, so the frozen policy captures almost all of the available headroom (90.0%
+against a 75.8% floor and a 91.7% ceiling). The gain over always-strong is possible for the reason
+§5.3 anticipated: the cheap model gets some runs the strong model misses, so a policy that keeps
+the right cheap answers can beat the strong arm outright rather than merely approach it.
 
-### 5.6 Trimmed versus untrimmed
+**On Test A it fails its own criterion, and the failure is informative rather than marginal.** The
+policy escalates **90%** of runs, which makes it **more expensive than always-strong** (103.1%,
+because a cascade pays the cheap call and then the strong one) while scoring 2.2 points *below*
+it. It is technically non-inferior — the lower bound of −4.9 clears the −5 margin — but
+non-inferiority at 103% of the cost is not a result worth having, and DEC-080's own precondition is
+not met either: at a 90% escalation rate a matched random control scores **34.6% [32.6, 37.0]**,
+which is *higher* than the policy's 33.7%, so on this set **the learned signals carry no evidence
+of working at all**. We report that as a null and do not rescue it with a post-hoc threshold.
 
-*[PLACEHOLDER — 20% of Test A is trimmed and a trimmed prompt is a different question, so every
-metric is reported both ways. On the 30 prompt-development traces the split was 2 against 28 per
-arm, which cannot measure the difference it showed; Test A is where this question has an answer.]*
+**Why the two sets diverge is measurable, and it is not the escalation model.** The frozen step
+scorer's recall@3 is **97.0% [95.8, 98.1]** on validation and **96.0% [92.0, 99.0]** on the
+calibration set, but **35.4% [28.2, 42.5]** on Test A (T6). **Five of the nine** escalation signals
+depend on that scorer — three are its own top-1 probability, margin and entropy, and two more
+(`cheap_matches_scorer_top1`, `cheap_step_distance`) are computed against its top-1 step — so a
+policy fitted where the scorer is almost always right is being asked, on Test A, to act on evidence
+that is wrong about two thirds of the time. The 90% escalation rate is the
+visible symptom: `p̂` is below τ almost everywhere, because the features the model trusts have
+stopped being trustworthy. This is the train/test shift declared in advance in §4.2 and 03 §8.3 —
+injected failures in Who&When Pro against natural ones in Who&When — now with a number attached.
+
+**Both policies, as §3.7 requires, and what the superseded rule would have chosen (DEC-082).** The
+pre-call policy at the τ that 04 §3.5's superseded rule selected — **0.00** — escalates nothing and
+is therefore *identical to the always-cheap baseline by construction*: 75.8% [68.3, 83.3] on Test B
+and 23.4% [17.4, 29.9] on Test A, at 13.1% and 13.4% of always-strong cost, with Δ of
+−3.3 [−12.5, +5.8] and −12.5 [−19.6, −5.4] points. On Test A that lower bound of −19.6 is far
+outside the −5 margin. So the rule conflict DEC-082 resolved before the freeze was not academic:
+the rule we did not follow would have shipped always-cheap as the headline and failed the project's
+own success criterion on both sets, while the rule we did follow passes on one set and produces an
+honest null on the other.
+
+**Seed stability (DEC-081).** The three seeds of DEC-033 agree closely and neither verdict depends
+on which one is read: Test B gives 90.0 / 90.8 / 90.0% at a 25% escalation rate throughout, with Δ
+of +10.8 / +11.7 / +10.8; Test A gives 33.7 / 32.1 / 33.2% at 88–90%, with Δ of −2.2 / −3.8 / −2.7.
+Seed 0 is the headline because τ was selected on seed 0 of the calibration set; the other two are a
+stability check and are not pooled into it.
+
+### 5.5 In-domain versus out-of-domain (**test sets**)
+
+The two test sets are the in-domain/out-of-domain contrast G5 asks for, and §5.4's table is that
+comparison: every system scores far lower on Who&When (Test A) than on the Who&When Pro test split
+(Test B). The cheap arm falls from 75.8% to 23.4%, the strong arm from 79.2% to 35.9%, the oracle
+from 91.7% to 41.8%, and the frozen scorer's recall@3 from 96.0% on the calibration set to 35.4%.
+The direction was predicted in the earlier draft from B0's behaviour; the magnitude was not. What
+the escalation result adds to it is narrower and more useful: **the policy transfers to the set its
+signals transfer to, and not to the set they do not.** An escalation policy inherits the
+distribution shift of whatever it escalates on, which is a property of the design rather than of
+this particular fit. §7's first limitation — injected faults rather than natural ones — is the
+data-side statement of the same problem, declared before these numbers existed; §5.4 is the first
+time this project can put a size on it.
+
+**RQ1 out of domain, with the cue-controlled baselines beside it, as §4.3 requires.** The frozen
+scorer does not survive the move either, and the cue baselines are what make that visible. On Test A
+its **recall@1 is 5.5% [2.2, 8.8]**, which is *below* the trivial **always-first-step** baseline at
+**11.0% [6.6, 16.0]** and below **B1 (rules + position prior)** at 11.0% [6.6, 16.0]; at k = 3 it
+reaches 35.4% [28.2, 42.5] against always-first's 36.5% [29.8, 43.6] and length-only's
+35.4% [28.7, 42.5]. In other words, out of domain the scorer is **indistinguishable from, or worse
+than, baselines that read no text at all** — against 97.0% recall@3 in domain (§5.1, T2). We state
+this plainly because the published audits of this benchmark family (§2) exist precisely to catch
+claims that do not clear such baselines, and on Test A ours does not. The RQ1 claims of §5.1 are
+therefore **in-domain claims**, and we do not generalise them. Test A carries **no leak-marked runs
+at all** (0 of 184), so DEC-072's all-runs and leak-free columns coincide on this set and the gap
+cannot be explained by contamination.
+
+### 5.6 Trimmed versus untrimmed (**test sets**)
+
+DEC-065 trims a prompt that cannot fit the cheap provider's per-request limit, and a trimmed prompt
+is a different question, so every metric is reported both ways. On Test A **9 of 184 runs (4.9%)**
+are trimmed, and the frozen policy scores **35.4% [28.6, 42.9]** on the 175 untrimmed runs against
+**0.0% [0.0, 0.0]** on the 9 trimmed ones. Not one trimmed run is answered correctly. On Test B no
+run is trimmed, so the two columns coincide at 90.0%.
+
+Nine runs cannot carry a confidence interval worth quoting, and we do not claim one: the honest
+statement is that the trimmed subset is small, that it scored zero, and that 0/9 is consistent with
+anything from "trimming destroys the answer" to "these nine were the hardest traces in the set" —
+the 95% interval on 0/9 reaches 28% on its own. What it does rule out is the convenient assumption
+that trimming is harmless. The earlier draft expected 20% of Test A to be trimmed and 4.9% is what
+the frozen cap produced; the subset is therefore smaller than planned *and* worse than planned.
+
 
 ---
 
