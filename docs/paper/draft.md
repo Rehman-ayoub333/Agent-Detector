@@ -824,7 +824,7 @@ quietly dropping them.]*
 
 ## 9. Reproducibility statement
 
-**Code.** <https://github.com/Rehman-ayoub333/Agent-Detector> — Python 3.12, pinned dependencies
+**Code.** <https://github.com/Rehman-ayoub333/Agent-Doctor> — Python 3.12, pinned dependencies
 (`uv.lock`), CPU only, no GPU. Every result in this paper is produced by a command recorded in the
 repository; the RQ1 tables of §5.1 come from `agentdoctor cue-controls` and the headroom table of
 §5.3 from `agentdoctor router headroom`, both of which run offline and cost nothing.

@@ -165,5 +165,5 @@ marks a frozen prompt rather than a release.
 - `reports/week1_checks.md` and `reports/cost_pilot.md`, both regenerated from the database rather
   than from a transcript.
 
-[Unreleased]: https://github.com/Rehman-ayoub333/Agent-Detector/compare/prompt-freeze-v1...HEAD
-[0.1.0]: https://github.com/Rehman-ayoub333/Agent-Detector/releases/tag/prompt-freeze-v1
+[Unreleased]: https://github.com/Rehman-ayoub333/Agent-Doctor/compare/prompt-freeze-v1...HEAD
+[0.1.0]: https://github.com/Rehman-ayoub333/Agent-Doctor/releases/tag/prompt-freeze-v1

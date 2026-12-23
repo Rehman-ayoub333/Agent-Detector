@@ -2,7 +2,7 @@
 
 **When is a cheap model enough? Cost-aware escalation for failure attribution in LLM multi-agent systems.**
 
-[![CI](https://github.com/Rehman-ayoub333/Agent-Detector/actions/workflows/ci.yml/badge.svg)](https://github.com/Rehman-ayoub333/Agent-Detector/actions/workflows/ci.yml)
+[![CI](https://github.com/Rehman-ayoub333/Agent-Doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/Rehman-ayoub333/Agent-Doctor/actions/workflows/ci.yml)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -311,8 +311,8 @@ neither makes an API call.
 Requires Python 3.12 and [uv](https://docs.astral.sh/uv/). Dependencies are fully pinned.
 
 ```bash
-git clone https://github.com/Rehman-ayoub333/Agent-Detector.git
-cd Agent-Detector
+git clone https://github.com/Rehman-ayoub333/Agent-Doctor.git
+cd Agent-Doctor
 uv sync                        # installs the pinned environment
 
 cp .env.example .env           # then open .env and paste your keys
@@ -436,7 +436,7 @@ kept in step with it by hand.
   year         = {2027},
   note         = {BS Computer Science final year project,
                   Government College University Faisalabad. Paper in preparation.},
-  howpublished = {\url{https://github.com/Rehman-ayoub333/Agent-Detector}}
+  howpublished = {\url{https://github.com/Rehman-ayoub333/Agent-Doctor}}
 }
 ```
 
@@ -449,7 +449,7 @@ Datasets table above.
 
 **Rehman Ayoub** — BS Computer Science, Government College University Faisalabad (2026–27).
 GitHub: [@Rehman-ayoub333](https://github.com/Rehman-ayoub333) ·
-Repository: [Agent-Detector](https://github.com/Rehman-ayoub333/Agent-Detector)
+Repository: [Agent-Doctor](https://github.com/Rehman-ayoub333/Agent-Doctor)
 
 ---
 

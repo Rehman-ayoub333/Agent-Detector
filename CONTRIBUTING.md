@@ -13,8 +13,8 @@ agree the approach before you spend time on it.
 Requires Python 3.12 (pinned in `.python-version`) and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/Rehman-ayoub333/Agent-Detector.git
-cd Agent-Detector
+git clone https://github.com/Rehman-ayoub333/Agent-Doctor.git
+cd Agent-Doctor
 uv sync --frozen            # the exact locked environment CI uses
 ```
 

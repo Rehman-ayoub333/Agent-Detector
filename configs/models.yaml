@@ -80,14 +80,27 @@ pacing_seconds:
 # 200000, Used 196613, Requested 7595". So `groq_tpd` is measured from that error, not from a
 # header, and is the one number here that cannot currently be re-read without exhausting the day.
 daily_limits:
-  groq_tpd: 200000
-  # DEC-077 (18 Dec 2026): Groq cut the free tier's requests per day from 1,000 to 100. Measured
-  # the same way DEC-070 measured the 1,000 — one live call's `x-ratelimit-limit-requests: 100`,
-  # with `x-ratelimit-reset-requests: 14m24s` = 864 s = 86,400/100, which is what identifies the
-  # bucket as per-DAY rather than per-minute. Recorded, not enforced: the runner stops on tokens,
-  # and 200,000 TPD less the reserve allows ~45 calls a day, well inside 100.
-  groq_rpd: 100
-  groq_tpm: 8000
+  # DEC-086 (23 Dec 2026): the DEVELOPER tier is ACTIVE. Measured by `scripts/groq_tier_probe.py`,
+  # one live call on openai/gpt-oss-20b (72 input + 1 output): `x-ratelimit-limit-requests:
+  # 500000` with `reset-requests: 172ms` (500,000 x 0.172 s = 86,000 s, so still a per-DAY
+  # bucket), and `x-ratelimit-limit-tokens: 250000` with `reset-tokens: 17ms` (per-MINUTE).
+  # Supersedes DEC-077/DEC-083's free-tier readings of 100 RPD / 8,000 TPM on this account.
+  #
+  # `groq_tpd` is the one number the API still does not report on any tier — the free tier's
+  # 200,000 came from the body of a 429 (see above), and nothing has produced a 429 on the paid
+  # tier. So this value is NOT a measured provider limit: it is a SELF-IMPOSED daily ceiling,
+  # set to cover the whole remaining cheap-arm backlog (~2,000 calls x ~3,800 metered tokens =
+  # ~7.6M) with margin. The binding guards are the per-arm USD caps in `configs/budget.yaml`
+  # and Groq's own 429, not this line. DEC-083 refused to invent paid-tier numbers; the two
+  # above are now measured, and this one is still labelled for what it is.
+  groq_tpd: 8000000
+  groq_rpd: 500000
+  groq_tpm: 250000
+  # NOTE: the prompt trim cap does NOT move with this. It is pinned by the module constant
+  # `GROQ_TPM = 8000` in `diagnose/trim.py` (DEC-065), so the cap stays at 7,500 metered /
+  # 7,224 estimated tokens. It must: every prediction already stored was produced under that
+  # cap, the same trimmed prompt goes to both arms, and the prompt is frozen. Raising the
+  # pacer's TPM changes the RATE calls are sent at and nothing about their content.
   # Held back from every day's quota (DEC-074, raised from DEC-070's 8,000 on 16 Dec evidence).
   # A call that fails at the provider still spends Groq's quota but reaches our ledger with zero
   # tokens, so the ledger under-counts. On 16 Dec the ledger said 183,525 used while Groq's own

@@ -8,7 +8,7 @@ deployment, so the realistic risk here is a **leaked API key** rather than a rem
 Please report privately first, not in a public issue:
 
 1. **Preferred:** GitHub's private reporting — *Security* → *Report a vulnerability* on
-   [the repository](https://github.com/Rehman-ayoub333/Agent-Detector/security/advisories/new).
+   [the repository](https://github.com/Rehman-ayoub333/Agent-Doctor/security/advisories/new).
 2. **Or email:** ranarehman333x@gmail.com with `SECURITY` in the subject.
 
 Please include what you found, how to reproduce it, and what it would let someone do. You will get
