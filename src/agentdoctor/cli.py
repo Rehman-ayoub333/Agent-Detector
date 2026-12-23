@@ -200,15 +200,41 @@ def _cmd_analysis(args: argparse.Namespace) -> int:
     """M4's analysis. Only `--dry` is available while DEC-060 holds the test-set metrics."""
     from agentdoctor.eval.analysis_inputs import main_analysis_dry
 
-    if not args.dry:
+    if args.dry:
+        print(main_analysis_dry())
+        return 0
+
+    # The gate is DEC-084's, not a date. It used to refuse until 7 Feb 2027, which DEC-080 had
+    # already replaced with "when the inputs exist" — the policy freeze happened on 22 Dec and the
+    # sets were opened on 23 Dec, so a date check would now be refusing on a superseded rule.
+    # What it checks instead is what DEC-084 actually requires: every input present, and both
+    # freezes verifying. `eval.m4` re-checks the policy freeze itself and refuses if
+    # `configs/frozen.yaml` and `reports/escalation_thresholds.json` disagree.
+    from agentdoctor.eval.analysis_inputs import collect
+    from agentdoctor.freeze import verify
+
+    inventory = collect()
+    missing = [cell for cell in inventory if cell.state != "ready"]
+    if missing:
         print(
-            "agentdoctor analysis: only --dry is available until the router freeze "
-            "(7 Feb 2027). DEC-060 holds every test-set metric until then, and the "
-            "analysis plan itself is in src/agentdoctor/eval/analysis.py, tested on "
-            "synthetic data."
+            "agentdoctor analysis: refusing to open the test sets - "
+            f"{len(missing)} of {len(inventory)} inputs are not ready "
+            f"({', '.join(f'{c.system}/{c.dataset}' for c in missing)}). "
+            "DEC-060's gate is that every input exists. Run `--dry` for the inventory."
         )
         return 2
-    print(main_analysis_dry())
+
+    report = verify()
+    if not report.ok:
+        print(
+            "agentdoctor analysis: refusing - the prompt freeze does not verify.\n"
+            f"{report.describe()}"
+        )
+        return 2
+
+    from agentdoctor.eval.m4 import main_m4
+
+    print(f"wrote {main_m4()}")
     return 0
 
 

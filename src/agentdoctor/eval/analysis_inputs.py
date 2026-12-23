@@ -105,7 +105,9 @@ def describe(statuses: list[InputStatus]) -> str:
     """The dry-run report: a table, then what is blocking, in plain words."""
     lines = [
         "=== agentdoctor analysis --dry (03 section 8.1 / 04 section 6.6) ===",
-        "No label read, no metric computed, no call made. DEC-060 holds until 7 Feb 2027.",
+        "No label read, no metric computed, no call made. DEC-060's gate was every input "
+        "existing, not a date (DEC-080); the test sets were opened on 23 Dec 2026 under DEC-084 "
+        "and the results are in reports/m4_results.md.",
         "",
         "| system | set | seeds | stored/expected | seeds present | state |",
         "|---|---|---:|---:|---:|---|",
