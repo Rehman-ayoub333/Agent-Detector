@@ -144,8 +144,11 @@ def build(path):
             "the held-out test sets are opened. On development data, the step scorer reaches 84.6% recall@1 on "
             "915 validation runs (best simple baseline 36.3%), and the frozen escalation policy reaches 87% step "
             "accuracy against 82% for always using the strong model, at 43% of its cost, on a 100-run calibration "
-            "set. Final results on two held-out test sets (304 runs) are expected in early 2027, with a journal "
-            "submission planned for Transactions on Machine Learning Research."),
+            "set. On the held-out test sets (304 runs, opened once on 23 Dec 2026) the result is split. On "
+            "planted errors the policy reaches 90.0% against 79.2% for the strong model at 38% of its cost. On "
+            "natural errors it reaches 33.7% against 35.9% at 103% of the cost and does not beat random "
+            "escalation, so it fails its target there. Explaining and repairing this transfer failure is now "
+            "the main open question. A journal submission is planned to Transactions on Machine Learning Research."),
           P("<b>Keywords:</b> multi-agent systems, large language models, failure attribution, model routing, "
             "cost-aware inference, cascades, pre-registration")]
 
@@ -264,8 +267,8 @@ def build(path):
 
     # ------------------------------------------------ 6 results
     s += [CondPageBreak(9 * cm), P("6. Preliminary Results", h1),
-          P("The following results come from development data. The held-out test sets remain closed until all "
-            "experiments are complete.", ParagraphStyle("note", parent=body, fontName="Crimson-I",
+          P("Sections 6.1 and 6.2 come from development data. Section 6.3 gives the held-out test results, "
+            "computed once with every model and threshold already frozen.", ParagraphStyle("note", parent=body, fontName="Crimson-I",
                                                         fontSize=10.5, textColor=GREY)),
           P("6.1 Step scorer (RQ1), 915 validation runs", h2),
           T([H(["Method", "recall@1 [95% CI]"]),
@@ -285,13 +288,25 @@ def build(path):
              ["Random escalation at the same rate", "77.2% [70.0, 84.2]", "30%", "~43%"],
              ["Oracle (upper bound)", "89.0% [83.0, 95.0]", "-", "-"]],
             [5.6 * cm, 4.2 * cm, 3.0 * cm, W - 12.8 * cm], bold_rows=(3,)),
-          P("Table 2. The threshold was selected on these same 100 runs, so this estimate is optimistic; the "
-            "test sets will decide.", cap),
-          P("6.3 Engineering indicators", h2),
-          T([["Automated tests", "927 passing; continuous integration on Windows and Linux"],
-             ["Strong-model reliability", "404 of 404 calls returned valid answers"],
+          P("Table 2. The threshold was selected on these same 100 runs, so this estimate is optimistic; "
+            "Table 3 gives the held-out result.", cap),
+          P("6.3 Held-out test results (RQ2), opened 23 December 2026", h2),
+          T([H(["Test set", "Frozen policy", "Always strong", "Random", "Cost", "Target"]),
+             ["<b>Test B</b>, planted errors (120 runs)", "<b>90.0%</b> [84.2, 95.0]", "79.2% [71.7, 85.8]", "76.7%", "38.1%", "<b>Met</b>"],
+             ["<b>Test A</b>, natural errors (184 runs)", "<b>33.7%</b> [27.2, 40.8]", "35.9% [28.8, 42.9]", "34.6%", "103.1%", "<b>Missed</b>"]],
+            [4.6 * cm, 3.5 * cm, 3.5 * cm, 1.8 * cm, 1.6 * cm, W - 15.0 * cm]),
+          P("Table 3. Step accuracy with 95% confidence intervals. Cost is relative to always using the strong model.", cap),
+          P("<b>Why it fails on natural errors.</b> On Test A the step scorer ranks the guilty step first in only 5.5% of "
+            "runs, below always choosing the first step (11.0%), so H1 is not supported there. Exploratory analysis "
+            "after the tests were opened shows that planted errors fall mostly in the last third of a log (66.7% "
+            "of Test B) while natural errors fall most often in the first third (45.3% of Test A). The scorer also builds the shortened log "
+            "that both models read, and in about 34% of Test A runs the guilty step was missing from it. These "
+            "findings are exploratory and do not change the pre-registered result."),
+          P("6.4 Engineering indicators", h2),
+          T([["Automated tests", "941 passing; continuous integration on Windows and Linux"],
+             ["Strong-model reliability", "404 of 404 calls valid before the final test runs"],
              ["Cheap-model invalid rate", "1.0% on the calibration set (pre-registered ceiling 5%)"],
-             ["Budget", "USD 4.18 spent of a USD 20 hard cap (1,293 logged calls)"],
+             ["Budget", "USD 7.82 spent of a USD 20 hard cap (3,755 logged calls)"],
              ["Decision log", "More than 80 recorded design decisions, each with its rationale"]],
             [5.0 * cm, W - 5.0 * cm], header=False)]
 
@@ -324,7 +339,7 @@ def build(path):
     # ------------------------------------------------ 10 budget
     s += [P("10. Resources and Budget", h1),
           T([H(["Item", "Cost", "Notes"]),
-             ["LLM API usage (cheap + strong)", "USD 20 hard cap", "USD 4.18 spent; Batch API at half price"],
+             ["LLM API usage (cheap + strong)", "USD 20 hard cap", "USD 7.82 spent; Batch API at half price"],
              ["Computing", "None", "Own laptop (8 GB RAM, no GPU); no cloud servers"],
              ["Software", "None", "Open-source Python stack (uv, LightGBM, model2vec, SQLite, Streamlit)"],
              ["Datasets", "None", "Public research benchmarks"]],
@@ -333,7 +348,7 @@ def build(path):
     # ------------------------------------------------ 11 risks
     s += [P("11. Risks and Mitigation", h1),
           T([H(["Risk", "Mitigation"]),
-             ["The escalation policy does not beat random on the test sets", "Reported honestly as a finding; the "
+             ["The policy fails on natural errors (this happened on Test A)", "Reported openly as a main finding; the "
               "cost-accuracy and headroom analysis remain contributions"],
              ["Benchmark artefacts inflate results", "Leak-free and surface-cue analyses; natural-fault test set"],
              ["API rate limits or price changes", "Budget cap in code, caching, paid tier when needed, prices logged"],

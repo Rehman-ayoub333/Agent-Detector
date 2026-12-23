@@ -65,7 +65,7 @@ def architecture(W):
     d.add(Rect(0, 76, za, 184, rx=6, ry=6, fillColor=TEAL_L, strokeColor=None))
     d.add(Rect(za + 6, 76, W - za - 6, 184, rx=6, ry=6, fillColor=PURP_L, strokeColor=None))
     _text(d, 10, 248, "STAGE A  \u00b7  CHEAP SCREENING  \u00b7  runs on every failed run", 7, SANS_B, TEAL, "start")
-    _text(d, za + 12, 248, "STAGE B  \u00b7  ONLY IF ESCALATED", 7, SANS_B, PURP, "start")
+    _text(d, za + 12, 248, "STAGE B  \u00b7  ESCALATED", 7, SANS_B, PURP, "start")
     # stage A cards
     _card(d, xs[0], top, cw, ch, "Failed run", ["Multi-agent log", "who did what,", "step by step"], NAVY, 1)
     _card(d, xs[1], top, cw, ch, "Step scorer", ["LightGBM ranker", "no LLM call", "top-k shortlist"], TEAL, 2)
@@ -147,10 +147,10 @@ def protocol(W):
 def gantt(W):
     months = ["Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun"]
     rows = [("M1  Data, ledger, baselines", 0.3, 1.6, "done"),
-            ("M2  Step scorer + LLM diagnosers", 1.35, 2.5, "now"),
+            ("M2  Step scorer + LLM diagnosers", 1.35, 1.75, "done"),
             ("M3  Escalation policy (frozen 22 Dec)", 1.5, 1.75, "done"),
-            ("M4  Test evaluation + analysis", 1.75, 2.95, "plan"),
-            ("M5  Paper draft (gate 26 Mar)", 2.5, 4.85, "plan"),
+            ("M4  Test evaluation + analysis", 1.72, 2.95, "now"),
+            ("M5  Paper draft (gate 26 Mar)", 1.75, 4.85, "now"),
             ("M6  RQ3 on ResearchDesk", 3.05, 4.5, "plan"),
             ("M7  Dashboard + hardening", 5.0, 6.5, "plan"),
             ("M8  Final report + defence", 6.5, 7.9, "plan")]
