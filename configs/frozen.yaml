@@ -104,8 +104,34 @@ settings:
     max_json_repairs: 1
     backoff_base_seconds: 2.0
     max_backoff_seconds: 120.0
+  # AMENDED ONCE, by DEC-088 (23 Dec 2026), and this is the only amended value in the file.
+  # Frozen on 2026-12-13 at 8,000 — the Groq FREE tier's per-minute token limit — under DEC-061's
+  # rule that pacing freezes together with the prompt hash. DEC-086 measured the account onto the
+  # Developer tier at 250,000 TPM, so the frozen number stopped describing the account it was
+  # meant to describe, and at 8,000 the pacer allowed ~1 call a minute (measured: 8 calls in
+  # 9.7 min), which is ~40 hours for the remaining cheap-arm backlog.
+  # WHY THIS ONE VALUE MAY MOVE AND THE OTHERS MAY NOT: `pacing.groq_tpm` is a CLIENT-SIDE RATE
+  # limiter. It decides how long to wait between requests and cannot change a prompt, a schema,
+  # an output budget or a returned token. Every other value in this block changes what the model
+  # sees or may write. The prompt cap below is NOT derived from this value — it is pinned
+  # independently at 7,500 metered / 7,224 estimated by the module constant `GROQ_TPM = 8000` in
+  # `diagnose/trim.py` (DEC-065) — so no prompt changes and every stored prediction stays
+  # comparable with every new one. Recorded as a disclosed deviation in the paper's §9.
   pacing:
-    groq_tpm: 8000
+    groq_tpm: 250000
+  # The amendment's own record. Kept OUTSIDE `pacing:` on purpose: `freeze.py` checks every key
+  # under `pacing` against the live config, so provenance written in there would be read as a
+  # pacing parameter that does not exist and fail the verification.
+  pacing_amendment:
+    key: pacing.groq_tpm
+    was_frozen_at: 8000
+    now: 250000
+    amended_by: DEC-088
+    amended_at: 2026-12-23
+    supersedes_tag: prompt-freeze-v1
+    amended_tag: prompt-freeze-v1.1
+    measured_by: DEC-086 (scripts/groq_tier_probe.py)
+    prompt_cap_unchanged: true
   prompt_cap:
     metered_tokens: 7500
     estimated_tokens: 7224

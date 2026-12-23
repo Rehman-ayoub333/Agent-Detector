@@ -15,7 +15,11 @@ import pytest
 from agentdoctor.data import db
 from agentdoctor.llm.client import TPM_WINDOW_SECONDS, LlmClient
 
-TPM = 8000.0  # Groq's free-tier limit, from its own 413 text
+TPM = 8000.0  # Groq's FREE-tier limit, from its own 413 text. Still the right number for the
+# unit tests below: they drive a fake clock to prove the pacer's arithmetic, and that arithmetic
+# is the same whatever the limit is. The LIVE config moved to the Developer tier's 250,000 under
+# DEC-088; `test_pacing_comes_from_the_real_config` is the one test that reads the real file.
+LIVE_TPM = 250000.0  # DEC-086 measured, DEC-088 amended the freeze to it (prompt-freeze-v1.1)
 
 
 @pytest.fixture
@@ -168,7 +172,10 @@ def test_pacing_comes_from_the_real_config() -> None:
 
     load_models.cache_clear()
     paces = pacing_seconds()
-    assert paces == {"groq_tpm": TPM}, "DEC-066 replaced the fixed groq gap with a TPM budget"
+    assert paces == {"groq_tpm": LIVE_TPM}, (
+        "DEC-066 replaced the fixed groq gap with a TPM budget, and DEC-088 amended the frozen "
+        "value from the free tier's 8,000 to the Developer tier's measured 250,000"
+    )
 
 
 def test_the_call_path_paces_on_input_plus_output_budget(conn: sqlite3.Connection) -> None:

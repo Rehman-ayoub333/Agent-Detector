@@ -73,6 +73,7 @@ pacing_seconds:
   # a minute, which is what made a 184-item set an afternoon; measured on the morning of 23 Dec,
   # 8 calls took 9.7 minutes. It does NOT change the prompt trim cap, which is pinned separately
   # by `GROQ_TPM = 8000` in `diagnose/trim.py` (DEC-065) and stays at 7,500 metered tokens.
+  # AMENDED by DEC-088 (23 Dec 2026) from the frozen 8,000. prompt-freeze-v1.1 pins this value.
   groq_tpm: 250000
 
 # The Groq free tier's own daily ceilings (DEC-070). `groq_tpm` above is the per-minute limit the

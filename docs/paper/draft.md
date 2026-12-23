@@ -916,6 +916,27 @@ after seeing calibration numbers is a weaker pre-registration than one never cha
 the reason it was changed is that the original rule's choice failed the project's own definition of
 success on data the policy was fitted on.
 
+**A third disclosed deviation: one frozen value was amended — the client-side request rate
+(DEC-088, 23 December 2026).** Our freeze pins the pacing limit together with the prompt hash, so
+that a reported result always names the conditions it was produced under. It was frozen on 13
+December at the cheap provider's free-tier limit of **8,000 tokens per minute**. On 23 December a
+measured tier change (DEC-086: 500,000 requests/day and 250,000 tokens/minute, read from the
+provider's own rate-limit headers) meant the frozen figure no longer described the account it was
+frozen to describe, and at 8,000 the pacer allowed roughly **one call per minute** — about **40
+hours** for the remaining cheap-arm calls. We amended that one value to the measured 250,000 and
+changed nothing else. The reason this is not the thin end of a wedge is specific to what the value
+is: it is a **client-side delay between requests**, so it can change *when* a request is sent and
+cannot change the prompt, the schema, the output budget, or any returned token. In particular the
+**prompt cap did not move** — it stays at 7,500 metered / 7,224 estimated tokens, pinned
+independently in the trimming module — so every prompt sent after the amendment is byte-identical
+to the prompts answered before it, and new predictions remain comparable with stored ones. The
+amendment is recorded inside the freeze file itself (old value, new value, date, decision ID) and
+tagged `prompt-freeze-v1.1`, with the original `prompt-freeze-v1` tag left in place so both states
+remain checkable from the repository. The objection stands and we state it: a freeze that can be
+amended is weaker than one that cannot. What limits the damage here is that the amended quantity
+provably cannot move a result, that no test label had been read when it was amended, and that the
+two tags let a reader verify both claims rather than take them on trust.
+
 **Pre-registration.** The statistics protocol (§4.5), the non-inferiority margin (§4.6), the
 operating-point rule (§3.6, as amended by DEC-082 above — before any test label was read) and the
 decision to withhold all test-set metrics until after the escalation-policy freeze (DEC-060) were
