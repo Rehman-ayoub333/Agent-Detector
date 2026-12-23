@@ -156,10 +156,10 @@ def timeline():
     months = ["Nov", "Dec", "Jan", "Feb", "Mar", "Apr", "May", "Jun"]
     rows = [("M1 Data + first baseline", 1.35, 1.8, "done"),
             ("M2 Scorer + LLM arms", 1.4, 2.55, "now"),
-            ("M3 Escalation policy (7 Feb)", 2.55, 3.25, "plan"),
-            ("M4 Final runs + results", 3.25, 3.95, "plan"),
+            ("M3 Escalation policy (frozen 22 Dec)", 1.5, 1.75, "done"),
+            ("M4 Final runs + results", 1.75, 2.9, "plan"),
             ("M5 Paper draft (26 Mar)", 4.0, 4.85, "plan"),
-            ("M6 RQ3 on ResearchDesk", 5.15, 6.05, "plan"),
+            ("M6 RQ3 on ResearchDesk", 3.1, 4.4, "plan"),
             ("M7 Dashboard + hardening", 6.1, 6.98, "plan"),
             ("M8 Final FYP submission", 7.0, 7.9, "plan")]
     lw, rh = 132, 15
@@ -199,15 +199,15 @@ def build(path):
             ParagraphStyle("d", parent=body, alignment=TA_CENTER, textColor=GREY)),
           Spacer(1, 1.6 * cm)]
     team = [H(["Role", "Name", "Roll No."]),
-            ["Lead researcher &amp; engineer", "Rehman Ayoub", "236132"],
+            ["Lead researcher &amp; engineer", "Muhammad Rehman Ayoub", "236132"],
             ["Research assistant (analysis, documentation, presentation)", "Umair Saddiqui",
-             "________"],
-            ["Supervisor", "________________________", ""]]
+             "236134"],
+            ["Supervisor", "Sir Tahir Abdullah", ""]]
     s += [table(team, [7.6 * cm, 5.6 * cm, 3.4 * cm]), Spacer(1, 1.4 * cm),
           P("Department of Computer Science<br/>Government College University Faisalabad (GCUF), "
             "Pakistan", ParagraphStyle("u", parent=body, alignment=TA_CENTER)),
           Spacer(1, 0.9 * cm),
-          P("Code: github.com/Rehman-ayoub333/Agent-Detector &nbsp;&nbsp;|&nbsp;&nbsp; "
+          P("Code: github.com/Rehman-ayoub333/Agent-Doctor &nbsp;&nbsp;|&nbsp;&nbsp; "
             "Target venue: Transactions on Machine Learning Research (TMLR)",
             ParagraphStyle("c", parent=cap, alignment=TA_CENTER)),
           PageBreak()]
@@ -223,10 +223,10 @@ def build(path):
                "progress). 812 automated tests pass."],
               ["What is measured", "Accuracy <i>and</i> money for every diagnosis, from tokens "
                "x list price, so each method sits on a cost-accuracy curve."],
-              ["Key result so far", "On 100 clean calibration traces, an ideal escalation policy would "
-               "reach <b>91%</b> step accuracy at <b>34%</b> of the strong model's cost, above "
-               "the strong model alone (85%). Our task is to learn to get as close to this as "
-               "possible."],
+              ["Key result so far", "On 100 calibration traces (no test data used), our frozen "
+               "escalation policy reached <b>87%</b> step accuracy, 5 points <b>above</b> always using "
+               "the strong model (82%), at only <b>43%</b> of its cost. Final test results follow in "
+               "January 2027."],
               ["Budget", "Hard cap of USD 20 for all API use, enforced in code. "
                "USD 3.43 spent so far."],
               ["Publication target", "A journal paper in <b>TMLR</b> (2027), with an arXiv "
@@ -425,8 +425,8 @@ def build(path):
 
     # ---------------- 9 timeline
     s += [CondPageBreak(6 * cm), P("9. Timeline", h1), timeline(),
-          P("Figure 2. Milestones (green: done, amber: in progress, blue: planned). Fixed gates: "
-            "escalation-policy freeze 7 Feb, results freeze 28 Feb, paper draft 26 Mar, final submission "
+          P("Figure 2. Milestones (green: done, amber: in progress, blue: planned). The escalation "
+            "policy was frozen on 22 Dec 2026. Fixed gates: results freeze 28 Feb, paper draft 26 Mar, final submission "
             "June 2027.", cap)]
 
     # ---------------- 10 team

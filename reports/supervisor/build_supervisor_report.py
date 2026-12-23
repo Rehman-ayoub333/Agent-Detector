@@ -11,12 +11,12 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table,
                                 TableStyle, KeepTogether)
 
 # ---------------------------------------------------------------- CONTENT
-REPORT_NO = 12
-REPORT_DATE = "22 December 2026"
+REPORT_NO = 13
+REPORT_DATE = "22 December 2026 (evening)"
 TITLE = ("AgentDoctor: When Is a Cheap Model Enough? Cost-Aware Escalation "
          "for Failure Attribution in LLM Multi-Agent Systems")
 AUTHOR = "Rehman Ayoub - BS Computer Science (Final Year), GCU Faisalabad"
-REPO = "github.com/Rehman-ayoub333/Agent-Detector"
+REPO = "github.com/Rehman-ayoub333/Agent-Doctor   |   Supervisor: Sir Tahir Abdullah"
 
 SUMMARY = (
     "When a team of LLM agents fails a task, AgentDoctor finds which agent and "
@@ -37,7 +37,7 @@ PROGRESS = [  # milestone, weight, % done, note
     ("M1 Data, ledger, baselines", 10, 100, "Done 12 Dec (target 16 Dec)"),
     ("M2 Scorer + LLM arms", 15, 95, "Cheap arm: calibration 100/100, Test B 120/120, Test A 116/184"),
     ("M3 Escalation policy", 15, 85, "Escalation policy FROZEN 22 Dec: cascade, threshold 0.80"), ("M4 Final runs + results", 15, 5, "Analysis built; 4 of its 12 inputs ready, 4 missing"), ("M5 Paper draft", 15, 10, "Results section started; both deviations disclosed in full"),
-    ("M6", 10, 0, ""), ("M7", 10, 0, ""), ("M8", 10, 0, ""),
+    ("M6 RQ3 on ResearchDesk", 10, 0, "Moved forward to February 2027"), ("M7", 10, 0, ""), ("M8", 10, 0, ""),
 ]
 OVERALL = "39.3%"
 PAPER_TRACK = "56.1%"
@@ -150,7 +150,7 @@ PROBLEMS = [  # problem, solution, status
 
 NEXT = [
     "Finish the cheap arm (three seeds) on calibration and test sets - estimated 12 Jan 2027 (M2 deadline 17 Jan).",
-    "Calibrate and freeze the escalation policy (target late December, no later than 7 Feb), then compute test results for the first time.",
+    "Finish the remaining model runs on the test sets (cheap and strong), then open the test sets once and run the pre-registered analysis (target January 2027).",
     "Paper draft gate: 26 March 2027. Final FYP submission: June 2027.",
 ]
 
@@ -166,6 +166,7 @@ CHANGELOG = [
     ("18 Dec 2026", "Report 9: per-arm cost ledger, runner lock, faster run order; escalation-policy freeze moved earlier."),
     ("19 Dec 2026", "Report 10: freeze checks built, A3 46/100, daily scheduled run confirmed working."),
     ("20 Dec 2026", "Report 11: calibration procedure built, A3 92/100, M3 45%."),
+    ("22 Dec 2026", "Report 13: supervisor and new repository name added; RQ3 moved to February; next step is the test-set runs."),
     ("22 Dec 2026", "Report 12: escalation policy FROZEN at threshold 0.80 (cascade, 87% at 43% of always-strong cost); selection-rule conflict resolved by the master specification before any test answer was seen; M3 85%."),
 ]
 # ---------------------------------------------------------------- LAYOUT
