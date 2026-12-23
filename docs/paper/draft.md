@@ -868,6 +868,20 @@ what "the escalation rate is what makes the saving" means in practice. The genui
 is the benchmark itself: **107 of 184 runs (58%) are answered wrongly by both arms**, against 10 of
 120 (8%) on Test B, and no escalation policy can reach those.
 
+**The pipeline degrades at two points, not one, and the second one bounds everything else.** The
+cheap and strong arms both answer from the *filtered* view (§3.3), so a run whose guilty step the
+filter drops is unanswerable by either of them. Replaying the stored rankings the arms actually ran
+against, with the frozen filter width and kept-set rule, the guilty step is inside the view for
+**96.9%** of validation runs, **96.0%** of calibration runs and **96.7%** of Test B — but for only
+**65.7%** of Test A. **About a third of Test A was therefore unanswerable before any model was
+called**, which caps the always-strong reference at roughly 65.7% however good that model is, and
+accounts for a large share of the 107 of 184 runs that both arms get wrong. This is the same root
+cause one stage earlier rather than a separate defect: the filter is driven by the same scorer that
+does not transfer. It does not excuse the policy's cost failure — escalating 90% of runs at 103.1%
+of always-strong cost is a verdict about targeting, and a third of those escalations paid the
+strong model to read a view with no answer in it. (This check was prompted by an independent
+diagnosis from our advisor, which estimated the same quantity at 62.4% with a proxy scorer.)
+
 **Figure 1 (F1).** Cost against step-exact accuracy on both test sets, with the frozen operating
 point circled, both single-model baselines and the oracle ceiling. The τ sweep shown is exploratory;
 the circled point is the pre-registered result.
@@ -966,6 +980,17 @@ plausible mechanism; it is not enough to characterise *when* it fails, how large
 general, or which benchmark properties predict it. A reader should treat "escalation policies
 inherit the shift of their signal" as a hypothesis this study supports with one clean case, not as
 an established rate.
+
+**1b. A third of Test A was unanswerable by any of our systems, and we did not know that when we
+designed the comparison.** Both arms read the filtered view, and on Test A the guilty step is
+inside that view for only **65.7%** of runs, against 96–97% on all three in-domain sets (§5.7). The
+always-strong baseline every non-inferiority test is measured against is therefore capped at
+roughly 65.7% on that set, and our reported 35.9% for it should be read with that ceiling in mind.
+We report Test A results as they stand rather than restricting to the answerable subset, because
+choosing a subset after seeing the results is exactly the move the pre-registration exists to
+prevent — but a reader comparing our Test A numbers with a system that reads whole logs is not
+comparing like with like. A pipeline that filters before diagnosing should report this visibility
+rate as a matter of course, and we did not plan to.
 
 **2. Injected faults, not natural ones.** Who&When Pro's failures are made by replaying a good run
 and injecting a fault. Nothing trained on them is guaranteed to transfer to failures that happen
@@ -1087,8 +1112,12 @@ median falls from 0.925 to 0.389, and the frozen threshold ends up above almost 
 out-of-domain distribution. No threshold on the pre-registered grid recovers the result, and
 removing the scorer signals makes accuracy worse rather than better — so the failure is in the
 *transfer of the evidence*, not in where the line was drawn or in the decision to use that evidence
-at all. **An escalation policy is a claim about which runs are hard, and it is exactly as portable
-as the signal behind that claim.** The practical consequence is narrow enough to act on: validate a
+at all. The same shift also bites one stage earlier, and that bound is worth stating separately: because
+both arms read a scorer-filtered view, the guilty step was outside the view — and the answer
+therefore unreachable for *either* model — in about a third of out-of-domain runs, against 3% in
+domain. **An escalation policy is a claim about which runs are hard, and it is exactly as portable
+as the signal behind that claim** — and when that signal also decides what the models are allowed
+to see, a shift in it costs accuracy twice. The practical consequence is narrow enough to act on: validate a
 router on the target distribution, and report its *cost* there too, because the escalation rate is
 what produces the saving and distribution shift destroys the escalation rate before it touches
 accuracy.
