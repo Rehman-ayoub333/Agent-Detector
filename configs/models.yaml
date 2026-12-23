@@ -66,7 +66,14 @@ free_tier:
 # (tokens requested in the last 60 s + this request) <= groq_tpm. Anthropic needs no pacing: the
 # strong arm goes through the Batches API, which queues server-side.
 pacing_seconds:
-  groq_tpm: 8000
+  # DEC-086 (23 Dec 2026): the Developer tier's MEASURED per-minute token limit, up from the free
+  # tier's 8,000. This is the value the pacer (DEC-061) actually enforces — `daily_limits.groq_tpm`
+  # below is the same reading recorded beside the per-day numbers, and the two must agree.
+  # At 8,000 a ~3,400-token prompt plus a 2,000-token output reservation allowed roughly one call
+  # a minute, which is what made a 184-item set an afternoon; measured on the morning of 23 Dec,
+  # 8 calls took 9.7 minutes. It does NOT change the prompt trim cap, which is pinned separately
+  # by `GROQ_TPM = 8000` in `diagnose/trim.py` (DEC-065) and stays at 7,500 metered tokens.
+  groq_tpm: 250000
 
 # The Groq free tier's own daily ceilings (DEC-070). `groq_tpm` above is the per-minute limit the
 # pacer enforces; these are the per-DAY limits that decide how much of the cheap arm fits in one
