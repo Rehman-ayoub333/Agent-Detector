@@ -208,6 +208,12 @@ revises nothing. Source: `reports/m4_exploratory.md`.
   spent — identical accuracy for **4.3× the money**. The real ceiling is the benchmark: **107 of
   184 Test A runs are answered wrongly by both arms.**
 
+* **A third of Test A was unanswerable before any model was called.** Both arms read the
+  scorer-filtered view, and on Test A the guilty step is inside that view for only **65.7%** of
+  runs, against 96-97% in domain. That caps the **always-strong** baseline too, not just the cheap
+  arm. (Confirmed with the frozen scorer by `scripts/verify_filter_visibility.py`, after an
+  independent diagnosis by the project advisor estimated it at 62.4% with a proxy model.)
+
 ![Where the guilty step falls, in domain against out of domain](reports/figures/f2_label_position.png)
 
 ### Earlier, in-domain results
