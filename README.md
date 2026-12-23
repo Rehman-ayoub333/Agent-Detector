@@ -91,13 +91,13 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 | M1 | Data foundation, schema, splits, LLM client, cost ledger, first baselines | 100% |
 | M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 100% |
 | M3 | Escalation policy and threshold sweep (RQ2) | 100% |
-| M4 | Final runs and results | 80% |
-| M5 | Paper draft (due 26 March 2027) | 35% |
+| M4 | Final runs and results | 90% |
+| M5 | Paper draft (due 26 March 2027) | 60% |
 | M6 | RQ3 and ResearchDesk | 0% |
 | M7 | Dashboard | 0% |
 | M8 | Final submission | 0% |
 
-**Overall 57.3%; paper track (M1-M5) 81.8%.** `docs/PROGRESS.md` is the authoritative status file.
+**Overall 62.5%; paper track (M1-M5) 89.3%.** `docs/PROGRESS.md` is the authoritative status file.
 
 What those partial numbers do and do not mean:
 
@@ -120,16 +120,21 @@ What those partial numbers do and do not mean:
   own rate. The ten mechanical preconditions are checked by `agentdoctor policy check`, not
   recalled (`docs/FREEZE_CHECKLIST.md`). It reached **100% on 23 December**, when the frozen policy
   was *applied* to both test sets without being refitted - which was the one thing still missing.
-- **M4 at 80%** - **all twelve arm-by-set cells are ready** (`agentdoctor analysis --dry`), the
+- **M4 at 90%** - **all twelve arm-by-set cells are ready** (`agentdoctor analysis --dry`), the
   **test sets were opened on 23 December 2026 under DEC-084**, recorded and committed before any
-  metric was computed, and the pre-registered analysis has run: `reports/m4_results.md`. What
-  remains is the 1 February novelty re-check, the F1/F2 figures as figures rather than tables, and
-  the 28 February M4 freeze.
-- **M5 at 35%** - **eight of the paper draft's nine sections are written**, including the abstract
-  and §5.4-§5.6's test-set results, and all 28 references are in place with every arXiv ID verified
-  against the arXiv API (`reports/reference_check.md`). §9 carries all three disclosed deviations
-  (DEC-082's amended operating-point rule, DEC-088's amended request rate, and the test-set rule
-  itself). **§8, the conclusion, is the one remaining placeholder.**
+  metric was computed, and the pre-registered analysis has run: `reports/m4_results.md`. The
+  headline has since been **independently recomputed** by `scripts/verify_m4.py`, which re-derives
+  both test sets from the database and the frozen coefficients **without importing the analysis
+  code**, and every figure agrees to its published precision. **F1 and F2 are drawn**
+  (`reports/figures/`, PNG + PDF). What remains is the 1 February novelty re-check and the
+  28 February M4 freeze.
+- **M5 at 60%** - **the draft is complete: all nine sections are written and there are no
+  placeholders left.** The abstract and introduction are framed around the split result and the
+  transfer lesson; §5.4-§5.6 carry the test-set results; **§5.7 diagnoses the out-of-domain failure
+  and is fenced as post-hoc exploratory**; §7 leads with the transfer failure as limitation 1; §8
+  is written. All 28 references are in place with every arXiv ID verified against the arXiv API
+  (`reports/reference_check.md`), and §9 carries all three disclosed deviations. What remains is
+  revision, the supervisor pass and the 26 March gate.
 
 The test sets are open as of 23 December 2026 (DEC-084). Every test-set number in this README comes
 from `reports/m4_results.md` and none of it was changed after it was seen.
@@ -174,6 +179,36 @@ distribution shift of whatever it escalates on.
 **The cue-controlled baselines say the same thing about RQ1, and we report it.** On Test A the
 frozen scorer's recall@1 is **5.5% [2.2, 8.8]**, *below* the trivial always-first-step baseline at
 **11.0% [6.6, 16.0]**. Our RQ1 claims are in-domain claims and do not transfer.
+
+**The headline has been independently recomputed.** `scripts/verify_m4.py` re-derives both test
+sets from the database and the frozen coefficients **without importing the analysis code**, and
+every figure above agrees to its published precision.
+
+![Cost against accuracy on both test sets](reports/figures/f1_cost_accuracy.png)
+
+### Why it failed out of domain (post-hoc, exploratory, **not pre-registered**)
+
+Computed after the sets were opened and after the headline was known; it diagnoses the result and
+revises nothing. Source: `reports/m4_exploratory.md`.
+
+| | in domain | Test A (out of domain) |
+|---|---|---|
+| guilty step in the **last** third of the log | 69.7% (val) · 66.7% (Test B) | **23.8%** |
+| guilty step in the **first** third | 9.3% (val) · 10.8% (Test B) | **45.3%** |
+| median `p̂` (the policy's own confidence) | 0.925 (Test B) | **0.389** |
+| frozen scorer recall@3 | 96.0% (calibration) | **35.4%** |
+
+* **The threshold is not the problem.** Swept across the whole pre-registered grid, the best τ on
+  Test A scores 35.9% — which is just always-strong. **No threshold recovers the result.**
+* **Removing the scorer makes it worse**, not better: −9.8 points on Test A, −10.8 on Test B. The
+  signals do carry information; the policy's failure is that at τ = 0.80 out of domain it escalates
+  so indiscriminately that its decisions stop separating runs.
+* **It is a targeting failure, not an impossible set.** The frozen policy's own 33.7% was reachable
+  by escalating **10.3%** of runs at 23.8% of always-strong cost, against the 89.7% and 103.1% it
+  spent — identical accuracy for **4.3× the money**. The real ceiling is the benchmark: **107 of
+  184 Test A runs are answered wrongly by both arms.**
+
+![Where the guilty step falls, in domain against out of domain](reports/figures/f2_label_position.png)
 
 ### Earlier, in-domain results
 
