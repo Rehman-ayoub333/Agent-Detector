@@ -28,6 +28,9 @@ dependencies = [
     "tiktoken==0.14.0",
     "scikit-learn==1.9.1",
     "lightgbm==4.7.0",
+    # Figures only (F1 cost-accuracy, F2 label-position). Pinned exactly like every other
+    # dependency here: a floating pin would let a reader's figure differ from the paper's.
+    "matplotlib==3.11.2",
 ]
 
 [project.scripts]
