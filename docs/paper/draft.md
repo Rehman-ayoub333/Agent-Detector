@@ -722,6 +722,8 @@ before any metric was computed; the escalation policy was frozen the day before
 | oracle | 91.7% [86.7, 95.8] at 24% | 41.8% [34.8, 49.5] at 77% |
 | **pre-registered criterion (§4.6)** | **PASS** | **FAIL (non-inferior)** |
 
+The cost–accuracy curve for both sets, with this operating point circled, is **Figure 1** in §5.7.
+
 **On Test B the policy does what the method was designed to do.** It is **10.8 points more
 accurate than always-strong** — not merely non-inferior — at **38.1% of its cost**, escalating a
 quarter of runs, and it beats a random escalation control at the same rate by 13.3 points. The
@@ -808,6 +810,71 @@ the 95% interval on 0/9 reaches 28% on its own. What it does rule out is the con
 that trimming is harmless. The earlier draft expected 20% of Test A to be trimmed and 4.9% is what
 the frozen cap produced; the subset is therefore smaller than planned *and* worse than planned.
 
+
+### 5.7 Why it failed out of domain (**post-hoc, exploratory, not pre-registered**)
+
+> **Everything in this subsection was computed after the test sets were opened and after the
+> headline was known.** None of it was pre-registered, none of it revises the policy, τ, the margin
+> or any baseline, and none of it is offered as a result. It is offered as *diagnosis*: §5.4
+> establishes that the frozen policy failed out of domain, and a reader is entitled to ask why.
+> Source: `reports/m4_exploratory.md`.
+
+**The threshold is not the problem.** Sweeping τ across the whole pre-registered grid (0.00 to 1.00
+in steps of 0.01) on Test A, the best attainable accuracy is **35.9% at τ = 0.93** — which is simply
+always-strong, reached by escalating everything. Accuracy is near-flat across the grid while cost
+climbs steeply (F1, left panel). **No choice of threshold recovers the result**, which is more
+informative than if some other τ had worked: it locates the failure in the signal rather than in
+where the line was drawn. On Test B the same sweep has a broad plateau and the frozen τ sits on it,
+at the best accuracy available anywhere on the grid (F1, right panel).
+
+**`p̂` is the symptom, and one number carries it.** The median `p̂` is **0.925 on Test B** and
+**0.389 on Test A**. The frozen τ = 0.80 therefore sits above almost the entire out-of-domain
+distribution of `p̂`, which is precisely why 90% of Test A runs escalate and 25% of Test B runs do.
+A threshold calibrated where the model is usually confident becomes an escalate-everything rule
+where it is usually not.
+
+**The upstream cause is a distribution shift in where failures occur.** The guilty step falls in the
+**last third** of the log for **69.7%** of validation runs, 61.0% of calibration runs and 66.7% of
+Test B — but on Test A **45.3%** of guilty steps are in the **first** third and only 23.8% in the
+last (F2). The median relative position is 0.833 in domain against 0.400 out of it, and Test A's
+logs are longer (median 10 steps against 6; 90th percentile 65 against 11–12). For a ranker whose
+features include step position, this is close to an inversion of the pattern it was fitted to, and
+it is consistent with the scorer's measured collapse from 96.0% recall@3 on the calibration set to
+35.4% on Test A (§5.4) and with always-first-step beating it at recall@1 (§5.5).
+
+**Removing the scorer does not help — it hurts, and this qualifies one sentence of §5.4.** The
+obvious repair is to drop the five scorer-derived signals and route on the cheap model's own
+confidence. Fitted on the calibration set with the same estimator, settings and cross-fitting as the
+frozen procedure, and with τ chosen on the calibration set by the same rule, that policy scores
+**23.9% on Test A** (9.8 points *below* the frozen policy) and **79.2% on Test B** (10.8 below); a
+confidence-only variant collapses to always-cheap, because the selection rule hands it τ = 0.00.
+**So the scorer signals do carry information even out of domain.** §5.4 reports that at a 90%
+escalation rate the frozen policy does not beat a matched random control, and that stands as
+written — but it should not be read as "the signals are noise on Test A". The narrower claim the
+evidence supports is that **at the operating point τ = 0.80 reaches out of domain, the policy
+escalates so indiscriminately that its decisions stop separating runs**, not that the underlying
+signals are uninformative. We state this because the stronger reading is the tempting one and it is
+not what we measured.
+
+**There was something to find, which makes it a targeting failure rather than an impossible set.** A
+perfect oracle reaches **41.8%** on Test A — six points above always-strong — so headroom existed.
+Sharper: the frozen policy's *own* 33.7% was attainable by escalating **10.3%** of runs at
+**$0.001577** per run (23.8% of always-strong), against the **89.7%** and **$0.006844** (103.1%) it
+actually spent. **Identical accuracy for 4.3× the money.** That gap is the avoidable cost, and it is
+what "the escalation rate is what makes the saving" means in practice. The genuine ceiling on Test A
+is the benchmark itself: **107 of 184 runs (58%) are answered wrongly by both arms**, against 10 of
+120 (8%) on Test B, and no escalation policy can reach those.
+
+**Figure 1 (F1).** Cost against step-exact accuracy on both test sets, with the frozen operating
+point circled, both single-model baselines and the oracle ceiling. The τ sweep shown is exploratory;
+the circled point is the pre-registered result.
+
+![F1 — cost against accuracy on both test sets](../../reports/figures/f1_cost_accuracy.png)
+
+**Figure 2 (F2).** Where the guilty step falls, in domain against out of domain — the shift that
+breaks the scorer, and with it the policy.
+
+![F2 — the label-position shift](../../reports/figures/f2_label_position.png)
 
 ---
 
