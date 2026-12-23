@@ -56,3 +56,4 @@ escalation-policy freeze gates on. Rows written before the column existed carry 
 | 2026-12-23 12:12 | A3 | testA | `71f39b0e3c38` | 184 | 184 | 80 | 9 | 0 | 2 | 0.1014 | 0.1014 | — |
 | 2026-12-23 12:17 | A3 | testA | `71f39b0e3c38` | 184 | 184 | 79 | 9 | 0 | 4 | 0.0982 | 0.0982 | — |
 | 2026-12-23 12:23 | A4 | testB | `71f39b0e3c38` | 120 | 120 | 0 | 0 | 1 | 1 | 0.6982 | 0.6982 | `msgbatch_017127uHcd2VwYzwgw1kpaNy` / 161 s |
+| 2026-12-23 12:26 | A4 | testA | `71f39b0e3c38` | 184 | 184 | 0 | 9 | 0 | 0 | 1.2212 | 1.2212 | `msgbatch_01MLH8EyhY1F2DGXfNSBAZKH` / 109 s |
