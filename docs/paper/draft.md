@@ -859,6 +859,23 @@ escalates so indiscriminately that its decisions stop separating runs**, not tha
 signals are uninformative. We state this because the stronger reading is the tempting one and it is
 not what we measured.
 
+**A scorer trained on natural failures does far better, which locates the cause in the training
+source rather than in the task (exploratory).** Under 5-fold cross-validation *inside* the
+out-of-domain set — folds grouped by question, the PCA fitted inside each training fold, our own
+fixed settings, no tuning on held-out folds, 10 repeats — the same feature set reaches **30.7%
+[±1.4] recall@1** and **63.8% [±2.8] recall@3**, against the frozen scorer's **5.5%** and
+**35.4%**. Two further numbers from the same experiment matter more than the headline one. First,
+**the frozen scorer is worse than chance at recall@1 out of domain** — 5.5% against a uniform
+ranking's 9.5% — so it is not merely uninformative there, its ordering is actively misleading,
+which is what an inverted position prior predicts. Second, a length-only control trained under the
+identical protocol reaches 20.8% / 48.8%, so length is a real part of the signal but not most of
+it. **This is cross-validated on a test set we have already opened, with the feature set chosen
+while those labels were visible: it is evidence about why the frozen scorer failed, and it is not a
+performance claim.** Even so, it does not rescue the pipeline on its own — under the better
+rankings the filtered view would hold the guilty step 73.9% of the time against 65.7%, still
+leaving roughly a quarter of runs unanswerable by either arm. Source:
+`reports/scorer_v2_exploratory.md`.
+
 **There was something to find, which makes it a targeting failure rather than an impossible set.** A
 perfect oracle reaches **41.8%** on Test A — six points above always-strong — so headroom existed.
 Sharper: the frozen policy's *own* 33.7% was attainable by escalating **10.3%** of runs at
@@ -980,7 +997,15 @@ that a cost-aware escalation policy is only as portable as the signal it escalat
 not portable.** The obvious next study — fitting the policy on a calibration set drawn from both
 sources and freezing it again — is new work with a new pre-registration, not a repair of this one,
 and we deliberately did not do it here: τ cannot be refitted after the test sets have been read
-without destroying the pre-registration that makes the rest of this paper checkable.
+without destroying the pre-registration that makes the rest of this paper checkable. **Exploratory
+evidence suggests that study would be worth running** (§5.7: a scorer cross-validated on natural
+failures reaches 30.7% recall@1 where the frozen one reaches 5.5%), **and that it currently has
+nowhere clean to be tested.** The one published benchmark of natural agent failures we could use as
+a fresh set, TraceElephant, turns out to reuse **135 of its 220 questions verbatim from Who&When**,
+leaving 41 non-overlapping question-answering traces — too few to carry a pre-registered headline
+(`reports/traceelephant_check.md`). Until a genuinely independent natural-failure benchmark exists,
+the transfer question cannot be settled, and we would rather say that than imply the next study is
+merely a matter of effort.
 
 **1a. Two test sets is a weak basis for a claim about shift.** We observe one in-domain result and
 one out-of-domain result. That is enough to establish that transfer *can* fail and to identify a

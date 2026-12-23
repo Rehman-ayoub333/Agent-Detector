@@ -92,12 +92,12 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 | M2 | Step scorer, prompt iteration, frozen all-at-once baselines | 100% |
 | M3 | Escalation policy and threshold sweep (RQ2) | 100% |
 | M4 | Final runs and results | 90% |
-| M5 | Paper draft (due 26 March 2027) | 60% |
+| M5 | Paper draft (due 26 March 2027) | 70% |
 | M6 | RQ3 and ResearchDesk | 0% |
 | M7 | Dashboard | 0% |
 | M8 | Final submission | 0% |
 
-**Overall 62.5%; paper track (M1-M5) 89.3%.** `docs/PROGRESS.md` is the authoritative status file.
+**Overall 64.0%; paper track (M1-M5) 91.4%.** `docs/PROGRESS.md` is the authoritative status file.
 
 What those partial numbers do and do not mean:
 
@@ -210,9 +210,23 @@ revises nothing. Source: `reports/m4_exploratory.md`.
 
 * **A third of Test A was unanswerable before any model was called.** Both arms read the
   scorer-filtered view, and on Test A the guilty step is inside that view for only **65.7%** of
-  runs, against 96-97% in domain. That caps the **always-strong** baseline too, not just the cheap
-  arm. (Confirmed with the frozen scorer by `scripts/verify_filter_visibility.py`, after an
-  independent diagnosis by the project advisor estimated it at 62.4% with a proxy model.)
+  runs, against 96-97% in domain. (Confirmed with the frozen scorer by
+  `scripts/verify_filter_visibility.py`, after an independent diagnosis by the project advisor
+  estimated it at 62.4% with a proxy model.) **But measured, the filter's cost is small and not
+  distinguishable from zero**: both arms were also run on the *full* log, and the strong arm
+  reaches **38.0%** there against **35.9%** filtered, a paired **-2.2 [-7.6, +3.3]**. Filtering
+  destroys ~10 answerable runs and *gains* ~5 points where the guilty step survives, and the two
+  nearly cancel. The benchmark, not the filter, is the binding constraint.
+* **The frozen scorer failed because of its training source, not because the task is impossible**
+  (exploratory, DEC-089). Cross-validated *on* natural failures - folds grouped by question, PCA
+  fitted inside each training fold, fixed settings, 10 repeats - the same features reach **30.7%
+  recall@1** against the frozen scorer's **5.5%**, which is **below chance (9.5%)**. These are
+  cross-validated numbers on an opened test set and are **not** a performance claim; scorer v1 is
+  unchanged and still the only scorer in the pipeline.
+* **There is nowhere clean to test the fix yet.** TraceElephant, the obvious fresh natural-failure
+  benchmark, reuses **135 of its 220 questions verbatim from Who&When**, leaving 41 fresh
+  question-answering traces - too few for a pre-registered headline
+  (`reports/traceelephant_check.md`).
 
 ![Where the guilty step falls, in domain against out of domain](reports/figures/f2_label_position.png)
 
