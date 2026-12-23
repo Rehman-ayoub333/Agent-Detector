@@ -877,7 +877,15 @@ against, with the frozen filter width and kept-set rule, the guilty step is insi
 called**, which caps the always-strong reference at roughly 65.7% however good that model is, and
 accounts for a large share of the 107 of 184 runs that both arms get wrong. This is the same root
 cause one stage earlier rather than a separate defect: the filter is driven by the same scorer that
-does not transfer. It does not excuse the policy's cost failure — escalating 90% of runs at 103.1%
+does not transfer. **How much that ceiling actually cost is a separate question, and the answer is
+"less than it sounds".** Both arms were also run on the **full log** (A1 and A2), so the comparison
+is paired and already stored: on Test A the strong arm reaches **38.0% [31.0, 45.1]** with the whole
+trace against **35.9% [28.8, 42.9]** filtered — a paired difference of **−2.2 points
+[−7.6, +3.3]**, an interval spanning zero. The filter destroys about ten answerable runs (the
+full-log strong arm recovers 15.4% of the 65 hidden ones, the filtered arm 0%) and *gains* roughly
+five points on the runs where the guilty step survives (55.5% against 50.4%), and on this set the
+two effects nearly cancel. **Filtering removes noise and evidence at the same time**; out of domain
+its recall falls far enough for the second effect to catch up with the first. It does not excuse the policy's cost failure — escalating 90% of runs at 103.1%
 of always-strong cost is a verdict about targeting, and a third of those escalations paid the
 strong model to read a view with no answer in it. (This check was prompted by an independent
 diagnosis from our advisor, which estimated the same quantity at 62.4% with a proxy scorer.)
@@ -985,7 +993,10 @@ an established rate.
 designed the comparison.** Both arms read the filtered view, and on Test A the guilty step is
 inside that view for only **65.7%** of runs, against 96–97% on all three in-domain sets (§5.7). The
 always-strong baseline every non-inferiority test is measured against is therefore capped at
-roughly 65.7% on that set, and our reported 35.9% for it should be read with that ceiling in mind.
+roughly 65.7% on that set. In practice that ceiling was not what limited it — the same model given
+the **full** log reaches only 38.0%, a paired 2.2 points better with an interval spanning zero
+(§5.7) — so the honest statement is that the filter is a real design weakness whose measured cost
+on this set is small, not an explanation of the result.
 We report Test A results as they stand rather than restricting to the answerable subset, because
 choosing a subset after seeing the results is exactly the move the pre-registration exists to
 prevent — but a reader comparing our Test A numbers with a system that reads whole logs is not

@@ -882,10 +882,215 @@ def analysis_d() -> None:
     write_section("(d) The full tau sweep on both test sets, and the figures", lines)
 
 
+# --------------------------------------------------------------------------- (f) filter vs full log
+
+FULL_LOG = {"cheap": "A1", "strong": "A2"}
+FILTERED = {"cheap": "A3", "strong": "A4"}
+BOOTSTRAP_RESAMPLES = 10_000
+BOOTSTRAP_SEED = 42
+
+
+def boot_ci(values: np.ndarray, *, seed: int = BOOTSTRAP_SEED) -> tuple[float, float, float]:
+    """Percentile bootstrap of the mean over runs (DEC-025's settings), computed locally.
+
+    Implemented here rather than imported so this file stays runnable without the analysis
+    package, and so a reader can see exactly what the interval is. Same resamples and seed as
+    `eval.metrics.bootstrap_ci`, so the numbers are comparable with the pre-registered report.
+    """
+    array = np.asarray(values, dtype=np.float64)
+    if array.size == 0:
+        return float("nan"), float("nan"), float("nan")
+    point = float(array.mean())
+    if array.size == 1:
+        return point, point, point
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, array.size, size=(BOOTSTRAP_RESAMPLES, array.size))
+    means = array[idx].mean(axis=1)
+    return point, float(np.quantile(means, 0.025)), float(np.quantile(means, 0.975))
+
+
+def paired_diff_ci(a: np.ndarray, b: np.ndarray, *, seed: int = BOOTSTRAP_SEED):
+    """Bootstrap CI of the paired difference a - b, resampling RUNS (not arms)."""
+    diff = np.asarray(a, dtype=np.float64) - np.asarray(b, dtype=np.float64)
+    return boot_ci(diff, seed=seed)
+
+
+def guilty_visible(set_name: str) -> dict[str, bool]:
+    """Per run: was the guilty step inside the filtered view the arms were shown?
+
+    Same replay as `scripts/verify_filter_visibility.py` - the stored `step_scores` the arms ran
+    against, the frozen filter width (DEC-067) and the frozen kept-set rule (DEC-011).
+    """
+    import math
+
+    import yaml
+
+    from agentdoctor.baselines.run_baselines import load_runs_for_set
+    from agentdoctor.data import db
+    from agentdoctor.diagnose.trim import top_k_steps
+    from agentdoctor.diagnose.view import filtered_indices
+
+    frozen = yaml.safe_load((FROZEN).read_text(encoding="utf-8"))
+    width = ((frozen or {}).get("settings") or {}).get("filter_width") or {}
+    ratio, floor = float(width["ratio"]), int(width["floor"])
+
+    out: dict[str, bool] = {}
+    with db.open_db() as conn:
+        for run in load_runs_for_set(conn, set_name):
+            if run.label.step is None or not run.label.step_valid or not run.steps:
+                continue
+            k = max(floor, math.ceil(ratio * run.n_steps))
+            kept = filtered_indices(run, top_k_steps(conn, run.run_id, k))
+            out[run.run_id] = run.label.step in set(kept)
+    return out
+
+
+def analysis_f() -> None:
+    lines = [
+        "**Question.** The filtered view (section 3.3 of the paper) exists to cut cost, and "
+        "section (e) showed it also removes the answer on a third of Test A. So: **what did "
+        "filtering do to the models' accuracy?** Both arms were run both ways, so this is a "
+        "paired comparison on "
+        "identical runs rather than a modelling exercise.",
+        "",
+        "**Method.** Stored predictions only, **no API call**. Seed 0 throughout, which is the "
+        "headline convention (tau was selected on seed 0). A1 (cheap, full log) against A3 (cheap, "
+        "filtered) and A2 (strong, full log) against A4 (strong, filtered), on the same run ids. "
+        "Accuracy is step-exact with a percentile bootstrap over runs (10,000 resamples, seed 42) "
+        "and the difference is **paired**, resampling runs. Cost is mean list price per answered "
+        "run from the ledger, grouped by arm and seed (DEC-014, DEC-078).",
+        "",
+        "**All four arms are complete on both test sets at seed 0** (A1, A2, A3, A4 = 184 runs on "
+        "Test A and 120 on Test B), so nothing here is estimated from a partial arm.",
+        "",
+        "| set | role | full log | filtered | paired diff (filtered - full) "
+        "| $/run full | $/run filtered |",
+        "|---|---|---|---|---|---:|---:|",
+    ]
+
+    per_set: dict[str, dict] = {}
+    for set_name in TEST_SETS:
+        with connect() as conn:
+            answers = {
+                arm: arm_answers(conn, set_name, arm, HEADLINE_SEED)
+                for arm in ("A1", "A2", "A3", "A4")
+            }
+            shared = tuple(sorted(set.intersection(*(set(a) for a in answers.values()))))
+            costs = {
+                arm: arm_cost(conn, shared, arm, HEADLINE_SEED, "test_arms")
+                for arm in ("A1", "A2", "A3", "A4")
+            }
+        correct = {
+            arm: np.array([answers[arm][r]["correct"] for r in shared], dtype=float)
+            for arm in answers
+        }
+        per_set[set_name] = {"shared": shared, "correct": correct, "costs": costs}
+
+        for role, full, filt in (("cheap", "A1", "A3"), ("strong", "A2", "A4")):
+            f_point, f_low, f_high = boot_ci(correct[full])
+            q_point, q_low, q_high = boot_ci(correct[filt])
+            d_point, d_low, d_high = paired_diff_ci(correct[filt], correct[full])
+            lines.append(
+                f"| {set_name} | {role} ({full} vs {filt}) | "
+                f"{100 * f_point:.1f}% [{100 * f_low:.1f}, {100 * f_high:.1f}] | "
+                f"{100 * q_point:.1f}% [{100 * q_low:.1f}, {100 * q_high:.1f}] | "
+                f"**{100 * d_point:+.1f}** [{100 * d_low:+.1f}, {100 * d_high:+.1f}] | "
+                f"${costs[full]:.6f} | ${costs[filt]:.6f} |"
+            )
+
+    lines += [
+        "",
+        "**Accuracy of the filtered arms, split by whether the guilty step was visible** in the "
+        "view they were shown (section (e)'s replay of the frozen filter):",
+        "",
+        "| set | arm | visible: n | visible: accuracy | hidden: n | hidden: accuracy |",
+        "|---|---|---:|---|---:|---|",
+    ]
+    for set_name in TEST_SETS:
+        visible_map = guilty_visible(set_name)
+        shared = per_set[set_name]["shared"]
+        mask = np.array([bool(visible_map.get(r, False)) for r in shared])
+        for arm in ("A1", "A2", "A3", "A4"):
+            values = per_set[set_name]["correct"][arm]
+            vis, hid = values[mask], values[~mask]
+            vp, vl, vh = boot_ci(vis)
+            hp, hl, hh = boot_ci(hid)
+            lines.append(
+                f"| {set_name} | {arm} | {int(mask.sum())} | "
+                f"{100 * vp:.1f}% [{100 * vl:.1f}, {100 * vh:.1f}] | "
+                f"{int((~mask).sum())} | "
+                + (
+                    f"{100 * hp:.1f}% [{100 * hl:.1f}, {100 * hh:.1f}] |"
+                    if hid.size
+                    else "— |"
+                )
+            )
+
+    # The decisive question: on the runs where the filter hid the answer, did the FULL-LOG arm
+    # get them right? If not, the filter cost nothing on those runs and the set is simply hard.
+    a = per_set["testA"]
+    strong_full = float(a["correct"]["A2"].mean())
+    strong_filt = float(a["correct"]["A4"].mean())
+    mask_a = np.array([bool(guilty_visible("testA").get(r, False)) for r in a["shared"]])
+    a2_hidden = float(a["correct"]["A2"][~mask_a].mean())
+    a1_hidden = float(a["correct"]["A1"][~mask_a].mean())
+    n_hidden = int((~mask_a).sum())
+    lines += [
+        "",
+        "**What it shows.**",
+        "",
+        f"* **The filter's overall cost is small and NOT distinguishable from zero.** On Test A "
+        f"the strong arm scores {100 * strong_full:.1f}% on the full log against "
+        f"{100 * strong_filt:.1f}% filtered - a point estimate of "
+        f"{100 * (strong_full - strong_filt):.1f} points, but the paired 95% interval spans "
+        "zero. We say so plainly because the obvious story - 'the filter threw away a third of "
+        "Test A, so it must have wrecked the result' - is **not** what the paired comparison "
+        "shows.",
+        f"* **Why those two facts are compatible - the filter does two opposite things at once, "
+        f"and this is the real finding of this section.** On the **{n_hidden} Test A runs where "
+        f"the filter hid the guilty step** the filtered arms score **exactly 0%**, while the "
+        f"full-log arms recover {100 * a2_hidden:.1f}% (A2) and {100 * a1_hidden:.1f}% (A1) of "
+        "them - so the filter really does destroy about ten answerable runs there. But on the "
+        "runs where the guilty step **survived**, the filtered arms score *better* than the "
+        "full-log ones: A4 55.5% against A2 50.4%, and A3 36.1% against A1 31.1%, roughly five "
+        "points each. **Filtering helps by removing noise and hurts by removing evidence**, and "
+        "on Test A the two effects very nearly cancel.",
+        "* **So section (e)'s ceiling is real but it is not the binding constraint.** A third of "
+        "Test A being invisible sounds decisive, and the paired comparison shows it is not: the "
+        "full-log strong arm, which could see everything, still only reached 38.0%. The benchmark "
+        "is hard for these models with or without the filter, and we should not let the more "
+        "dramatic framing stand in for the measured one.",
+        "* **The hidden-vs-visible split is still a clean mechanism check.** Where the guilty step "
+        "survived the filter the filtered arms score far better; where it did not they score "
+        "**exactly zero**, 0 of 65 on Test A and 0 of 4 on Test B. A model never names a step it "
+        "was not shown, which is also a useful confirmation that the visibility replay matches "
+        "what the arms actually saw.",
+        "* **On Test B the filter costs little or nothing**, which is why this never showed up in "
+        "domain and why it took an out-of-domain set to expose it.",
+        "* **This is a design finding rather than a bug.** The filter is part of the frozen "
+        "pipeline (DEC-011, DEC-067) and was pre-registered as a cost lever; what was not "
+        "anticipated is that its recall collapses out of domain, taking both arms down with it. "
+        "It does not change any pre-registered number and it must not be used to restate one.",
+        "",
+        "**One ledger note, for exactness.** The A3 cost per run divides by the 300 Test A + "
+        "Test B "
+        "runs that have an `ok` A3 row at seed 0 rather than 304: four runs were answered from "
+        "cache without a new priced row. The effect on the mean is below a tenth of a cent and the "
+        "same convention is used everywhere in this file.",
+    ]
+    write_section("(f) What the filter did to the models: full log against filtered", lines)
+
+
 # --------------------------------------------------------------------------- entry point
 
 
-ANALYSES = {"a": analysis_a, "b": analysis_b, "c": analysis_c, "d": analysis_d}
+ANALYSES = {
+    "a": analysis_a,
+    "b": analysis_b,
+    "c": analysis_c,
+    "d": analysis_d,
+    "f": analysis_f,
+}
 
 
 def main(argv: list[str] | None = None) -> int:

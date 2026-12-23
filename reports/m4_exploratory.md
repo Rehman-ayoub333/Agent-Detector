@@ -43,6 +43,15 @@ re-ranked scorer have shown".
   therefore degrades at two points rather than one: the filter drops the evidence, and then the
   escalation policy, reading the same broken signal, escalates almost everything. **It is not an
   independent problem, and it should not be reported as one.**
+* ⚠️ **CORRECTED BY SECTION (f), which was computed after this one: the ceiling is real but it is
+  NOT the binding constraint.** Running the *same* runs through the **full log** (arms A1/A2,
+  which were already stored) the strong arm reaches only **38.0%** against the filtered arm's
+  35.9% — a paired difference of **−2.2 points with a 95% interval spanning zero**. On the 65
+  runs where the filter hid the answer the full-log strong arm recovers just 15.4% of them. So
+  filtering costs roughly ten answerable runs and *gains* about five points on the runs where the
+  guilty step survives, and the two nearly cancel. **Read this section with (f) beside it**: "a
+  third of Test A was invisible" is true and sounds decisive, and the measured cost of that is
+  small.
 * **It does not rescue the policy's cost failure.** Escalating 90% of runs at 103.1% of
   always-strong cost is a verdict about the policy's targeting, and a filter ceiling does not make
   that spend better — if anything it makes it worse, since a third of those escalations were paying
@@ -193,3 +202,42 @@ For comparison, the **frozen** policy chose tau = 0.80 on 9 signals and scored 8
 * On **Test B** the curve rises to a broad plateau and the frozen tau sits on it: the best tau on the grid would have scored 90.0% at tau = 0.55 against the frozen point's 90.0%. The pre-registered choice was close to the best available, which is the outcome a freeze is hoping for.
 * On **Test A** the best tau on the grid would have scored 35.9% at tau = 0.93, against 33.7% at the frozen point - so even the best threshold available out of domain is barely different from always-strong, and the curve is nearly flat in accuracy while cost climbs steeply. **No choice of tau rescues Test A**, which is a more useful finding than if some other threshold had worked: the problem is the signal, not the threshold.
 * `p̂` itself is the symptom. Its median on Test B is 0.925; on Test A it is 0.389. The frozen tau of 0.80 sits above almost the entire Test A distribution, which is why 90% of runs escalate.
+
+## (f) What the filter did to the models: full log against filtered
+
+**Question.** The filtered view (section 3.3 of the paper) exists to cut cost, and section (e) showed it also removes the answer on a third of Test A. So: **what did filtering do to the models' accuracy?** Both arms were run both ways, so this is a paired comparison on identical runs rather than a modelling exercise.
+
+**Method.** Stored predictions only, **no API call**. Seed 0 throughout, which is the headline convention (tau was selected on seed 0). A1 (cheap, full log) against A3 (cheap, filtered) and A2 (strong, full log) against A4 (strong, filtered), on the same run ids. Accuracy is step-exact with a percentile bootstrap over runs (10,000 resamples, seed 42) and the difference is **paired**, resampling runs. Cost is mean list price per answered run from the ledger, grouped by arm and seed (DEC-014, DEC-078).
+
+**All four arms are complete on both test sets at seed 0** (A1, A2, A3, A4 = 184 runs on Test A and 120 on Test B), so nothing here is estimated from a partial arm.
+
+| set | role | full log | filtered | paired diff (filtered - full) | $/run full | $/run filtered |
+|---|---|---|---|---|---:|---:|
+| testA | cheap (A1 vs A3) | 26.6% [20.7, 33.2] | 23.4% [17.4, 29.9] | **-3.3** [-9.8, +3.3] | $0.001066 | $0.000892 |
+| testA | strong (A2 vs A4) | 38.0% [31.0, 45.1] | 35.9% [28.8, 42.9] | **-2.2** [-7.6, +3.3] | $0.008132 | $0.006637 |
+| testB | cheap (A1 vs A3) | 76.7% [69.2, 84.2] | 75.8% [68.3, 83.3] | **-0.8** [-6.7, +5.0] | $0.000820 | $0.000762 |
+| testB | strong (A2 vs A4) | 79.2% [71.7, 85.8] | 79.2% [71.7, 85.8] | **+0.0** [-6.7, +6.7] | $0.006172 | $0.005818 |
+
+**Accuracy of the filtered arms, split by whether the guilty step was visible** in the view they were shown (section (e)'s replay of the frozen filter):
+
+| set | arm | visible: n | visible: accuracy | hidden: n | hidden: accuracy |
+|---|---|---:|---|---:|---|
+| testA | A1 | 119 | 31.1% [22.7, 39.5] | 65 | 18.5% [9.2, 27.7] |
+| testA | A2 | 119 | 50.4% [41.2, 59.7] | 65 | 15.4% [7.7, 24.6] |
+| testA | A3 | 119 | 36.1% [27.7, 44.5] | 65 | 0.0% [0.0, 0.0] |
+| testA | A4 | 119 | 55.5% [46.2, 64.7] | 65 | 0.0% [0.0, 0.0] |
+| testB | A1 | 116 | 78.4% [70.7, 85.3] | 4 | 25.0% [0.0, 75.0] |
+| testB | A2 | 116 | 79.3% [71.6, 86.2] | 4 | 75.0% [25.0, 100.0] |
+| testB | A3 | 116 | 78.4% [70.7, 85.3] | 4 | 0.0% [0.0, 0.0] |
+| testB | A4 | 116 | 81.9% [75.0, 88.8] | 4 | 0.0% [0.0, 0.0] |
+
+**What it shows.**
+
+* **The filter's overall cost is small and NOT distinguishable from zero.** On Test A the strong arm scores 38.0% on the full log against 35.9% filtered - a point estimate of 2.2 points, but the paired 95% interval spans zero. We say so plainly because the obvious story - 'the filter threw away a third of Test A, so it must have wrecked the result' - is **not** what the paired comparison shows.
+* **Why those two facts are compatible - the filter does two opposite things at once, and this is the real finding of this section.** On the **65 Test A runs where the filter hid the guilty step** the filtered arms score **exactly 0%**, while the full-log arms recover 15.4% (A2) and 18.5% (A1) of them - so the filter really does destroy about ten answerable runs there. But on the runs where the guilty step **survived**, the filtered arms score *better* than the full-log ones: A4 55.5% against A2 50.4%, and A3 36.1% against A1 31.1%, roughly five points each. **Filtering helps by removing noise and hurts by removing evidence**, and on Test A the two effects very nearly cancel.
+* **So section (e)'s ceiling is real but it is not the binding constraint.** A third of Test A being invisible sounds decisive, and the paired comparison shows it is not: the full-log strong arm, which could see everything, still only reached 38.0%. The benchmark is hard for these models with or without the filter, and we should not let the more dramatic framing stand in for the measured one.
+* **The hidden-vs-visible split is still a clean mechanism check.** Where the guilty step survived the filter the filtered arms score far better; where it did not they score **exactly zero**, 0 of 65 on Test A and 0 of 4 on Test B. A model never names a step it was not shown, which is also a useful confirmation that the visibility replay matches what the arms actually saw.
+* **On Test B the filter costs little or nothing**, which is why this never showed up in domain and why it took an out-of-domain set to expose it.
+* **This is a design finding rather than a bug.** The filter is part of the frozen pipeline (DEC-011, DEC-067) and was pre-registered as a cost lever; what was not anticipated is that its recall collapses out of domain, taking both arms down with it. It does not change any pre-registered number and it must not be used to restate one.
+
+**One ledger note, for exactness.** The A3 cost per run divides by the 300 Test A + Test B runs that have an `ok` A3 row at seed 0 rather than 304: four runs were answered from cache without a new priced row. The effect on the mean is below a tenth of a cent and the same convention is used everywhere in this file.
