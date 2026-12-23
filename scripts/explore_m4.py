@@ -653,10 +653,239 @@ def analysis_b() -> None:
     write_section("(b) A policy that never consults the scorer", lines)
 
 
+# --------------------------------------------------------------------------- (d) the tau sweep
+
+
+def sweep_on(view: SetView, policy: Policy) -> dict[str, np.ndarray]:
+    """The frozen model's p̂ on this set, swept over the whole pre-registered tau grid."""
+    matrix = matrix_for(view, policy.signals)
+    weights = np.array([policy.coefficients[name] for name in policy.signals], dtype=float)
+    probability = 1.0 / (1.0 + np.exp(-(matrix @ weights + policy.intercept)))
+
+    taus = np.round(np.arange(0.0, 1.01, 0.01), 2)
+    accuracy, cost, rate = [], [], []
+    for tau in taus:
+        escalate = probability < tau
+        accuracy.append(float(np.where(escalate, view.strong_correct, view.cheap_correct).mean()))
+        cost.append(float(view.cheap_usd + escalate.mean() * view.strong_usd))
+        rate.append(float(escalate.mean()))
+    return {
+        "tau": taus,
+        "accuracy": np.array(accuracy),
+        "cost": np.array(cost),
+        "rate": np.array(rate),
+        "probability": probability,
+    }
+
+
+def _save(fig, stem: str) -> list[str]:
+    FIGURES.mkdir(parents=True, exist_ok=True)
+    written = []
+    for suffix in ("png", "pdf"):
+        path = FIGURES / f"{stem}.{suffix}"
+        fig.savefig(path, dpi=200, bbox_inches="tight")
+        written.append(str(path.relative_to(REPO)).replace("\\", "/"))
+    return written
+
+
+def figure_f1(sweeps: dict[str, dict], views: dict[str, SetView], policy: Policy) -> list[str]:
+    """F1 — cost against accuracy for both test sets, with the frozen tau marked."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.6))
+    for ax, set_name in zip(axes, TEST_SETS, strict=True):
+        sweep, view = sweeps[set_name], views[set_name]
+        ax.plot(
+            sweep["cost"] * 1000.0,
+            sweep["accuracy"] * 100.0,
+            "-",
+            color="#4C6EF5",
+            lw=1.8,
+            label="AD-cascade swept over tau",
+            zorder=2,
+        )
+        # The frozen operating point.
+        index = int(np.argmin(np.abs(sweep["tau"] - policy.tau)))
+        ax.plot(
+            sweep["cost"][index] * 1000.0,
+            sweep["accuracy"][index] * 100.0,
+            "o",
+            ms=11,
+            mfc="none",
+            mec="#C92A2A",
+            mew=2.4,
+            label=f"frozen tau = {policy.tau:.2f}",
+            zorder=5,
+        )
+        cheap_acc = float(view.cheap_correct.mean()) * 100.0
+        strong_acc = float(view.strong_correct.mean()) * 100.0
+        either = float(np.maximum(view.cheap_correct, view.strong_correct).mean()) * 100.0
+        ax.plot(view.cheap_usd * 1000.0, cheap_acc, "s", color="#2B8A3E", ms=8,
+                label="always-cheap (B2a)", zorder=4)
+        ax.plot(view.strong_usd * 1000.0, strong_acc, "^", color="#E8590C", ms=9,
+                label="always-strong (B2b)", zorder=4)
+        ax.axhline(either, color="#868E96", ls=":", lw=1.4,
+                   label=f"oracle ceiling ({either:.1f}%)", zorder=1)
+        ax.set_title(
+            f"{set_name} "
+            f"({'in domain' if set_name == 'testB' else 'OUT of domain'}, n = {len(view.run_ids)})"
+        )
+        ax.set_xlabel("cost per run (USD x 1000, list price)")
+        ax.set_ylabel("step-exact accuracy (%)")
+        ax.grid(alpha=0.25, lw=0.6)
+        # "best" rather than a fixed corner: on Test B a lower-right legend sat on top of the
+        # always-strong marker, hiding the very point the curve is being compared against.
+        ax.legend(fontsize=8, loc="best", framealpha=0.95)
+    fig.suptitle(
+        "F1 - cost against accuracy, frozen cascade swept over tau "
+        "(POST-HOC EXPLORATORY sweep; the frozen point is the pre-registered result)",
+        fontsize=10,
+    )
+    fig.tight_layout()
+    written = _save(fig, "f1_cost_accuracy")
+    plt.close(fig)
+    return written
+
+
+def figure_f2() -> list[str]:
+    """F2 — where the guilty step falls, in domain against out of domain."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    sets = {
+        "val": ("Who&When Pro val", "#4C6EF5"),
+        CALIBRATION: ("calibration (router-fit)", "#2B8A3E"),
+        "testB": ("Test B / WWP-test", "#0CA678"),
+        "testA": ("Test A / Who&When (OUT of domain)", "#C92A2A"),
+    }
+    fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4.4))
+    bins = np.linspace(0.0, 1.0, 11)
+    for name, (label, colour) in sets.items():
+        position = set_shape(name)["position"]
+        counts, _ = np.histogram(position, bins=bins)
+        share = 100.0 * counts / max(counts.sum(), 1)
+        centres = (bins[:-1] + bins[1:]) / 2
+        style = "-" if name == "testA" else "--"
+        width = 2.4 if name == "testA" else 1.5
+        left.plot(centres, share, style, color=colour, lw=width, marker="o", ms=4, label=label)
+    left.set_xlabel("relative position of the guilty step (step / n_steps)")
+    left.set_ylabel("share of runs (%)")
+    left.set_title("Where the failure actually is")
+    left.grid(alpha=0.25, lw=0.6)
+    left.legend(fontsize=8)
+
+    thirds = {}
+    for name, (label, _) in sets.items():
+        position = set_shape(name)["position"]
+        thirds[label] = [
+            100.0 * float((position <= 1 / 3).mean()),
+            100.0 * float(((position > 1 / 3) & (position <= 2 / 3)).mean()),
+            100.0 * float((position > 2 / 3).mean()),
+        ]
+    x = np.arange(3)
+    width = 0.2
+    for offset, (label, values) in enumerate(thirds.items()):
+        colour = list(sets.values())[offset][1]
+        right.bar(x + (offset - 1.5) * width, values, width, label=label, color=colour)
+    right.set_xticks(x, ["first third", "middle third", "last third"])
+    right.set_ylabel("share of runs (%)")
+    right.set_title("The same thing in thirds")
+    right.grid(alpha=0.25, lw=0.6, axis="y")
+    right.legend(fontsize=8)
+
+    fig.suptitle(
+        "F2 - the label-position shift that breaks the scorer out of domain "
+        "(POST-HOC EXPLORATORY)",
+        fontsize=10,
+    )
+    fig.tight_layout()
+    written = _save(fig, "f2_label_position")
+    plt.close(fig)
+    return written
+
+
+def analysis_d() -> None:
+    policy = frozen_policy()
+    views = {name: load_view(name) for name in TEST_SETS}
+    sweeps = {name: sweep_on(view, policy) for name, view in views.items()}
+
+    f1 = figure_f1(sweeps, views, policy)
+    f2 = figure_f2()
+
+    lines = [
+        "**What this is.** The frozen cascade's own `p̂` on each test set, swept across the whole "
+        "pre-registered tau grid (0.00 to 1.00 in steps of 0.01). **The sweep is exploratory; "
+        "the single point at tau = 0.80 is the pre-registered result.** Showing the curve does "
+        "not make "
+        "the other 100 points available to choose from after the fact - that is precisely what the "
+        "freeze forbids, and no number on this curve other than tau = 0.80 may be quoted as a "
+        "result.",
+        "",
+        f"**Figures.** `{f1[0]}` (+ PDF) and `{f2[0]}` (+ PDF).",
+        "",
+        "![F1 cost against accuracy](figures/f1_cost_accuracy.png)",
+        "",
+        "![F2 label position](figures/f2_label_position.png)",
+        "",
+        "**The curve at a glance**, every tenth tau:",
+        "",
+        "| tau | testA accuracy | testA escalation | testA $/run | testB accuracy "
+        "| testB escalation | testB $/run |",
+        "|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    a, b = sweeps["testA"], sweeps["testB"]
+    for i in range(0, 101, 10):
+        marker = " **(frozen)**" if abs(a["tau"][i] - policy.tau) < 1e-9 else ""
+        lines.append(
+            f"| {a['tau'][i]:.2f}{marker} | {pct(a['accuracy'][i])} | {pct(a['rate'][i])} | "
+            f"${a['cost'][i]:.6f} | {pct(b['accuracy'][i])} | {pct(b['rate'][i])} | "
+            f"${b['cost'][i]:.6f} |"
+        )
+    # tau = 0.80 is not on a tenth boundary of the printed grid, so name it explicitly too.
+    index = int(np.argmin(np.abs(a["tau"] - policy.tau)))
+    lines += [
+        "",
+        f"**The frozen operating point, tau = {policy.tau:.2f}:** Test A "
+        f"{pct(a['accuracy'][index])} at {pct(a['rate'][index])} escalation "
+        f"(${a['cost'][index]:.6f}/run) · Test B {pct(b['accuracy'][index])} at "
+        f"{pct(b['rate'][index])} escalation (${b['cost'][index]:.6f}/run).",
+        "",
+        "**What the shape says.**",
+        "",
+    ]
+
+    best_a = int(np.argmax(a["accuracy"]))
+    best_b = int(np.argmax(b["accuracy"]))
+    lines += [
+        f"* On **Test B** the curve rises to a broad plateau and the frozen tau sits on it: the "
+        f"best tau on the grid would have scored {pct(b['accuracy'][best_b])} at "
+        f"tau = {b['tau'][best_b]:.2f} against the frozen point's {pct(b['accuracy'][index])}. "
+        "The pre-registered choice was close to the best available, which is the outcome a freeze "
+        "is hoping for.",
+        f"* On **Test A** the best tau on the grid would have scored "
+        f"{pct(a['accuracy'][best_a])} at tau = {a['tau'][best_a]:.2f}, against "
+        f"{pct(a['accuracy'][index])} at the frozen point - so even the best threshold available "
+        "out of domain is barely different from always-strong, and the curve is nearly flat in "
+        "accuracy while cost climbs steeply. **No choice of tau rescues Test A**, which is a more "
+        "useful finding than if some other threshold had worked: the problem is the signal, not "
+        "the threshold.",
+        f"* `p̂` itself is the symptom. Its median on Test B is "
+        f"{float(np.median(b['probability'])):.3f}; on Test A it is "
+        f"{float(np.median(a['probability'])):.3f}. The frozen tau of {policy.tau:.2f} sits above "
+        "almost the entire Test A distribution, which is why 90% of runs escalate.",
+    ]
+    write_section("(d) The full tau sweep on both test sets, and the figures", lines)
+
+
 # --------------------------------------------------------------------------- entry point
 
 
-ANALYSES = {"a": analysis_a, "b": analysis_b, "c": analysis_c}
+ANALYSES = {"a": analysis_a, "b": analysis_b, "c": analysis_c, "d": analysis_d}
 
 
 def main(argv: list[str] | None = None) -> int:

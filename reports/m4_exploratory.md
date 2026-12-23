@@ -115,3 +115,37 @@ For comparison, the **frozen** policy chose tau = 0.80 on 9 signals and scored 8
 * **The honest comparison is at equal cost, and there the picture is less flattering to the frozen policy.** On Test A the no-scorer variant reaches 23.9% for 33.5% of always-strong cost while the frozen policy reaches 33.7% for 103.1%. Against section (c)'s cost oracle - 33.7% for 23.8% - both are far from the frontier.
 * **On Test B the frozen policy wins outright**, 90.0% against 79.2% at a similar escalation rate (25% vs 23%), which is the clearest evidence in this file that the scorer signals are what make the in-domain result work.
 * The cheap model's **self-reported confidence alone is worth nothing usable** under the pre-registered selection rule: given only that feature, the rule picks tau = 0.00 and escalates nothing.
+
+## (d) The full tau sweep on both test sets, and the figures
+
+**What this is.** The frozen cascade's own `p̂` on each test set, swept across the whole pre-registered tau grid (0.00 to 1.00 in steps of 0.01). **The sweep is exploratory; the single point at tau = 0.80 is the pre-registered result.** Showing the curve does not make the other 100 points available to choose from after the fact - that is precisely what the freeze forbids, and no number on this curve other than tau = 0.80 may be quoted as a result.
+
+**Figures.** `reports/figures/f1_cost_accuracy.png` (+ PDF) and `reports/figures/f2_label_position.png` (+ PDF).
+
+![F1 cost against accuracy](figures/f1_cost_accuracy.png)
+
+![F2 label position](figures/f2_label_position.png)
+
+**The curve at a glance**, every tenth tau:
+
+| tau | testA accuracy | testA escalation | testA $/run | testB accuracy | testB escalation | testB $/run |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.00 | 23.4% | 0.0% | $0.000892 | 75.8% | 0.0% | $0.000762 |
+| 0.10 | 23.4% | 16.8% | $0.002010 | 75.8% | 0.8% | $0.000810 |
+| 0.20 | 24.5% | 26.1% | $0.002623 | 77.5% | 3.3% | $0.000956 |
+| 0.30 | 26.6% | 38.6% | $0.003453 | 80.8% | 10.0% | $0.001344 |
+| 0.40 | 26.1% | 52.7% | $0.004391 | 80.8% | 14.2% | $0.001586 |
+| 0.50 | 32.1% | 81.5% | $0.006303 | 88.3% | 23.3% | $0.002119 |
+| 0.60 | 33.7% | 88.6% | $0.006772 | 90.0% | 25.0% | $0.002216 |
+| 0.70 | 33.7% | 88.6% | $0.006772 | 90.0% | 25.0% | $0.002216 |
+| 0.80 **(frozen)** | 33.7% | 89.7% | $0.006844 | 90.0% | 25.0% | $0.002216 |
+| 0.90 | 33.7% | 90.8% | $0.006916 | 89.2% | 32.5% | $0.002653 |
+| 1.00 | 35.9% | 100.0% | $0.007529 | 79.2% | 100.0% | $0.006580 |
+
+**The frozen operating point, tau = 0.80:** Test A 33.7% at 89.7% escalation ($0.006844/run) · Test B 90.0% at 25.0% escalation ($0.002216/run).
+
+**What the shape says.**
+
+* On **Test B** the curve rises to a broad plateau and the frozen tau sits on it: the best tau on the grid would have scored 90.0% at tau = 0.55 against the frozen point's 90.0%. The pre-registered choice was close to the best available, which is the outcome a freeze is hoping for.
+* On **Test A** the best tau on the grid would have scored 35.9% at tau = 0.93, against 33.7% at the frozen point - so even the best threshold available out of domain is barely different from always-strong, and the curve is nearly flat in accuracy while cost climbs steeply. **No choice of tau rescues Test A**, which is a more useful finding than if some other threshold had worked: the problem is the signal, not the threshold.
+* `p̂` itself is the symptom. Its median on Test B is 0.925; on Test A it is 0.389. The frozen tau of 0.80 sits above almost the entire Test A distribution, which is why 90% of runs escalate.
