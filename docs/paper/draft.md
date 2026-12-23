@@ -9,11 +9,14 @@ draft gate. **Status: draft. Nothing has been submitted.**
 
 > **Reading notes for every co-author and reviewer of this draft.**
 >
-> 1. **Section 5 now contains test-set results; section 8 is still a placeholder.** The test sets
+> 1. **The draft is complete: all nine sections are written, and §5.7 adds post-hoc diagnosis of
+>    the out-of-domain failure, clearly fenced as exploratory.** The test sets
 >    were opened on **23 December 2026** under DEC-084, after the escalation policy was frozen
 >    (`policy-freeze-v1`, 22 Dec) and after all twelve analysis inputs existed — DEC-060's gate was
 >    every input existing rather than a date (DEC-080). Every table still carries its **set** and
 >    its **status** in the heading. Nothing in §5.4–§5.6 was changed after the numbers were seen.
+>    **§5.7 and anything drawn from it is post-hoc and is labelled as such wherever it appears**,
+>    including in the abstract; it diagnoses the result and never revises it.
 > 2. **Every number in this file comes from a file in `reports/` or from the publication file**
 >    (`docs/paper/AgentDoctor_publication_file.pdf`, literature checked 14 Dec 2026). The source
 >    is named beside each one. No number has been estimated, rounded from memory, or carried over
@@ -942,13 +945,35 @@ input.**
 
 ## 7. Limitations
 
-**1. Injected faults, not natural ones.** Who&When Pro's failures are made by replaying a good run
+**1. The headline result does not transfer, and this is the central limitation of the work.** The
+frozen policy passes its pre-registered criterion on Test B and fails it on Test A (§5.4). Out of
+domain it escalates 90% of runs, costs **103.1%** of always-strong — more than the model it exists
+to avoid — and does not beat a random escalation control at that rate. Everything we claim about
+cost saving is therefore an **in-distribution** claim. We do not know, and this study cannot tell
+you, whether the in-domain win would survive on a third benchmark; we know only that it did not
+survive the one move we were able to test. §5.7 traces the mechanism post-hoc (the scorer's
+recall@3 falls from 96.0% to 35.4%, the median `p̂` from 0.925 to 0.389, and no threshold on the
+pre-registered grid recovers the result), but a mechanism is not a remedy. **The honest summary is
+that a cost-aware escalation policy is only as portable as the signal it escalates on, and ours was
+not portable.** The obvious next study — fitting the policy on a calibration set drawn from both
+sources and freezing it again — is new work with a new pre-registration, not a repair of this one,
+and we deliberately did not do it here: τ cannot be refitted after the test sets have been read
+without destroying the pre-registration that makes the rest of this paper checkable.
+
+**1a. Two test sets is a weak basis for a claim about shift.** We observe one in-domain result and
+one out-of-domain result. That is enough to establish that transfer *can* fail and to identify a
+plausible mechanism; it is not enough to characterise *when* it fails, how large the effect is in
+general, or which benchmark properties predict it. A reader should treat "escalation policies
+inherit the shift of their signal" as a hypothesis this study supports with one clean case, not as
+an established rate.
+
+**2. Injected faults, not natural ones.** Who&When Pro's failures are made by replaying a good run
 and injecting a fault. Nothing trained on them is guaranteed to transfer to failures that happen
 on their own. [21] measures this directly: a classifier right on 65.7% of injected failures was
 right on only 20.0% of natural ones. This is why Who&When is held back untouched, and why every
 number in §5.1 is labelled in-domain.
 
-**2. A label leak, and what it does not excuse.** §5.2 found `'is_injected': True` inside the step
+**3. A label leak, and what it does not excuse.** §5.2 found `'is_injected': True` inside the step
 text on 8.2% of validation runs, always on the labelled step. Three things follow. (a) Up to 8.2
 points of the scorer's validation recall@1 is attributable to one string. (b) **The LLM arms are
 affected too**, because they are shown step content verbatim: a cheap-arm or strong-arm answer on
@@ -957,12 +982,12 @@ is luck of sampling, not a property of that set. We did not strip the flag, beca
 change the text a frozen prompt renders and invalidate completed, paid-for runs; the correct fix
 and the decision about it are outstanding.
 
-**3. Length and position artefacts.** A length-only model reaches 62.8% recall@1 and 81.7% at the
+**4. Length and position artefacts.** A length-only model reaches 62.8% recall@1 and 81.7% at the
 production width, 21.8 and 13.0 points behind the full scorer. Position alone (always-last) reaches
 36.3%. Most of what the scorer knows is trace shape, which is the regularity fault injection
 creates [20].
 
-**3a. The surface cues are nameable, and three of eight groups will not transfer.** §5.1 lists the
+**4a. The surface cues are nameable, and three of eight groups will not transfer.** §5.1 lists the
 30 strongest n-grams of the TF-IDF probe on leak-free validation (`reports/rq1_surface_cues.md`).
 The largest group is a **reasoning frame** (*"Thought: I'll …"*) that marks a step as having a
 written rationale rather than as being wrong, and three groups are properties of the data rather
@@ -978,7 +1003,7 @@ already carry, and the leak-free refit planned as a labelled diagnostic is where
 Nothing in §5 is affected at the reported precision, and no test-set number can be affected,
 because both test sets are structurally free of the injection harness (§5.2).
 
-**3b. The filtered view is not a cost lever on this benchmark.** §3.3's filtered view was expected
+**4b. The filtered view is not a cost lever on this benchmark.** §3.3's filtered view was expected
 to remove a large share of the prompt. Measured per dataset (`reports/m3_readiness.md`), it removes
 little on Who&When Pro and more on Who&When, for a structural reason: where the median trace is
 six steps, DEC-011's shape — first step, top-`k` with both neighbours, last step — keeps almost
@@ -988,47 +1013,104 @@ the strong model at all, and the filtered arms should be read as a published-bas
 (A4 is the DuoTrace-style baseline) rather than as our cost mechanism. We report it as a measured
 negative rather than leaving the earlier assumption in the method.
 
-**4. Trimming changes the question.** 20% of Test A prompts exceed the cheap provider's cap and
-have context removed before the model sees them. Every metric is reported split by trimmed and
-untrimmed, but the trimmed subset is a genuinely different task and we do not merge the two.
+**5. Trimming changes the question, and the trimmed runs all failed.** **9 of 184 Test A prompts
+(4.9%)** exceed the cheap provider's per-request cap and have context removed before the model sees
+them — fewer than the 20% an earlier estimate expected, because the frozen cap was measured rather
+than assumed. Every metric is reported split by trimmed and untrimmed and the two are never merged.
+**On the trimmed subset the frozen policy scored 0 of 9** against 35.4% [28.6, 42.9] on the
+untrimmed remainder (§5.6). Nine runs cannot support an interval worth quoting — a 95% bound on 0/9
+reaches roughly 28% on its own — so we claim only that trimming is *not* demonstrably harmless, and
+that a system deployed against a provider cap should measure this rather than assume it.
 
-**5. Strong-model non-determinism with one seed.** The strong arm runs once. Thinking cannot be
+**6. Strong-model non-determinism with one seed.** The strong arm runs once. Thinking cannot be
 disabled on the model, so its output is not deterministic, and with one seed we cannot separate
 its run-to-run variance from a real difference. Where the cheap arm's three seeds disagree, we can
 say so; where the strong arm varies, we cannot.
 
-**6. Free-tier constraints shape the experiment, not just its cost.** The cheap arm runs on a free
+**7. Free-tier constraints shape the experiment, not just its cost.** The cheap arm runs on a free
 tier allowing 200,000 tokens a day, about 45 calls, so the three seeds take weeks of calendar time
 and the cap of §3.4 exists because of a per-minute rate limit rather than because of any
 methodological choice. A reviewer should read the 7,500-token cap as a constraint we worked
 inside, not as a design decision we would defend on its merits.
 
-**7. One cheap model and one strong model.** Every result is `gpt-oss-20b` against
+**8. One cheap model and one strong model.** Every result is `gpt-oss-20b` against
 `claude-sonnet-5-5`. We cannot distinguish "cheap-to-strong routing works for failure attribution"
 from "this particular pair has this particular gap". A second cheap model is the first robustness
 check a reviewer will ask for, and we do not have one.
 
-**8. Small evaluation sets and a single label per run.** Test A is 184 runs, Test B is 120, and
-the calibration set is 100, so only differences of roughly 6–11 points are detectable. MP-Bench [7] found
+**9. Small evaluation sets, and a 100-run calibration set carrying more weight than its size.**
+Test A is 184 runs, Test B is 120, so only differences of roughly 6–11 points are detectable. The
+**calibration set is 100 runs**, and everything frozen rests on it: the logistic model's nine
+coefficients, the selection of τ from a 101-point grid, and the comparison against the random
+control. A hundred runs is thin for fitting nine parameters and then choosing a threshold on the
+same data, even with 5-fold cross-fitting, and §5.3 recorded before the freeze that at n = 100 the
+oracle's and the random control's intervals already overlapped. We cannot separate "the policy was
+fitted on too little data to transfer" from "the signal does not transfer" with the evidence here;
+§5.7's finding that *no* threshold recovers Test A points at the signal, but a larger calibration
+set might have chosen a τ that degrades more gracefully, and we did not test that. MP-Bench [7] found
 that three experts agree on the failing step only 16.2% of the time, so exact-step accuracy against
 one label is a lower bound on any method's usefulness — including every number in §6.
 
-**9. The cue detector of [21] is missing.** We implemented its TF-IDF probe but not its
+**10. The cue detector of [21] is missing.** We implemented its TF-IDF probe but not its
 "reasoning stops here" detector, because our literature source does not define it precisely enough
 to implement without inventing it (§4.3).
 
-**10. No novelty guarantee.** G1 rests on a search carried out on 14 December 2026. The field
+**11. No novelty guarantee.** G1 rests on a search carried out on 14 December 2026. The field
 moves weekly, and a re-check is scheduled for 1 February 2027.
 
 ---
 
 ## 8. Conclusion
 
-*[PLACEHOLDER — after the test results. It must survive whichever way RQ2 comes out: a negative
-result ("routing saves little on this pair of models") is a publishable finding at an evaluation
-venue if reported honestly, and the pre-registered test in §4.6 is what makes that honesty
-checkable. It must also carry forward the §5.2 leak and the §5.1 TF-IDF result rather than
-quietly dropping them.]*
+We asked when a cheap model is enough to attribute a multi-agent failure, and we answered it with a
+policy that was frozen before the answer could influence it. The answer has two halves and they
+point in opposite directions.
+
+**In distribution, cheap is usually enough, and the saving is large.** On the held-out split of the
+benchmark family the policy was calibrated on, escalating a quarter of runs reached **90.0%
+[84.2, 95.0]** step-exact accuracy against **79.2% [71.7, 85.8]** for always calling the strong
+model, at **38.1%** of its cost — more accurate *and* cheaper, beating a matched random-escalation
+control by 13.3 points. Routing between a cheap and a strong judge is therefore a real lever for
+failure attribution, which is what RQ2 asked.
+
+**Out of distribution the same frozen policy failed its own pre-registered criterion, and failed it
+in the most expensive direction.** On a different failure benchmark it escalated 90% of runs, cost
+**103.1%** of always-strong — more than the model it exists to avoid — scored 2.2 points below it,
+and did not beat the random control at that rate. It cleared the non-inferiority margin on a
+technicality (**−2.2 [−4.9, +0.0]**) while delivering no saving whatever, which is a useful
+reminder that non-inferiority alone is not a result: a cost-aware method must clear a cost bar too,
+and ours is written into §4.6 precisely so that this case could not be reported as a success.
+
+**The mechanism matters more than either number.** Post-hoc (§5.7), the step scorer the policy
+escalates on collapses from 96.0% recall@3 on the calibration set to 35.4% out of domain, `p̂`'s
+median falls from 0.925 to 0.389, and the frozen threshold ends up above almost the entire
+out-of-domain distribution. No threshold on the pre-registered grid recovers the result, and
+removing the scorer signals makes accuracy worse rather than better — so the failure is in the
+*transfer of the evidence*, not in where the line was drawn or in the decision to use that evidence
+at all. **An escalation policy is a claim about which runs are hard, and it is exactly as portable
+as the signal behind that claim.** The practical consequence is narrow enough to act on: validate a
+router on the target distribution, and report its *cost* there too, because the escalation rate is
+what produces the saving and distribution shift destroys the escalation rate before it touches
+accuracy.
+
+**Three findings along the way are worth carrying forward independently of RQ2.** First, a **label
+leak**: the literal string `'is_injected': True` sits inside the step text of 9.6% of our train
+split and 8.2% of validation, always on the labelled step (§5.2) — ground truth inside the model's
+input, which anyone using Who&When Pro should check for before reporting a number. Second, our
+**step scorer is beaten by a TF-IDF probe on validation** (§5.1) and, out of domain, by the trivial
+always-first-step baseline at recall@1 — 5.5% [2.2, 8.8] against 11.0% [6.6, 16.0] (§5.5). We
+report RQ1's scorer results as in-domain claims only, and we would not have known the difference
+without the cue-controlled baselines that the published audits of this benchmark family call for.
+Third, **trimming is not free**: the 9 Test A prompts that exceeded the cheap provider's cap scored
+0 of 9 (§5.6).
+
+**What we would do next, and what we deliberately did not do.** The obvious next study fits the
+escalation policy on a calibration set drawn from *both* sources and freezes it again, to test
+whether the transfer failure is a property of this calibration set or of the approach. That is new
+work with a new pre-registration. We did **not** refit τ after reading the test sets, because doing
+so would have converted every pre-registration claim in this paper into a story about what we found
+afterwards — and the value of the negative half of this result rests entirely on it having been
+impossible to tune away.
 
 ---
 
