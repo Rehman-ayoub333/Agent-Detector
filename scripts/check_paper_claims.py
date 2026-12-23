@@ -156,10 +156,8 @@ def main() -> int:
         source_text = sources.get(claim.source, "")
         in_source = present(claim.value, source_text)
         in_paper = present(claim.value, paper)
-        if in_source and in_paper:
-            status = "ok"
-        else:
-            status = "NOT IN SOURCE" if in_paper else "NOT IN PAPER"
+        missing = "NOT IN SOURCE" if in_paper else "NOT IN PAPER"
+        status = "ok" if (in_source and in_paper) else missing
         if status != "ok":
             failures.append(f"{claim.section} — {claim.what} = {claim.value} ({status})")
         rows.append((claim, status))
