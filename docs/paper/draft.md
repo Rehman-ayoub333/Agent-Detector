@@ -27,27 +27,39 @@ draft gate. **Status: draft. Nothing has been submitted.**
 
 When an LLM multi-agent system fails, attributing the failure to a step and an agent is useful
 enough to be worth paying for and expensive enough to be worth not overpaying for. We ask when a
-cheap model is enough, and we answer it with a pre-registered escalation policy: a step scorer
+cheap model is enough, and we answer it with a **pre-registered** escalation policy: a step scorer
 produces per-run signals, a logistic model turns them into `p̂`, the probability that the cheap
 model's answer is step-exact correct, and a run escalates to the strong model iff `p̂ < τ`. The
 policy, its signals, its coefficients, the threshold τ = 0.80 and the prompt were frozen and tagged
-on the calibration set before any test label was read, and the analysis plan was written and tested
-on synthetic data before the data existed. **The result is split between our two test sets, and we
-report both.** On the in-domain test split (n = 120) the frozen policy scores **90.0% [84.2, 95.0]**
+on a calibration set before any test label was read, and the analysis plan was written and
+unit-tested on synthetic data before the data existed.
+
+**The result is that the same frozen policy wins in distribution and fails out of it, and we report
+both with equal weight.** On the in-domain test split (n = 120) it scores **90.0% [84.2, 95.0]**
 step-exact accuracy against **79.2% [71.7, 85.8]** for always calling the strong model — **+10.8
 points [+5.0, +16.7]** — at **38.1% of its cost**, escalating 25% of runs and beating a matched
-random-escalation control by 13.3 points. On the out-of-domain set (n = 184, a different failure
-benchmark) the same policy **fails its own pre-registered criterion**: it escalates 90% of runs,
-costs **103.1%** of always-strong, scores 2.2 points below it (**−2.2 [−4.9, +0.0]**, technically
-non-inferior but at no saving), and does **not** beat the random control at that rate. The cause is
-measurable rather than mysterious — the frozen scorer's recall@3 falls from 96.0% on the calibration
-set to 35.4% out of domain, and five of the nine escalation signals depend on that scorer — so an
-escalation policy inherits the distribution shift of whatever it escalates on. We also report the
-cue-controlled baselines this benchmark family requires, and they are sobering: out of domain the
-frozen scorer's recall@1 (5.5% [2.2, 8.8]) is *below* the trivial always-first-step baseline (11.0%
-[6.6, 16.0]), so our RQ1 claims hold in domain and do not transfer. To our knowledge this is the
-first cost-aware escalation policy for failure attribution that is frozen before the test sets are
-opened and reported against a random-escalation control on both sides of a distribution shift.
+random-escalation control by 13.3 points. On a different failure benchmark (n = 184) the same
+policy escalates **90%** of runs, costs **103.1%** of always-strong, scores 2.2 points below it
+(**−2.2 [−4.9, +0.0]**, technically non-inferior but at no saving), and does **not** beat the random
+control at that rate.
+
+**The cause is measurable and it is not the threshold.** The frozen scorer's recall@3 falls from
+96.0% on the calibration set to 35.4% out of domain, and five of the nine escalation signals depend
+on that scorer; post-hoc, the guilty step sits in the *last* third of the log for 69.7% of in-domain
+runs but in the *first* third for 45.3% of out-of-domain runs, and the median `p̂` falls from 0.925
+to 0.389, which puts τ above almost the entire out-of-domain distribution. Sweeping τ across the
+whole pre-registered grid, no threshold recovers the result, and removing the scorer features makes
+it worse — so the failure is in the transfer of the signal, not in where the threshold was set. We
+also report the cue-controlled baselines this benchmark family requires, and they are sobering: out
+of domain the frozen scorer's recall@1 (5.5% [2.2, 8.8]) is *below* the trivial always-first-step
+baseline (11.0% [6.6, 16.0]), so our scorer claims hold in domain and do not transfer.
+
+**The lesson generalises past this system.** A cost-aware escalation policy inherits the
+distribution shift of whatever it escalates on; validating it on the data it was fitted on measures
+the wrong thing, and a policy that saves 62% of the budget in distribution can cost *more* than the
+model it was meant to avoid once the signal stops transferring. To our knowledge this is the first
+escalation policy for failure attribution that is frozen before the test sets are opened and
+reported against a random-escalation control on both sides of a distribution shift.
 
 ---
 
@@ -67,6 +79,24 @@ papers that exist use one judge per run [17, 18] or cascade *stages* rather than
 our knowledge, no published study routes between a cheap and a strong judge for failure
 attribution and reports the result as accuracy per dollar.
 
+**What we found, stated at the top because the shape of it is the point.** We pre-registered such a
+policy — signals, coefficients, threshold and prompt frozen and tagged before any test label was
+read — and then evaluated it on two test sets: a held-out split of the benchmark family it was
+calibrated on, and a *different* failure-attribution benchmark. **In distribution it works well
+enough to matter: 90.0% step-exact accuracy against 79.2% for always calling the strong model, at
+38% of the cost.** **Out of distribution the identical frozen policy fails its own pre-registered
+criterion: it escalates 90% of runs, costs 103% of always-strong, and does not beat a random
+escalation control at that rate.** The cause is not the threshold — no value on the pre-registered
+grid recovers the result — but the signal: the step scorer the policy escalates on collapses from
+96% recall@3 in domain to 35% out of it, and `p̂` collapses with it.
+
+We think the negative half is the more useful half, and we have tried to report it as carefully as
+the positive one. A cost-aware router is a *claim about which runs are hard*, and that claim is
+exactly as portable as the evidence it rests on. Validating a router on the distribution it was
+fitted on measures the wrong thing; the failure mode it hides is not "we saved a little less than
+hoped" but "we paid more than the model we were trying to avoid, and reported non-inferiority while
+doing it".
+
 ### 1.1 The gap
 
 We call this **G1**: *no study of cheap-to-strong model routing or escalation for failure
@@ -84,23 +114,33 @@ attribution.* Three further weaknesses in current evaluation shape our design:
 
 ### 1.2 Contributions
 
-1. **A cost-aware escalation study for failure attribution.** A learned escalation policy decides, per run,
-   whether to keep a cheap model's diagnosis or pay for a strong one. We report the full
-   cost–accuracy curve, not one point, and fix the success criterion before seeing the test data:
-   the escalation policy must keep at least 90% of the strong model's step accuracy at no more than 50% of
-   its cost, with the lower bound of the 95% CI on the difference above −5 points. To our
-   knowledge this question has not been studied for failure attribution.
-2. **A free step scorer, honestly audited.** A LightGBM ranker over 44 cheap features ranks a
+1. **A cost-aware escalation study for failure attribution, pre-registered and reported both ways.**
+   A learned escalation policy decides, per run, whether to keep a cheap model's diagnosis or pay
+   for a strong one. We report the full cost–accuracy curve, not one point, and fix the success
+   criterion before seeing the test data: the escalation policy must keep at least 90% of the
+   strong model's step accuracy at no more than 50% of its cost, with the lower bound of the 95% CI
+   on the difference above −5 points. To our knowledge this question has not been studied for
+   failure attribution. **The policy passes that criterion in distribution and fails it out of
+   distribution, and both verdicts are reported from the same frozen artefact** (§5.4).
+2. **Evidence that an escalation policy inherits the distribution shift of its signal.** This is
+   the finding we expect to outlast the specific numbers. The policy's accuracy, its escalation
+   rate and its *cost* all move the wrong way out of domain, in a way that is invisible if the
+   policy is only validated where it was fitted — and we trace it to a measurable collapse in one
+   upstream component rather than to the choice of threshold (§5.4, §5.7). Practically: **a router
+   must be validated on the target distribution, and a cost-aware router must report cost on the
+   target distribution too**, because the escalation rate is what makes the saving and the
+   escalation rate is what shift destroys.
+3. **A free step scorer, honestly audited.** A LightGBM ranker over 44 cheap features ranks a
    run's steps with no LLM call. We report it next to position rules, a length-only ablation, a
    text-free ablation and a TF-IDF probe — and we report that **the TF-IDF probe beats it** on
    validation.
-3. **A label leak in Who&When Pro.** The literal string `'is_injected': True` appears inside the
+4. **A label leak in Who&When Pro.** The literal string `'is_injected': True` appears inside the
    step text of 9.6% of our train split and 8.2% of our validation split, always on the labelled
    step. This is not a stylistic cue; it is the ground truth inside the model's input. We quantify
    it, report what it does and does not explain (§5.2, §7), and name a second and weaker
    instance of the same kind — a fault annotation written into the trace by the generator — that
    our flag does not cover (§7, limitation 3a).
-4. **Full cost accounting under a hard budget.** Every API call is logged with tokens, list price
+5. **Full cost accounting under a hard budget.** Every API call is logged with tokens, list price
    and billed amount, and the total is capped at USD 20 in code. The study is reproducible by
    anyone with the same budget.
 
