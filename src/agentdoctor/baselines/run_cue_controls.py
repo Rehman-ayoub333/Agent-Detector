@@ -138,14 +138,19 @@ def run_cue_controls(
     version: str = "v1",
     resamples: int = 10_000,
     seed: int = 42,
+    eval_sets: tuple[str, ...] = (),
+    allow_test_sets: bool = False,
 ) -> CueControlRun:
-    """Build every row of the DEC-071 table on val and routerfit."""
+    """Build every row of the DEC-071 table on `eval_sets` (default: val and routerfit)."""
     started = time.perf_counter()
     result = CueControlRun()
 
-    frames, texts, runs, builder = _tables(version, db_path, splits_dir)
-    for name in EVAL_SETS:
-        guard_against_test_sets(frames[name])
+    sets = tuple(eval_sets or EVAL_SETS)
+    frames, texts, runs, builder = _tables(version, db_path, splits_dir, sets)
+    for name in sets:
+        # DEC-060's guard stays armed by default and is opened only by an explicit argument, so
+        # the one caller that may read a test set (DEC-084's M4 analysis) has to say so.
+        guard_against_test_sets(frames[name], allow=allow_test_sets)
         result.n_runs[name] = int(frames[name]["run_id"].nunique())
 
     # The leak audit covers train too: a flag the scorer could have *learned* from matters as
@@ -190,7 +195,7 @@ def run_cue_controls(
         clean = clean_run_ids(conn)
         result.leak_counts = counts_from_db(conn, splits_dir=splits_dir)
 
-    for name in list(EVAL_SETS):
+    for name in list(sets):
         frame = frames[name]
         clean_frame = frame[frame["run_id"].isin(clean)]
         built: dict[str, list[RunRanking]] = {
@@ -275,12 +280,16 @@ def _train_runs(db_path, splits_dir):
         return load_runs_for_set(conn, "train", splits_dir=splits_dir)
 
 
-def _tables(version, db_path, splits_dir):
-    """Feature frames and step texts for train, val and routerfit.
+def _tables(version, db_path, splits_dir, eval_sets: tuple[str, ...] = ()):
+    """Feature frames and step texts for train plus whichever sets are being evaluated.
 
     train and val come from the cached Parquet tables where they exist, so this report measures
-    the same rows the scorer was fitted and reported on. routerfit has no cache and is built with
-    the train-fitted builder.
+    the same rows the scorer was fitted and reported on. Any other set has no cache and is built
+    with the train-fitted builder.
+
+    `eval_sets` is a parameter rather than a constant so that DEC-084's opening of the test sets
+    can evaluate `testA` through exactly this path. It defaults to nothing extra, so every caller
+    that predates the opening keeps the val/routerfit behaviour it had.
     """
     from agentdoctor.baselines.run_baselines import load_runs_for_set
     from agentdoctor.scorer.build import FeatureBuilder, read_features
@@ -289,9 +298,10 @@ def _tables(version, db_path, splits_dir):
     texts: dict[str, StepTexts] = {}
 
     with db.open_db(db_path) as conn:
+        wanted = ("train", "val", "routerfit", *eval_sets)
         runs = {
             name: load_runs_for_set(conn, name, splits_dir=splits_dir)
-            for name in ("train", "val", "routerfit")
+            for name in dict.fromkeys(wanted)
         }
 
     builder = FeatureBuilder(version=version).fit(runs["train"])
