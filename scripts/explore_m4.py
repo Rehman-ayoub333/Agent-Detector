@@ -48,6 +48,10 @@ STRONG_ARM = "A4"
 HEADLINE_SEED = 0
 CALIBRATION = "routerfit"
 TEST_SETS = ("testA", "testB")
+#: From reports/m4_results.md, the pre-registered result. Quoted here only so the exploratory
+#: tables can be read beside it; nothing in this file recomputes or revises it.
+FROZEN_ACCURACY = {"testA": 33.7, "testB": 90.0}
+FROZEN_ESCALATION = {"testA": 89.67, "testB": 25.0}
 FIT_SEED = 42
 N_FOLDS = 5
 
@@ -401,6 +405,18 @@ def analysis_c() -> None:
         ) -> float:
             return float(cheap_usd + mask.mean() * strong_usd)
 
+        # The third oracle of the Method: the cheapest escalation set that still reaches whatever
+        # the frozen policy actually scored on this set. Every run where the strong arm is right
+        # and the cheap arm is wrong buys exactly one more correct answer for one strong call, and
+        # no other run buys anything, so escalating the cheapest such runs until the target is met
+        # IS the cheapest set - no search required.
+        frozen_correct = int(round(FROZEN_ACCURACY[set_name] / 100.0 * n))
+        frozen_cost = view.cheap_usd + FROZEN_ESCALATION[set_name] / 100.0 * view.strong_usd
+        gain_available = int(((cheap < 1.0) & (strong > 0.0)).sum())
+        need = max(0, frozen_correct - int(cheap.sum()))
+        matched_rate = min(need, gain_available) / n
+        matched_cost = float(view.cheap_usd + matched_rate * view.strong_usd)
+
         lines += [
             f"**{set_name}** (n = {n}, cheap ${view.cheap_usd:.6f}/run, "
             f"strong ${view.strong_usd:.6f}/run):",
@@ -416,6 +432,14 @@ def analysis_c() -> None:
             f"| cheapest-perfect oracle | {pct(either.mean())} | "
             f"{pct(cheapest_escalate.mean())} | ${cost(cheapest_escalate):.6f} | "
             f"{100 * cost(cheapest_escalate) / view.strong_usd:.1f}% |",
+            f"| cost oracle at the frozen policy's accuracy "
+            f"({FROZEN_ACCURACY[set_name]:.1f}%) | "
+            f"{pct(frozen_correct / n)} | {pct(matched_rate)} | ${matched_cost:.6f} | "
+            f"{100 * matched_cost / view.strong_usd:.1f}% |",
+            f"| **AD-cascade (frozen, tau=0.80)** | "
+            f"**{FROZEN_ACCURACY[set_name]:.1f}%** | **{FROZEN_ESCALATION[set_name]:.1f}%** | "
+            f"**${frozen_cost:.6f}** | "
+            f"**{100 * frozen_cost / view.strong_usd:.1f}%** |",
             "",
             f"* **Headroom above always-strong: "
             f"{100 * (either.mean() - strong.mean()):+.1f} points.** The ceiling is "
