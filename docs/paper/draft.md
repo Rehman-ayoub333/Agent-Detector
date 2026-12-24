@@ -1163,7 +1163,7 @@ and we deliberately did not do it here: τ cannot be refitted after the test set
 without destroying the pre-specification that makes the rest of this paper checkable. **Exploratory
 evidence suggests that study would be worth running** (§5.7: a scorer cross-validated on natural
 failures reaches 30.7% recall@1 where the frozen one reaches 5.5%), **and that it currently has
-nowhere clean to be tested.** We checked the three published natural-failure benchmarks available
+nowhere clean to be tested.** We checked the four published natural-failure benchmarks available
 to us, on metadata alone and without scoring anything, and none of them clears every bar
 (`reports/traceelephant_check.md`, `reports/fresh_dataset_check.md`):
 
@@ -1181,11 +1181,27 @@ to us, on metadata alone and without scoring anything, and none of them clears e
 * **AgentFail** (267 annotated cases) carries **no licence of any kind**, and its failures are
   low-code platform workflows rather than multi-agent LLM conversations, with a platform node id
   in place of a step index.
+* **AFTraj-2K** (AgentForesight, arXiv:2605.08715) is the **best-shaped candidate of the four and
+  fails on a different axis.** It is the only one carrying an integer `mistake_step`, a
+  `mistake_agent` role **and** a planted/natural flag (`unsafe_source`) in one file, under a
+  permissive licence, with 1,114 failed trajectories of which **386 are natural**. Two problems.
+  **(a) Its natural labels are machine-made:** a *propose-and-verify* ensemble of LLM proposer and
+  verifier calls, with **no human verification and no inter-annotator agreement reported** — against
+  Who&When Pro's 94% step-label approval, TraceElephant's α = 0.64 and SymFail's three annotators
+  plus a reviewer. Scoring **our** LLM diagnoser against labels an LLM ensemble wrote would measure
+  agreement between judges, not accuracy. **(b) It overlaps us:** **79 of its 1,114 trajectories
+  reuse a Test A question verbatim**, covering **79 of Test A's 142 distinct questions (55.6%)**,
+  all in its GAIA-derived `agentic` domain and 59 of them in the natural stream. Excluding those
+  leaves **327 natural non-overlapping trajectories** — a workable size, so the labels are the
+  problem and not the size. Details in `reports/aftraj_check.md`.
 
 Until a genuinely independent natural-failure benchmark with an *(agent, step)* label exists, the
 transfer question cannot be settled, and we would rather say that than imply the next study is
-merely a matter of effort. **What this check narrows is useful**: the missing piece is no longer a
-whole benchmark but an agent label and a step mapping over SymFail's WebArena subset.
+merely a matter of effort. **What four checks have narrowed is the shape of what is missing**, and
+it moved once: it is no longer "a benchmark with the right labels" — AFTraj has them — but **"a
+benchmark with the right labels whose natural ones a human has checked"**. A human-verified subset
+of AFTraj's natural stream, with an agreement figure, would be enough, and it is the one thing worth
+asking its authors for.
 
 **1a. Two test sets is a weak basis for a claim about shift.** We observe one in-domain result and
 one out-of-domain result. That is enough to establish that transfer *can* fail and to identify a

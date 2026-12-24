@@ -701,8 +701,16 @@ question overlap with either of our sets — but **31 of the 33 development ques
 from are verbatim in our out-of-domain set** (§2.1), so that subset must go; it localises failures
 to an event-graph node with **no responsible-agent label at all**, 18% of them on a final-result
 node rather than a step; and it is published only as an anonymised review artefact. A third carries
-**no licence of any kind**. **The missing piece is therefore no longer a whole benchmark but an
-agent label and a step mapping over that second dataset's clean subset.**
+**no licence of any kind**. A fourth, checked last, is the best-shaped of them and fails on a
+different axis: it carries an integer step label, a responsible-agent label **and** a
+planted/natural flag in one file under a permissive licence — the only candidate of which that is
+true — but **its natural labels were produced by an LLM proposer-verifier ensemble with no human
+verification and no reported agreement figure**, and 79 of its 1,114 failed trajectories reuse a
+Test A question verbatim, covering **55.6% of Test A's distinct questions**. Excluding those leaves
+**327 natural non-overlapping trajectories**, a workable size — the labels are the problem, not the
+size. **So the missing piece has moved**: not "a benchmark with the right labels" but **"a benchmark
+with the right labels whose natural ones a human has checked"**. Scoring an LLM diagnoser against
+labels an LLM ensemble wrote would measure agreement between judges, not accuracy.
 
 **1a. Two test sets is a weak basis for a claim about shift.** One in-domain and one out-of-domain
 result establishes that transfer *can* fail and identifies a plausible mechanism; it cannot
