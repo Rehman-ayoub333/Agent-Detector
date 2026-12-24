@@ -299,14 +299,37 @@ def main(argv: list[str] | None = None) -> int:
 
     #: **Selection, on AFTraj validation data only.** Who&When is not consulted here, and this is
     #: the only place a choice is made.
+    #:
+    #: Each of the twelve candidates is cached by `(mix, kind)`. Twelve fits over up to ~700
+    #: trajectories is more than one invocation reliably survives on this machine — two earlier
+    #: background jobs were killed mid-run — and a selection that has to start from scratch after
+    #: every interruption is a selection that invites being quietly narrowed.
+    import json as _json
+
+    cache_path = SCRATCH / "scorer_v3_candidates.json"
+    cached = _json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
+
     candidates: list[Candidate] = []
     for mix in SOURCE_MIXES:
         train_runs = mixes[mix]
         if not train_runs:
             continue
         for kind in MODEL_KINDS:
-            ranks = fit_and_rank(train_runs, validation, kind)
-            stats = v2mod.summarise(ranks)
+            key = f"{mix}|{kind}"
+            if key in cached:
+                stats = cached[key]
+            else:
+                ranks = fit_and_rank(train_runs, validation, kind)
+                summary = v2mod.summarise(ranks)
+                stats = {
+                    "r1": summary["r1"],
+                    "r3": summary["r3"],
+                    "rk": summary["rk"],
+                    "n_scored": len(ranks),
+                }
+                cached[key] = stats
+                cache_path.parent.mkdir(parents=True, exist_ok=True)
+                cache_path.write_text(_json.dumps(cached), encoding="utf-8")
             candidates.append(
                 Candidate(
                     mix=mix,
@@ -315,7 +338,7 @@ def main(argv: list[str] | None = None) -> int:
                     recall_at_3=stats["r3"],
                     recall_at_k=stats["rk"],
                     n_train=len(train_runs),
-                    n_scored=len(ranks),
+                    n_scored=int(stats["n_scored"]),
                 )
             )
             print(f"  {mix} / {kind}: recall@1 {stats['r1']:.1f}")
