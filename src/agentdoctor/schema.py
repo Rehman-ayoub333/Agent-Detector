@@ -11,7 +11,11 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-Source = Literal["who_when", "who_when_pro", "researchdesk"]
+#: `aftraj` is **training-only** (DEC-097). Its natural labels were written by an LLM ensemble with
+#: no human verification, so a run carrying this source may train a scorer and may **never** score
+#: one. Adding the value changes nothing frozen - `configs/frozen.yaml` covers prompts and settings,
+#: not this module - and no stored run changes, because no stored run has this source.
+Source = Literal["who_when", "who_when_pro", "researchdesk", "aftraj"]
 StepKind = Literal["message", "tool_call", "tool_result"]
 Split = Literal["train", "val", "test", "routerfit", "promptdev", "testA", "excluded"]
 

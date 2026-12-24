@@ -107,7 +107,7 @@ per dollar for it, and that this is the first such study. **We claim no priority
 
 **What remains differs, and only this.** (i) Its gate is a constant on a rule score; ours is a
 learned logistic policy over nine signals — **true of the method and nearly empty of the decisions**,
-since §5.8 shows ours makes the same calls as a one-signal disagreement rule on every in-domain test
+since §5.7 shows ours makes the same calls as a one-signal disagreement rule on every in-domain test
 run and 180 of 184 out of domain. (ii) It reports *"we could not price the cheap judges, so we
 compare calls"*; **both** of our models are priced in dollars at dated list prices, which is what
 lets a cost–accuracy curve exist. (iii) Its evaluation is natural-only; ours covers **planted and
@@ -124,7 +124,7 @@ mutual corroboration of the negative result rather than a loss.
 2. **A cost-aware escalation study for failure attribution with both models priced and both planted
    and natural errors**, reported as a cost–accuracy curve rather than one point, with the success
    criterion fixed before the test data was seen. **This is not the first cost-aware gating study
-   for this task** (§1.2), and **we no longer claim the learned policy as a contribution**: §5.8
+   for this task** (§1.2), and **we no longer claim the learned policy as a contribution**: §5.7
    shows it makes the same escalation decisions as a one-signal rule on every in-domain test run
    and on 180 of 184 out of domain, so the in-domain win is reproducible with no fitting at all.
    What is left is the pricing and the two error types.
@@ -551,53 +551,27 @@ actually spent. **Identical accuracy for 4.3× the money.** That gap is the avoi
 what "the escalation rate is what makes the saving" means in practice. The genuine ceiling is the
 benchmark itself: no escalation policy can reach the 107 runs both models get wrong.
 
-### 5.6 The shift bites one stage earlier too
+### 5.6 Two further findings, moved to the appendix
 
-Because both models read a scorer-filtered view, the same collapse costs accuracy before any model
-is called. Replaying the stored scores the arms actually ran against, with the frozen filter width
-and keep rule, the guilty step is inside the view the models were shown for **96.9%** of validation
-runs, **96.0%** of calibration runs and **96.7%** of in-domain test runs — but only **65.7%** out of
-domain. **About a third of the out-of-domain set was unanswerable by either model before either was
-called**, which caps always-strong there at roughly 65.7% however good the model is.
+**The shift bites one stage earlier as well.** Replaying the scores the arms actually ran against,
+the guilty step is inside the filtered view the models were shown for 96.7% of in-domain test runs
+but only **65.7%** out of domain, so about a third of the out-of-domain set was unanswerable by
+either model before either was called; running both models on the full log instead changes the
+strong model's out-of-domain accuracy by **−2.2 points [−7.6, +3.3]**, an interval spanning zero,
+because filtering removes noise and evidence at the same time. **Appendix I** has the paired
+comparison in full.
 
-**That ceiling is real but it is not the binding constraint, and we measured the difference rather
-than assuming it.** Both models were also run on the **full log**, so this is a paired comparison on
-identical runs: out of domain the strong model reaches **38.0% [31.0, 45.1]** with the whole trace
-against **35.9% [28.8, 42.9]** filtered — a paired difference of **−2.2 points [−7.6, +3.3]**, an
-interval spanning zero. On the 65 runs where the filter hid the answer the full-log strong model
-recovers 15.4% and the filtered one **exactly 0 of 65**; but where the guilty step survived, the
-filtered model scores *better* (55.5% against 50.4%). **Filtering removes noise and evidence at the
-same time**, and here the two effects nearly cancel. The 0-of-65 result also checks the method: a
-model never names a step it was not shown, which confirms the visibility replay matches what the
-arms actually saw.
-
-### 5.7 A scorer trained on natural failures does far better
-
-Under 5-fold cross-validation *inside* the out-of-domain set — folds grouped by question, the
-principal components fitted inside each training fold, our own fixed settings, no tuning on
-held-out folds, 10 repeats — the same feature set reaches **30.7% [±1.4] recall@1** and **63.8%
-[±2.8] recall@3**, against the frozen scorer's **5.5%** and **35.4%**. Two further numbers matter
-more than the headline. First, **the frozen scorer is worse than chance at recall@1 out of
-domain** — 5.5% against a uniform ranking's 9.5% — so its ordering is not merely uninformative, it
-is actively misleading, which is what an inverted position prior predicts. Second, a length-only
-control under the identical protocol reaches 20.8% / 48.8%, so length is a real part of the signal
-but not most of it.
-
-**This is cross-validated on a test set we have already opened, with the feature set chosen while
-those labels were visible: it is evidence about why the frozen scorer failed, not a performance
-claim. Nor does it isolate "injected versus natural" as the operative variable.** The two corpora
-differ in the fault's origin *and* in log length, agent count, trace format and the harness that
-wrote them, and this experiment varies all of them together by changing which corpus the scorer
-trains on. What it shows is that **a scorer fitted inside the out-of-domain corpus ranks its guilty
-steps far better than one fitted outside it** — which rules out "natural failures are unrankable"
-and is **consistent with** the training source being the cause, without separating that from the
-surface properties travelling with it. Even so, it would not rescue the pipeline: under the better
-rankings the filtered view would hold the guilty step 73.9% of the time against 65.7%, still leaving
-roughly a quarter of runs unanswerable by either model.
+**A scorer fitted inside the out-of-domain corpus ranks its guilty steps far better.** Under
+5-fold cross-validation inside that corpus, folds grouped by question, the same feature set reaches
+**30.7% [±1.4] recall@1** against the frozen scorer's **5.5%** — which is *below* a uniform
+ranking's 9.5%, so the frozen ordering is actively misleading rather than merely uninformative.
+**This is cross-validated on a test set we had already opened and it does not isolate "injected
+versus natural" as the operative variable**, since corpus, log length, agent count and harness all
+change together; **Appendix J** states the protocol and that limit in full.
 
 ---
 
-### 5.8 A rate-only rule, and the finding that deflates our own claim
+### 5.7 A rate-only rule, and the finding that deflates our own claim
 
 Both results below read **no label at all** and are post-hoc like the rest of §5.
 
@@ -1097,3 +1071,47 @@ calls are charged against the budget as though paid. The total spend is USD 7.82
 across 3,755 logged calls.
 
 *Code and data availability: withheld for anonymous review.*
+
+## I. The shift bites one stage earlier too (moved from §5.6)
+
+Because both models read a scorer-filtered view, the same collapse costs accuracy before any model
+is called. Replaying the stored scores the arms actually ran against, with the frozen filter width
+and keep rule, the guilty step is inside the view the models were shown for **96.9%** of validation
+runs, **96.0%** of calibration runs and **96.7%** of in-domain test runs — but only **65.7%** out of
+domain. **About a third of the out-of-domain set was unanswerable by either model before either was
+called**, which caps always-strong there at roughly 65.7% however good the model is.
+
+**That ceiling is real but it is not the binding constraint, and we measured the difference rather
+than assuming it.** Both models were also run on the **full log**, so this is a paired comparison on
+identical runs: out of domain the strong model reaches **38.0% [31.0, 45.1]** with the whole trace
+against **35.9% [28.8, 42.9]** filtered — a paired difference of **−2.2 points [−7.6, +3.3]**, an
+interval spanning zero. On the 65 runs where the filter hid the answer the full-log strong model
+recovers 15.4% and the filtered one **exactly 0 of 65**; but where the guilty step survived, the
+filtered model scores *better* (55.5% against 50.4%). **Filtering removes noise and evidence at the
+same time**, and here the two effects nearly cancel. The 0-of-65 result also checks the method: a
+model never names a step it was not shown, which confirms the visibility replay matches what the
+arms actually saw.
+
+## J. A scorer trained on natural failures does far better (moved from §5.7)
+
+Under 5-fold cross-validation *inside* the out-of-domain set — folds grouped by question, the
+principal components fitted inside each training fold, our own fixed settings, no tuning on
+held-out folds, 10 repeats — the same feature set reaches **30.7% [±1.4] recall@1** and **63.8%
+[±2.8] recall@3**, against the frozen scorer's **5.5%** and **35.4%**. Two further numbers matter
+more than the headline. First, **the frozen scorer is worse than chance at recall@1 out of
+domain** — 5.5% against a uniform ranking's 9.5% — so its ordering is not merely uninformative, it
+is actively misleading, which is what an inverted position prior predicts. Second, a length-only
+control under the identical protocol reaches 20.8% / 48.8%, so length is a real part of the signal
+but not most of it.
+
+**This is cross-validated on a test set we have already opened, with the feature set chosen while
+those labels were visible: it is evidence about why the frozen scorer failed, not a performance
+claim. Nor does it isolate "injected versus natural" as the operative variable.** The two corpora
+differ in the fault's origin *and* in log length, agent count, trace format and the harness that
+wrote them, and this experiment varies all of them together by changing which corpus the scorer
+trains on. What it shows is that **a scorer fitted inside the out-of-domain corpus ranks its guilty
+steps far better than one fitted outside it** — which rules out "natural failures are unrankable"
+and is **consistent with** the training source being the cause, without separating that from the
+surface properties travelling with it. Even so, it would not rescue the pipeline: under the better
+rankings the filtered view would hold the guilty step 73.9% of the time against 65.7%, still leaving
+roughly a quarter of runs unanswerable by either model.
