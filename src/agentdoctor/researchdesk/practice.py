@@ -121,6 +121,14 @@ README = """# Practice labelling pack — read this first
 **Ten failed runs of our own research app.** Each one got the wrong answer. For each, you decide
 **which single step made it go wrong**, or say that no single step did.
 
+**These ten are all genuine wrong answers, and that is a change from the first pack.** An earlier
+version of this pack went out before it was checked properly: seven of its ten runs had failed
+because an agent returned an **empty reply** — a fault in our harness, not a mistake by any agent —
+and three had given the **right answer in the wrong format**, like `Belleau Wood` where the expected
+answer was `The Battle of Belleau Wood`. Neither kind is something you can usefully label, and
+whoever read that pack was right to say so. This pack excludes both by construction, and also uses
+**ten different questions**, so you are not labelling the same mistake three times.
+
 **These ten are practice.** Your labels here will **not** be used in any result. They exist so that
 both annotators learn the rules the same way before the real traces arrive.
 
