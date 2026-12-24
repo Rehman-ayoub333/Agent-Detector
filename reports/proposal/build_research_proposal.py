@@ -135,12 +135,12 @@ def build(path):
             "complex tasks, but when they fail it is hard to tell which agent caused the failure and at which "
             "step. Automated failure attribution methods rely mostly on large, expensive LLMs and still locate the "
             "decisive step in only about 22-55% of cases on public benchmarks [1-3, 18]. This project studies a "
-            "question that, to our knowledge, has not been addressed for this task: <i>when is a cheap model "
+            "question that has received little study for this task: <i>when is a cheap model "
             "enough?</i> We propose AgentDoctor, a cost-aware pipeline that combines a learned step scorer "
             "(LightGBM), a cheap LLM diagnoser, a strong LLM diagnoser and a calibrated <i>escalation policy</i> "
             "that calls the strong model only when the cheap diagnosis is likely to be wrong. Every model call is "
             "logged at official list price, so each method is evaluated on both accuracy and cost. The study is "
-            "pre-registered: prompts, the scorer and the escalation threshold are frozen and hash-locked before "
+            "pre-specified: prompts, the scorer and the escalation threshold are frozen and hash-locked before "
             "the held-out test sets are opened. On development data, the step scorer reaches 84.6% recall@1 on "
             "915 validation runs (best simple baseline 36.3%), and the frozen escalation policy reaches 87% step "
             "accuracy against 82% for always using the strong model, at 43% of its cost, on a 100-run calibration "
@@ -150,7 +150,7 @@ def build(path):
             "escalation, so it fails its target there. Explaining and repairing this transfer failure is now "
             "the main open question. A journal submission is planned to Transactions on Machine Learning Research."),
           P("<b>Keywords:</b> multi-agent systems, large language models, failure attribution, model routing, "
-            "cost-aware inference, cascades, pre-registration")]
+            "cost-aware inference, cascades, pre-specified evaluation")]
 
     # ------------------------------------------------ 1 introduction
     s += [P("1. Introduction", h1), P("1.1 Background", h2),
@@ -164,7 +164,7 @@ def build(path):
             "decisive error and at which step [1]. Logs are long, the decisive step is often early, and later "
             "steps hide it. Current methods ask a large LLM to read the whole log, or add further LLM calls, which "
             "improves accuracy only at a growing cost [8-19]. Strong models cost several times more than small "
-            "ones (about 7.5 times per diagnosis in our measurements). No study has yet measured, for this task, "
+            "ones (about 7.5 times per diagnosis in our measurements). Little work has measured, for this task, "
             "how much accuracy is lost or gained for each unit of money saved."),
           P("1.3 Motivation", h2),
           P("For organisations that run thousands of agent sessions per day, the cost of automatic diagnosis "
@@ -191,16 +191,20 @@ def build(path):
           P("FrugalGPT [26] and RouteLLM [25] showed that routing between cheap and strong models can preserve "
             "quality at lower cost for question answering. Recent work studies cost-aware escalation for agents "
             "[27] and warns that escalation signals must be compared against matched random controls [28]. These "
-            "ideas have not been applied to failure attribution.")]
+            "ideas have only just reached failure attribution. In December 2026, Narayanan Nair and Naveen "
+            "Babu Nair [34] studied when a rule-based debugger should ask an LLM judge. Their exploratory "
+            "analysis includes a cheap judge that hands over to a strong one on Who&amp;When. They compare "
+            "judge calls rather than the price of the cheap judge, and they do not test injected faults.")]
 
     # ------------------------------------------------ 3 gap
     s += [P("3. Research Gap", h1)]
-    s += B(["<b>G1 (main):</b> no study of cheap-to-strong escalation for failure attribution, reported as a "
-            "cost-accuracy trade-off.",
+    s += B(["<b>G1 (main):</b> cheap-to-strong escalation for failure attribution has only been explored after the "
+            "fact [34]. We found no study that fixes a learned policy in advance, prices both models, and tests "
+            "it on both planted and natural errors.",
             "<b>G2:</b> few attribution papers report cost per diagnosis at all.",
             "<b>G3:</b> learned, LLM-free step scorers are rarely compared against position, length and text "
             "baselines.",
-            "<b>G4:</b> evaluation protocols are seldom pre-registered, so thresholds can be tuned on test data.",
+            "<b>G4:</b> evaluation protocols are seldom pre-specified, so thresholds can be tuned on test data.",
             "<b>G5:</b> it is unclear whether attribution-guided repair beats simply re-running the system."])
 
     # ------------------------------------------------ 4 RQ
@@ -250,17 +254,17 @@ def build(path):
             "above 7,500 tokens are trimmed identically for both models.",
             "<b>Escalation policy.</b> A logistic model with 5-fold cross-fitted probabilities estimates whether "
             "the cheap answer is correct. Pre-call and post-call (cascade) variants are fitted; a threshold <font name='Fira'>τ</font> is "
-            "selected on the calibration set by a pre-registered rule and frozen (cascade, <font name='Fira'>τ</font> = 0.80).",
+            "selected on the calibration set by a pre-specified rule and frozen (cascade, <font name='Fira'>τ</font> = 0.80).",
             "<b>Cost ledger.</b> Every call records tokens and official list price; a hard USD 20 cap is enforced "
             "in code, answers are cached so nothing is paid twice."])
     s += [CondPageBreak(7 * cm), P("5.4 Evaluation design", h2), fig.protocol(W),
-          P("Figure 2. Pre-registered evaluation protocol. Everything left of the red line uses development data only.", cap)]
+          P("Figure 2. Pre-specified evaluation protocol. Everything left of the red line uses development data only.", cap)]
     s += B(["<b>Metrics:</b> exact-step accuracy, agent accuracy, recall@k, abstention rate, cost per "
             "diagnosis (USD), escalation rate.",
             "<b>Baselines:</b> always-first/last step, rule baselines, length-only and TF-IDF models, scorer without "
             "text features [20, 21]; always-cheap, always-strong, oracle and random escalation for RQ2.",
             "<b>Statistics:</b> bootstrap 95% confidence intervals; paired bootstrap for differences; "
-            "pre-registered non-inferiority test (margin 5 points); random escalation at the matched rate "
+            "pre-specified non-inferiority test (margin 5 points); random escalation at the matched rate "
             "(1,000 draws); three seeds for the cheap model.",
             "<b>Robustness:</b> every result reported on all runs and on leak-free runs, and separately for "
             "trimmed and untrimmed logs."])
@@ -303,23 +307,23 @@ def build(path):
             "that both models read, and in about 34% of Test A runs the guilty step was missing from it. However, "
             "giving the strong model the full log raised its accuracy by only 2.2 points [-3.3, +7.6], so the "
             "shortened log is not the main cause. These findings are exploratory and do not change the "
-            "pre-registered result."),
+            "pre-specified result."),
           P("6.4 Engineering indicators", h2),
           T([["Automated tests", "961 passing; continuous integration on Windows and Linux"],
              ["Strong-model reliability", "404 of 404 calls valid before the final test runs"],
-             ["Cheap-model invalid rate", "1.0% on the calibration set (pre-registered ceiling 5%)"],
+             ["Cheap-model invalid rate", "1.0% on the calibration set (pre-specified ceiling 5%)"],
              ["Budget", "USD 7.82 spent of a USD 20 hard cap (3,755 logged calls)"],
              ["Decision log", "More than 80 recorded design decisions, each with its rationale"]],
             [5.0 * cm, W - 5.0 * cm], header=False)]
 
     # ------------------------------------------------ 7 integrity
     s += [P("7. Research Integrity and Ethics", h1)]
-    s += B(["<b>Pre-registration.</b> The prompt (13 Dec 2026), the step scorer and the escalation policy "
+    s += B(["<b>Plan fixed in advance.</b> The prompt (13 Dec 2026), the step scorer and the escalation policy "
             "(22 Dec 2026) are frozen by file hashes and git tags before any test result is computed.",
             "<b>Benchmark audit.</b> We found the ground-truth marker printed inside the step text of about 8-10% "
             "of Who&amp;When Pro training and validation runs; both test sets are unaffected, and all affected "
             "metrics are reported with and without those runs.",
-            "<b>Transparency.</b> Protocol deviations (for example a conflict between two pre-registered selection "
+            "<b>Transparency.</b> Protocol deviations (for example a conflict between two pre-specified selection "
             "rules, resolved before any test data was opened) are recorded and will be disclosed in the paper.",
             "<b>Ethics.</b> The study uses public research datasets and involves no human participants or personal "
             "data. API keys are kept out of version control. AI coding assistants were used under the "
@@ -327,14 +331,15 @@ def build(path):
 
     # ------------------------------------------------ 8 contributions
     s += [P("8. Expected Contributions", h1)]
-    s += B(["The first cost-accuracy study of cheap-to-strong escalation for failure attribution.",
+    s += B(["A cost-accuracy study of a learned cheap-to-strong escalation policy, fixed before testing and "
+            "evaluated on both planted and natural errors.",
             "An LLM-free step scorer with a full set of reviewer-requested baselines.",
-            "A pre-registered, budget-capped evaluation protocol that others can reuse.",
+            "A pre-specified, budget-capped evaluation protocol that others can reuse.",
             "A documented benchmark audit (label leak and surface cues).",
             "Open-source code, results and a demonstration dashboard."], numbered=True)
 
     # ------------------------------------------------ 9 timeline
-    s += [CondPageBreak(8 * cm), P("9. Work Plan and Timeline", h1), fig.gantt(W),
+    s += [CondPageBreak(10 * cm), P("9. Work Plan and Timeline", h1), fig.gantt(W),
           P("Figure 3. Milestones (green: done, amber: in progress, blue: planned). Fixed gates: results freeze by "
             "28 Feb 2027, paper draft by 26 Mar 2027, final submission June 2027.", cap)]
 

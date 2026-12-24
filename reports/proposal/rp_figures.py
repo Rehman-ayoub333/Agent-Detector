@@ -140,7 +140,7 @@ def protocol(W):
     _text(d, W * 0.83, 2, "one-shot held-out evaluation", 6.6, SANS, MUTED)
     d.add(Line(W * 0.666, 8, W * 0.666, 80, strokeColor=colors.HexColor("#B3261E"), strokeWidth=0.9,
                strokeDashArray=[3, 2]))
-    _text(d, W * 0.666, 84, "pre-registration line", 6.6, SANS_B, colors.HexColor("#B3261E"))
+    _text(d, W * 0.666, 84, "plan locked before this line", 6.6, SANS_B, colors.HexColor("#B3261E"))
     return d
 
 
