@@ -16,6 +16,19 @@ roles:
       # Groq strict JSON-schema structured output (docs/09 task 7)
       strict_json_schema: true
 
+  # DEC-093 (24 Dec 2026): a SECOND cheap model, for one follow-up run only.
+  # Same provider, same family, same frozen prompt and the same filtered view - so this bounds
+  # "does the SIZE of the cheap model matter" and not "does the CHOICE of cheap model matter".
+  # It is not part of any frozen result: arm A5 is a follow-up planned after the test sets were
+  # opened, and the frozen policy's coefficients are never applied to its outputs.
+  cheap_120b:
+    provider: groq
+    model: openai/gpt-oss-120b
+    params:
+      temperature: 0
+      max_output_tokens: 2000
+      strict_json_schema: true
+
   # DEC-064: the strong model is `claude-sonnet-5-5` on the Anthropic **Message Batches API**.
   # Supersedes DEC-046, DEC-063 and the Gemini parts of DEC-013 / ADR-4.
   strong:

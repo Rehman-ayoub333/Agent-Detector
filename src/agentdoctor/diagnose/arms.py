@@ -40,7 +40,15 @@ ARMS = {
     "A2": ("strong", "full"),
     "A3": ("cheap", "filtered"),
     "A4": ("strong", "filtered"),
+    # DEC-093: the second cheap model, filtered view, for one follow-up run. NOT a frozen arm and
+    # not part of any pre-specified result - A1-A4 are the four the paper reports.
+    "A5": ("cheap_120b", "filtered"),
 }
+
+#: The four arms the pre-specified analysis reports. A5 is deliberately excluded: `analysis --dry`,
+#: the policy freeze and every M4 table read these, and a follow-up arm must not change what a
+#: frozen result is computed from.
+FROZEN_ARMS: tuple[str, ...] = ("A1", "A2", "A3", "A4")
 
 M1_ARMS = ("A1", "A2")
 

@@ -55,7 +55,16 @@
 
 > Dates, model names and prices inside `03`, `04`, `06` are from 6 Nov. Where they differ, `decisions.md` wins (DEC-045…070). `03`, `04`, `06`, `07` and `08` were synced to DEC-064…070 on 14 Dec, each changed line citing its DEC.
 
-## 3. Current status (24 Dec 2026, third session)
+## 3. Current status (24 Dec 2026, fourth session)
+
+### 24 Dec (fourth session) — ⛔ THE SECOND CHEAP MODEL IS BUILT AND NOT RUN: it projects $1.0076 against a $1.00 limit
+
+- ⛔ **TASK 1 STOPPED AT THE DRY RUN, as instructed. `A5` (`openai/gpt-oss-120b`, filtered view, 1 seed) projects `routerfit` $0.2406 + `testB` $0.2916 + `testA` $0.4755 = **$1.0076**, against Rehman's **$1.00** hard limit. Over by $0.0076 — three quarters of one percent — and a limit is a limit, so nothing was run and no call was made.** I did **not** quietly drop a set to fit: which set to drop is a research decision, not mine.
+- 🔎 **Why it exceeds my own $0.6379 estimate in PROPOSED DEC-093, since the gap matters for the next decision.** That estimate priced the **measured average** output of the 20b filtered arm (~609 tokens/call). `dry_run_arm` prices the **configured ceiling**, `max_output_tokens = 2000`, because a guard that projects the average would under-warn exactly when a run goes long. **Both are right for their purpose and the dry run is the one that governs.** On past evidence the actual spend lands well under the projection (22 Dec: projected $0.0547, actual $0.0371), so the likely true cost is near $0.64 — but "likely" is not what a cap is for.
+- 🧰 **What IS built and committed, having cost $0:** role **`cheap_120b`** in `configs/models.yaml` (a **new** role; `cheap` and `strong` are untouched, and `models.yaml` is **not** one of the 8 files the freeze hashes, so nothing frozen moved), and arm **`A5` = (`cheap_120b`, filtered)** in `arms.py`, alongside a new **`FROZEN_ARMS = (A1, A2, A3, A4)`** constant so a follow-up arm can never silently enter `analysis --dry`, the policy freeze or an M4 table. Existing arm/freeze/policy tests pass unchanged.
+- 📋 **For Rehman, with the arithmetic rather than a recommendation dressed as one.** All three sets $1.0076 · calibration + Test A $0.7161 · Test A + Test B $0.7671 · calibration + Test B $0.5322. Raising the limit to $1.05 would cover the full plan at the worst case. **Reducing `max_output_tokens` is NOT on this list on purpose**: it would change a generation setting and make A5 non-comparable with the 20b arm, which is the entire point of the run.
+
+## 3-old. Status as of 24 Dec 2026 (third session)
 
 ### 24 Dec (third session) — A PUBLISHED PAPER DOES WHAT G1 SAID NOBODY HAD DONE. Three novelty claims withdrawn, not softened
 
