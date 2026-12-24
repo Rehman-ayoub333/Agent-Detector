@@ -11,8 +11,8 @@ from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, Table,
                                 TableStyle, KeepTogether)
 
 # ---------------------------------------------------------------- CONTENT
-REPORT_NO = 13
-REPORT_DATE = "22 December 2026 (evening)"
+REPORT_NO = 14
+REPORT_DATE = "24 December 2026"
 TITLE = ("AgentDoctor: When Is a Cheap Model Enough? Cost-Aware Escalation "
          "for Failure Attribution in LLM Multi-Agent Systems")
 AUTHOR = "Rehman Ayoub - BS Computer Science (Final Year), GCU Faisalabad"
@@ -39,8 +39,8 @@ PROGRESS = [  # milestone, weight, % done, note
     ("M3 Escalation policy", 15, 85, "Escalation policy FROZEN 22 Dec: cascade, threshold 0.80"), ("M4 Final runs + results", 15, 5, "Analysis built; 4 of its 12 inputs ready, 4 missing"), ("M5 Paper draft", 15, 10, "Results section started; both deviations disclosed in full"),
     ("M6 RQ3 on ResearchDesk", 10, 0, "Moved forward to February 2027"), ("M7", 10, 0, ""), ("M8", 10, 0, ""),
 ]
-OVERALL = "39.3%"
-PAPER_TRACK = "56.1%"
+OVERALL = "64.0%"
+PAPER_TRACK = "91.4%"
 
 DONE = [
     "Data pipeline, cost ledger and baselines built and tested (Milestone 1, four days early).",
@@ -169,6 +169,59 @@ CHANGELOG = [
     ("22 Dec 2026", "Report 13: supervisor and new repository name added; RQ3 moved to February; next step is the test-set runs."),
     ("22 Dec 2026", "Report 12: escalation policy FROZEN at threshold 0.80 (cascade, 87% at 43% of always-strong cost); selection-rule conflict resolved by the master specification before any test answer was seen; M3 85%."),
 ]
+# ---- Report 14 updates (24 Dec 2026)
+PROGRESS = [
+    ("M1 Data, ledger, baselines", 10, 100, "Complete"),
+    ("M2 Step scorer and LLM arms", 15, 100, "Complete"),
+    ("M3 Escalation policy", 15, 100, "Frozen 22 December"),
+    ("M4 Test evaluation", 15, 90, "Test sets opened 23 December; headline checked independently"),
+    ("M5 Paper draft", 15, 70, "All sections drafted; now being corrected and shortened"),
+    ("M6 Repair experiment (RQ3)", 10, 0, "Planned for February 2027"),
+    ("M7 Dashboard", 10, 0, "Planned"),
+    ("M8 Final report", 10, 0, "Planned"),
+]
+DONE = DONE[:-1] + [
+    "All model runs finished. Test sets opened once on 23 December, after every model and threshold was frozen.",
+    "Headline results recomputed by a separate script that shares no analysis code; they match.",
+    "Exploratory diagnosis of the Test A failure, and an exploratory second scorer trained on natural errors.",
+    "All nine sections of the paper drafted; 52 of 52 checked numbers trace to a source file.",
+    "961 automated tests pass; every paid call logged.",
+]
+RESULT_TABLES = [
+    ("Held-out test results (frozen policy; pre-registered)",
+     ["Test set", "Policy", "Always strong", "Random", "Cost", "Target"],
+     [["Test B, planted errors (120)", "90.0% [84.2, 95.0]", "79.2% [71.7, 85.8]", "76.7%", "38.1%", "Met"],
+      ["Test A, natural errors (184)", "33.7% [27.2, 40.8]", "35.9% [28.8, 42.9]", "34.6%", "103.1%", "Missed"]]),
+    ("Ranking the guilty step on natural errors (Test A)",
+     ["Method", "First choice", "Top 3"],
+     [["Frozen step scorer", "5.5%", "35.4%"], ["Random ranking", "9.5%", "28.6%"],
+      ["Always the first step", "11.0%", "36.5%"], ["Length only (exploratory)", "20.8%", "48.8%"],
+      ["Second scorer, natural errors (exploratory)", "30.7%", "63.8%"]]),
+    ("Full log against shortened log, strong model (exploratory)",
+     ["Test set", "Full log", "Shortened log", "Difference"],
+     [["Test A", "38.0%", "35.9%", "-2.2 [-7.6, +3.3]"], ["Test B", "79.2%", "79.2%", "0.0 [-6.7, +6.7]"]]),
+] + RESULT_TABLES[:2]
+RESULT_NOTE = (
+    "Reading: the method works on planted errors and fails on natural errors. The step scorer learned patterns of "
+    "planted errors that do not carry over. The shortened log hides the guilty step in about 34% of Test A runs, "
+    "but showing the full log changes accuracy by only about 2 points, so this is not the main cause. The second "
+    "scorer was tested by cross-validation on data already opened, so it is a lead and not a result.")
+BUDGET = [["Spent so far", "USD 7.82 of 20.00 (3,755 calls)"], ["Remaining", "USD 12.18"],
+          ["Paid runs still needed for the paper", "None"]]
+_drop = ("Groq free tier: 200,000", "Anthropic credit")
+PROBLEMS = [p for p in PROBLEMS if not p[0].startswith(_drop)] + [
+    ("The frozen policy fails on natural errors (Test A).",
+     "Reported as the main limitation. Nothing was refitted. Causes studied in clearly labelled exploratory work.", "Open"),
+    ("The planned fresh test set (TraceElephant) repeats Who&amp;When questions in 135 of 220 traces.",
+     "Not used as independent evidence. Two other published datasets will be checked.", "Open"),
+]
+NEXT = [
+    "Correct and shorten the paper, then move it to the TMLR template.",
+    "Check whether another published dataset of natural failures can serve as a fresh test.",
+    "Repeat the search for competing papers on 1 February 2027.",
+    "Repair experiment (RQ3) in February. Paper draft gate: 26 March 2027. Final submission: June 2027.",
+]
+CHANGELOG = CHANGELOG + [("24 Dec 2026", "Report 14: test sets opened; planted errors met the target, natural errors missed it; paper drafted.")]
 # ---------------------------------------------------------------- LAYOUT
 NAVY = colors.HexColor("#1F3A5F")
 LIGHT = colors.HexColor("#EEF2F7")
@@ -196,7 +249,7 @@ def build(path):
         t.setStyle(TableStyle(st))
         return t
 
-    for_hdr = lambda r: [f"<b>{c}</b>" for c in r]
+    for_hdr = lambda r: [f"<font color='white'><b>{c}</b></font>" for c in r]
     W = A4[0] - 4 * cm
     s = [Paragraph(TITLE, h1),
          Paragraph(f"Supervisor Progress Report No. {REPORT_NO} - {REPORT_DATE}", sub),

@@ -300,10 +300,12 @@ def build(path):
             "runs, below always choosing the first step (11.0%), so H1 is not supported there. Exploratory analysis "
             "after the tests were opened shows that planted errors fall mostly in the last third of a log (66.7% "
             "of Test B) while natural errors fall most often in the first third (45.3% of Test A). The scorer also builds the shortened log "
-            "that both models read, and in about 34% of Test A runs the guilty step was missing from it. These "
-            "findings are exploratory and do not change the pre-registered result."),
+            "that both models read, and in about 34% of Test A runs the guilty step was missing from it. However, "
+            "giving the strong model the full log raised its accuracy by only 2.2 points [-3.3, +7.6], so the "
+            "shortened log is not the main cause. These findings are exploratory and do not change the "
+            "pre-registered result."),
           P("6.4 Engineering indicators", h2),
-          T([["Automated tests", "941 passing; continuous integration on Windows and Linux"],
+          T([["Automated tests", "961 passing; continuous integration on Windows and Linux"],
              ["Strong-model reliability", "404 of 404 calls valid before the final test runs"],
              ["Cheap-model invalid rate", "1.0% on the calibration set (pre-registered ceiling 5%)"],
              ["Budget", "USD 7.82 spent of a USD 20 hard cap (3,755 logged calls)"],
