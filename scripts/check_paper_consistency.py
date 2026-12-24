@@ -34,8 +34,18 @@ REPO = Path(__file__).resolve().parents[1]
 FILES = ("docs/paper/submission.md", "docs/paper/draft.md", "README.md")
 
 #: A paragraph containing one of these may also contain a retracted phrasing, because it is naming
-#: that phrasing in order to correct or disown it. Deliberately literal and short.
-QUOTING_MARKERS = ("an earlier draft", "rather than *pre-registered*", "withdrawn")
+#: that phrasing in order to correct or disown it. **Every marker is itself a negation**, so a
+#: reintroduced claim cannot hide behind one: writing "no published study routes…" without also
+#: writing that it is not true, is withdrawn, or that we claim no priority still fails.
+QUOTING_MARKERS = (
+    "an earlier draft",
+    "rather than *pre-registered*",
+    "withdrawn",
+    "it was recorded as",
+    "is not the first",
+    "that is not true",
+    "no priority claim",
+)
 
 
 @dataclass(frozen=True)
@@ -122,6 +132,32 @@ RETRACTED: tuple[Retracted, ...] = (
         r"\bpre-regist(?:ered|ration|rations)\b",
         "the plan was fixed in our own version-controlled log, not an external registry, so the "
         "paper says 'pre-specified'",
+    ),
+    #: DEC-092. arXiv:2612.08485 (5 Dec 2026) gates an LLM judge on the same 184 Who&When runs,
+    #: with a cheap-to-strong cascade (its §5.5.5), a random gate (§5.5.4) and a threshold fixed in
+    #: advance (§3.3). Every claim below was false the day it was written and must not return.
+    Retracted(
+        r"no published study routes|no study of cheap-to-strong",
+        "WITHDRAWN by DEC-092: arXiv:2612.08485 §5.5.5 publishes a cheap-judge-to-strong-judge "
+        "cascade for failure attribution on the same benchmark",
+    ),
+    Retracted(
+        r"first escalation policy for failure attribution|first cost-aware (gating|escalation) "
+        r"study",
+        "WITHDRAWN by DEC-092: we claim no priority. The remaining difference is a learned policy, "
+        "both models priced, and planted as well as natural errors",
+    ),
+    Retracted(
+        r"this question has not been studied for\s+failure attribution|"
+        r"has not been applied to failure attribution|"
+        r"not for \*diagnosing\* them\.",
+        "WITHDRAWN by DEC-092: cost-aware gating HAS been studied for failure attribution; say "
+        "what is different instead of what is absent",
+    ),
+    Retracted(
+        r"to our knowledge,? (no|this is the first)",
+        "WITHDRAWN by DEC-092: a 'to our knowledge' hedge on a claim we now know to be false is "
+        "not a hedge. State the difference, not the absence",
     ),
 )
 

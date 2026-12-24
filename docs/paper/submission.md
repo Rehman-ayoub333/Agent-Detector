@@ -42,11 +42,15 @@ exact-step accuracy is around 50–55%, and the methods that reach it spend more
 fewer.
 
 One response follows directly: **send the easy failures to a cheap model and escalate only the hard
-ones.** Model routing is established for general queries and for *running* agent tasks, but not for
-*diagnosing* them. The cost-aware attribution work that exists uses one judge per run, or cascades
-*stages* rather than *models*. To our knowledge no published study routes between a cheap and a
-strong judge for failure attribution and reports accuracy per dollar — and we write "to our
-knowledge" deliberately, because this field moves weekly.
+ones.** Model routing is established for general queries and for *running* agent tasks. For
+*diagnosing* them it has begun to be studied: most cost-aware attribution work uses one judge per
+run or cascades *stages* rather than *models*, but a December 2026 gating study of a rule-based
+debugger includes an exploratory cheap-judge-to-strong-judge cascade on the same natural-failure
+benchmark we use, with a random gate as a control and a threshold fixed before its judge results
+existed (§1.2). **We make no priority claim.** What this study adds over that work is narrower and
+stated as such: the escalation rule here is **learned** rather than a constant, **both** models are
+priced in dollars rather than compared by call count, and it is evaluated on **planted and natural**
+errors rather than natural ones alone.
 
 Three further weaknesses in current evaluation shaped the design. **Accuracy gains are bought with
 more LLM work, and several leading methods report no cost at all** — the current best step result
@@ -95,12 +99,46 @@ exactly as portable as the evidence behind it.** Validating a router only where 
 measures the wrong thing, and the failure mode it hides is not "we saved less than hoped" but "we
 paid more than the model we were trying to avoid, and reported non-inferiority while doing it".
 
-### 1.2 Contributions
+### 1.2 The closest prior work, and what is left of our difference
 
-1. **A cost-aware escalation study for failure attribution, pre-specified and reported both
-   ways** — the full cost–accuracy curve rather than one point, with the success criterion fixed
-   before the test data was seen. The policy passes in distribution and fails out of it, and both
-   verdicts come from the same frozen artefact.
+A December 2026 gating study — *"When Should the Judge Be Asked? Gating LLM Judges in Rule-Based
+Root-Cause Attribution for Agent Failures"* — is the nearest work to this one, and it reaches
+several of the places we expected to be first to. Described on its own terms: it holds a rule-based
+debugging engine and an LLM judge fixed and compares **nine policies for when to consult the
+judge**, on 184 runs of the same natural-failure benchmark we use plus 499 tau-bench and 106
+TraceElephant runs. Asking the judge only when the rules are unsure doubles exact-step accuracy on
+the algorithm-generated subset, 21.4% → 42.9% at 0.52 calls per run, while lifting the hand-crafted
+subset only 19.0% → 24.1%. Its §5.5.5 adds an **exploratory cheap-judge-to-strong-judge cascade**
+(Haiku 5.5 or Gemini 3.5 Flash-Lite escalating to Sonnet 5.5 on disagreement), its §5.5.4 compares
+selection rules **against a random gate at an equal call budget**, and its §3.3 records that its
+gate threshold of 0.8 "was set as a constant when the judge was first added … before any judge
+results existed". It also reaches a conclusion close to ours: that the gate's benefit may track log
+length rather than the rule score, and that builders should test a gate on labelled failures first.
+
+**So three claims an earlier version of this paper made are withdrawn**: that no published study
+routes between a cheap and a strong judge for failure attribution, that none reports accuracy per
+dollar for it, and that this is the first such study. It is not.
+
+**What remains different is narrower, and we state only what we can check against that paper's own
+text.** (i) Its gate is a **constant** on a rule score and its cascade escalates on
+cheap-strong *disagreement*; ours is a **learned** logistic policy over nine signals with
+cross-fitted probabilities, whose threshold is selected by a stated rule on a calibration set and
+hash-frozen with its coefficients. (ii) It reports that *"we could not price the cheap judges, so we
+compare calls"* and *"we could not verify a price for Haiku 5.5, so we state cascade costs in calls
+only"*; **both** of our models are priced in dollars at dated list prices, which is what lets a
+cost–accuracy curve exist at all. (iii) Its evaluation is on naturally occurring failures; ours
+covers **planted and natural** errors, which is what produces the in-domain/out-of-domain contrast
+this paper is mostly about. None of those three is a claim to priority, and the overlap in findings
+is, if anything, mutual corroboration of the negative result.
+
+### 1.3 Contributions
+
+1. **A cost-aware escalation study for failure attribution with a learned policy, both models
+   priced, and planted and natural errors** — the full cost–accuracy curve rather than one point,
+   with the success criterion fixed before the test data was seen. The policy passes in
+   distribution and fails out of it, and both verdicts come from the same frozen artefact. **This
+   is not the first cost-aware gating study for this task** (§1.2); the three qualifiers in the
+   heading are the whole of what is new here.
 2. **Evidence that an escalation policy inherits the distribution shift of its signals.** Accuracy,
    escalation rate and *cost* all move the wrong way out of domain, invisibly if the policy is only
    validated where it was fitted, and the failure is in the signals rather than in the threshold —

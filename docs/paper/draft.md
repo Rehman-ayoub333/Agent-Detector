@@ -66,9 +66,12 @@ baseline (11.0% [6.6, 16.0]), so our scorer claims hold in domain and do not tra
 **The lesson generalises past this system.** A cost-aware escalation policy inherits the
 distribution shift of whatever it escalates on; validating it on the data it was fitted on measures
 the wrong thing, and a policy that saves 62% of the budget in distribution can cost *more* than the
-model it was meant to avoid once the signal stops transferring. To our knowledge this is the first
-escalation policy for failure attribution that is frozen before the test sets are opened and
-reported against a random-escalation control on both sides of a distribution shift.
+model it was meant to avoid once the signal stops transferring. **We make no priority claim**: a
+December 2026 gating study [34] already reports an exploratory cheap-to-strong judge cascade on the
+same natural-failure benchmark, against a random gate, at a threshold fixed in advance (§2.8). What
+is particular to this study is a **learned** policy rather than a constant, **both** models priced
+in dollars rather than compared by call count, and **planted and natural** errors rather than
+natural alone.
 
 ---
 
@@ -83,10 +86,13 @@ spending more LLM calls, not fewer.
 
 One response follows directly from this: **send the easy failures to a cheap model and escalate
 only the hard ones to a strong model.** Model routing is established for general queries [25, 26]
-and for *running* agent tasks [27], but not for *diagnosing* them. The cost-aware attribution
-papers that exist use one judge per run [17, 18] or cascade *stages* rather than *models* [19]. To
-our knowledge, no published study routes between a cheap and a strong judge for failure
-attribution and reports the result as accuracy per dollar.
+and for *running* agent tasks [27]. For *diagnosing* them it has begun to be studied: most
+cost-aware attribution papers use one judge per run [17, 18] or cascade *stages* rather than
+*models* [19], but a December 2026 gating study [34] includes an exploratory cheap-judge-to-strong-
+judge cascade on this task, with a random-gate control and a threshold fixed before its judge
+results existed. **It is the closest prior work and it is described in §2.8.** This study is not
+the first to gate a judge by cost; what it adds is a learned policy, both models priced, and
+planted as well as natural errors.
 
 **What we found, stated at the top because the shape of it is the point.** We pre-specified such a
 policy — signals, coefficients, threshold and prompt frozen and tagged before any test label was
@@ -122,8 +128,14 @@ doing it".
 
 ### 1.1 The gap
 
-We call this **G1**: *no study of cheap-to-strong model routing or escalation for failure
-attribution.* Three further weaknesses in current evaluation shape our design:
+**G1, as amended on 24 December 2026.** It was recorded as *"no study of cheap-to-strong model
+routing or escalation for failure attribution"*. That is **no longer true**: [34] appeared on 5
+December 2026 and does exactly that, exploratorily, on the same benchmark (§2.8). The amended gap
+is narrower and is the one the rest of this paper addresses: *cheap-to-strong escalation for failure
+attribution has been explored after the fact, but not with a learned policy fixed before testing,
+with both models priced, and on planted as well as natural errors.* The original wording is left in
+`docs/decisions.md` with a dated note rather than rewritten, so what we believed and when is
+checkable. Three further weaknesses in current evaluation shape our design:
 
 - **G2.** Accuracy gains are bought with more LLM work, and several leading methods report no cost
   at all. The current best step result [9] gives no token or dollar figures; LongRCA Bench [6]
@@ -142,9 +154,11 @@ attribution.* Three further weaknesses in current evaluation shape our design:
    for a strong one. We report the full cost–accuracy curve, not one point, and fix the success
    criterion before seeing the test data: the escalation policy must keep at least 90% of the
    strong model's step accuracy at no more than 50% of its cost, with the lower bound of the 95% CI
-   on the difference above −5 points. To our knowledge this question has not been studied for
-   failure attribution. **The policy passes that criterion in distribution and fails it out of
-   distribution, and both verdicts are reported from the same frozen artefact** (§5.4).
+   on the difference above −5 points. **This is not the first cost-aware gating study for failure
+   attribution** — [34] precedes it (§2.8) — and the three qualifiers above (learned policy fixed
+   before testing, both models priced, planted and natural errors) are the whole of what is new.
+   **The policy passes that criterion in distribution and fails it out of distribution, and both
+   verdicts are reported from the same frozen artefact** (§5.4).
 2. **Evidence that an escalation policy inherits the distribution shift of its signal.** This is
    the finding we expect to outlast the specific numbers. The policy's accuracy, its escalation
    rate and its *cost* all move the wrong way out of domain, in a way that is invisible if the
@@ -167,8 +181,12 @@ attribution.* Three further weaknesses in current evaluation shape our design:
    and billed amount, and the total is capped at USD 20 in code. The study is reproducible by
    anyone with the same budget.
 
-We write "to our knowledge" deliberately. This field moves weekly — CoLFA [18] appeared in
-November 2026 — and "we found no such paper" is not proof that none exists. A novelty re-check is
+**This caveat has already been cashed, which is why the claims above are weaker than they were.**
+This field moves weekly: CoLFA [18] appeared in November 2026 and the gating study [34] on 5
+December 2026, three weeks before this draft, and it broke three "to our knowledge" claims we had
+written. Those are withdrawn in §2.8 rather than quietly softened. "We found no such paper" was
+never proof that none existed, and a search on any single date is a statement about that date only;
+`reports/novelty_check_2026-12-24.md` records the 24 December sweep and the next re-check is
 scheduled for 1 February 2027.
 
 ---
@@ -290,6 +308,51 @@ to a stronger model, reporting +7.4 to 11.1 points of task success at similar co
 (preprint, arXiv:2610.07354) sets out the controls a routing study needs; we follow it in
 reporting always-cheap, always-strong, oracle and random-at-a-matched-rate references (§4.4) so a
 reader can see how much routing could ever save.
+
+### 2.8 Gating a judge by cost — the closest prior work [34]
+
+**"When Should the Judge Be Asked? Gating LLM Judges in Rule-Based Root-Cause Attribution for Agent
+Failures"** (Narayanan Nair and Naveen Babu Nair, arXiv:2612.08485, 5 December 2026, preprint) is
+the nearest work to this paper and it arrived three weeks before this draft. It is described here
+on its own terms first, because three of our own novelty claims did not survive it.
+
+**What it does.** Holding a rule-based debugging engine (*Tracedown*, their own open-source tool)
+and an LLM judge fixed, it compares **nine policies for when to consult the judge** on **184 failed
+Who&When runs**, 499 tau-bench runs and 106 TraceElephant runs. It is framed explicitly as "a
+cost-and-trust study, not a new method". Asking the judge only when the rules are unsure (66 of 126
+algorithm-generated runs) **doubles exact-step accuracy on the algorithm-generated subset, 21.4% →
+42.9%, at 0.52 calls per run**, but lifts the hand-crafted subset only 19.0% → 24.1%; asking every
+time adds 2.4–4.0 points for 1.9× the calls and is not significant after correction. On tau-bench
+the rules alone reach 73.6% and the judge never exceeds them. On TraceElephant the gate lifts step
+accuracy 8.5% → 24.9%.
+
+**The three things that break our claims.** Its **§5.5.5** adds an *"exploratory cheap-judge-to-
+strong-judge cascade"* — Haiku 5.5 or Gemini 3.5 Flash-Lite answering every run and escalating to
+Sonnet 5.5 where the cheap judge's step differs from the rules' — so cheap-to-strong escalation
+*for failure attribution* has been published. Its **§5.5.4** compares selection by rule score, log
+length, **random** and an oracle **at equal call budgets**, so the matched-control comparison has
+been published too. And its **§3.3** records that *"the default τ = 0.8 was set as a constant when
+the judge was first added to Tracedown (30 October 2026), before any judge results existed"*, so a
+threshold fixed in advance has been published as well.
+
+**Where it stops, quoted rather than characterised.** It states *"we could not price the cheap
+judges, so we compare calls"* and *"we could not verify a price for Haiku 5.5, so we state cascade
+costs in calls only"*. Its cascade result is therefore reported in call counts: on the
+algorithm-generated subset the Gemini cascade is right on 56–59 of 126 runs for 90 Sonnet plus 126
+Gemini calls against the gate's 66 Sonnet calls, and the Haiku cascade on 52–54 runs for 63 Sonnet
+plus 126 Haiku calls. Each cheap judge ran once, so it reports no interval and no test for them.
+Its evaluation is on **naturally occurring** failures; Who&When Pro's injected faults appear only in
+its related work.
+
+**So our remaining difference is three narrow things, and only these.** (i) **A learned policy, not
+a constant:** nine signals, a logistic model with 5-fold cross-fitted probabilities, a threshold
+selected by a stated rule on a calibration set and hash-frozen together with its coefficients —
+against a constant on a rule score and a disagreement trigger. (ii) **Both models priced**, in
+dollars at dated list prices, which is what makes a cost–accuracy curve possible at all. (iii)
+**Planted and natural errors**, which is what produces this paper's in-domain/out-of-domain
+contrast. **We claim no priority of any kind**, and we note that it reaches a conclusion close to
+§5.7's: that the gate's benefit may track **log length** rather than the rule score, and that
+"builders should test a gate on labeled failures first".
 
 ---
 
@@ -1449,6 +1512,6 @@ git history.
 
 ## References
 
-See `docs/paper/references.bib` — 28 references, checked 14 December 2026. All 26 arXiv
+See `docs/paper/references.bib` — 29 references, checked 14 December 2026 and re-swept on 24 December 2026 (`reports/novelty_check_2026-12-24.md`), which added [34]. All 26 arXiv
 identifiers were verified against the arXiv export API on 17 December 2026 and every one resolves;
 `reports/reference_check.md` records the check and the two titles it corrected.
