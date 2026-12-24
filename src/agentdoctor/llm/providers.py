@@ -207,6 +207,16 @@ class GroqProvider:
         }
         if seed is not None:
             request["seed"] = seed
+        #: `openai/gpt-oss-*` are reasoning models: they emit an analysis channel before their
+        #: content, and that channel is billed against `max_completion_tokens`. A call that spends
+        #: the whole budget reasoning returns HTTP 200 with an **empty** message, which is how
+        #: ResearchDesk's first pilot lost 49 of 120 runs. `reasoning_effort` is the only lever
+        #: that shortens the channel, so it is passed through when a caller sets it.
+        #: **Nothing frozen changes**: no role in `configs/models.yaml` sets it, so every existing
+        #: arm sends a byte-identical request.
+        effort = params.get("reasoning_effort")
+        if effort:
+            request["reasoning_effort"] = str(effort)
         if schema is not None:
             request["response_format"] = {
                 "type": "json_schema",

@@ -134,18 +134,35 @@ class QuestionOutcome:
     row: dict[str, Any] | None = None
 
     @property
+    def usable(self) -> list[AppResult]:
+        """Runs that describe what the agents did. **Technical failures are not among them.**
+
+        A run where the harness could not obtain an agent turn at all (DEC-095) is excluded from
+        every count below. Counting it as a wrong answer would attribute a harness fault to the
+        app, which is the error the first pilot made 49 times.
+        """
+        return [r for r in self.results if not r.technical_failure]
+
+    @property
+    def technical_failures(self) -> int:
+        return len(self.results) - len(self.usable)
+
+    @property
     def n_correct(self) -> int:
-        return sum(1 for r in self.results if r.correct)
+        return sum(1 for r in self.usable if r.correct)
 
     @property
     def both_outcomes(self) -> bool:
-        """**The number DEC-094 exists to measure**: at least one right AND at least one wrong."""
-        return 0 < self.n_correct < len(self.results)
+        """**The number DEC-094 exists to measure**: at least one right AND at least one wrong.
+
+        Over usable runs only, so a question does not qualify on the strength of a run that broke.
+        """
+        return 0 < self.n_correct < len(self.usable)
 
     @property
     def stable(self) -> bool:
-        """03 §3.2's definition: correct on every run."""
-        return len(self.results) == RUNS_PER_QUESTION and self.n_correct == len(self.results)
+        """03 §3.2's definition: correct on every run — and every run has to have happened."""
+        return len(self.usable) == RUNS_PER_QUESTION and self.n_correct == len(self.usable)
 
 
 @dataclass
@@ -157,48 +174,61 @@ class PilotReport:
     #: Provider 400s. They cost $0 but each one triggers a repair retry, so a high count is a
     #: latency and quality signal even though it is not a money signal.
     errors: int = 0
+    #: Empty replies on the first attempt, how many the one retry rescued, and how many agent turns
+    #: could not be obtained at all. Reported separately: a silent retry would make the first
+    #: pilot's empty-reply problem look solved when it had only been hidden.
+    empty_first_try: int = 0
+    recovered: int = 0
+    unrecovered: int = 0
+    provider_failures: int = 0
 
     @property
     def runs(self) -> list[AppResult]:
+        """Every run that was attempted, **including the ones the harness broke**."""
         return [r for o in self.outcomes for r in o.results]
 
     @property
-    def near_misses(self) -> int:
-        """Wrong runs whose answer CONTAINS, or is contained by, the reference after normalising.
+    def usable(self) -> list[AppResult]:
+        return [r for o in self.outcomes for r in o.usable]
 
-        Exact match scores "276170" as wrong against "276,170 inhabitants", which is a formatting
-        difference rather than a reasoning failure. Counted and reported so the headline accuracy
-        is read with its own measurement error visible; it is **not** used as the accuracy.
-        """
-        from agentdoctor.researchdesk.app import normalise_answer
+    def rule_counts(self) -> Counter[str]:
+        """How each usable run was scored, by DEC-095 clause. The audit trail for the accuracy."""
+        from agentdoctor.researchdesk.answers import match_answer
 
-        count = 0
+        counts: Counter[str] = Counter()
         for outcome in self.outcomes:
-            reference = normalise_answer(outcome.reference_answer)
-            for result in outcome.results:
-                if result.correct:
-                    continue
-                predicted = normalise_answer(result.trace.final_answer or "")
-                if predicted and reference and (predicted in reference or reference in predicted):
-                    count += 1
-        return count
+            for result in outcome.usable:
+                counts[match_answer(result.trace.final_answer, outcome.reference_answer).rule] += 1
+        return counts
 
     def summary(self) -> dict[str, Any]:
-        runs = self.runs
+        runs, usable = self.runs, self.usable
+        rules = self.rule_counts()
         return {
             "questions": len(self.outcomes),
             "runs": len(runs),
+            "usable_runs": len(usable),
+            "technical_failures": sum(o.technical_failures for o in self.outcomes),
             "crashes": sum(len(o.crashes) for o in self.outcomes),
-            "accuracy": (sum(1 for r in runs if r.correct) / len(runs)) if runs else 0.0,
+            "accuracy": (sum(1 for r in usable if r.correct) / len(usable)) if usable else 0.0,
+            #: HotpotQA's own metric over the same runs, so the effect of DEC-095 is visible.
+            "exact_accuracy": (rules["EXACT"] / len(usable)) if usable else 0.0,
             "both_outcomes": sum(1 for o in self.outcomes if o.both_outcomes),
             "stable": sum(1 for o in self.outcomes if o.stable),
-            "always_wrong": sum(1 for o in self.outcomes if o.results and o.n_correct == 0),
-            "median_steps": sorted(r.trace.n_steps for r in runs)[len(runs) // 2] if runs else 0,
+            "always_wrong": sum(1 for o in self.outcomes if o.usable and o.n_correct == 0),
+            "median_steps": (
+                sorted(r.trace.n_steps for r in usable)[len(usable) // 2] if usable else 0
+            ),
+            #: The three ways a usable run can fail to score, kept apart because they have three
+            #: different fixes: the model, the prompt, and nothing.
+            "real_wrong": rules["WRONG"],
+            "padded": rules["PADDED"],
+            "no_answer": rules["NO-ANSWER"],
             "usd": self.usd,
             "calls": self.calls,
             "truncations": self.truncations,
             "errors": self.errors,
-            "near_miss": self.near_misses,
+            "rules": dict(rules),
         }
 
 
@@ -220,6 +250,7 @@ def run_pilot(
     rows = questions if questions is not None else sample_questions(n_questions)
     outcomes: list[QuestionOutcome] = []
     total_usd, total_calls, total_trunc, total_err = 0.0, 0, 0, 0
+    total_empty, total_recovered, total_unrecovered, total_provider = 0, 0, 0, 0
 
     for row in rows:
         corpus = corpus_of(row)
@@ -252,6 +283,10 @@ def run_pilot(
             total_calls += len(client.calls)
             total_trunc += client.truncations
             total_err += client.errors
+            total_empty += client.empty_first_try
+            total_recovered += client.recovered
+            total_unrecovered += client.technical_failures
+            total_provider += client.provider_failures
         outcomes.append(outcome)
 
     return PilotReport(
@@ -260,6 +295,10 @@ def run_pilot(
         truncations=total_trunc,
         calls=total_calls,
         errors=total_err,
+        empty_first_try=total_empty,
+        recovered=total_recovered,
+        unrecovered=total_unrecovered,
+        provider_failures=total_provider,
     )
 
 
@@ -288,60 +327,88 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
     s = report.summary()
     by_cell = Counter((o.type, o.level) for o in report.outcomes)
     lines = [
-        "# ResearchDesk clean-run pilot (DEC-094)",
+        "# ResearchDesk clean-run pilot (DEC-094, re-run under DEC-095)",
         "",
         "> **Dev seeds only (03 §3.2), so nothing here may reach a reported result.** No fault "
         "injection, no diagnosis, no Fixer. Every call is in the ledger at list price; the budget "
         "guard was in force throughout. Generated by `agentdoctor researchdesk pilot`.",
         "",
+        "> **This run supersedes the first pilot.** That one scored HotpotQA exact match and "
+        "counted every broken agent turn as a wrong answer, so 49 of its 120 runs were harness "
+        "faults recorded as app failures and 16 of its 73 answered runs were right answers in the "
+        "wrong format. DEC-095 fixes both: an unobtainable turn is a `TECHNICAL-FAILURE` and is "
+        "excluded, and answers are scored by the DEC-095 rule with exact match reported beside it.",
+        "",
         "## The number this pilot exists to produce",
         "",
         f"**{s['both_outcomes']} of {s['questions']} questions produced BOTH a correct and a wrong "
-        f"clean run** across {runs_label(report)} runs each.",
+        f"clean run**, counting usable runs only.",
         "",
         "PROPOSED DEC-093's paired design needs exactly these: the natural failure is the wrong "
         "run, and the planted failure starts from a correct run of the **same question**. "
         f"**{s['both_outcomes']} usable pairs from {s['questions']} questions** is the rate that "
         "decides how many questions that design must sample.",
         "",
-        "## Everything else DEC-094 asked for",
+        "## Accuracy, and what the wrong runs actually are",
         "",
         "| | |",
         "|---|---:|",
         f"| questions | {s['questions']} |",
-        f"| clean runs | {s['runs']} |",
-        f"| accuracy over runs | **{100 * s['accuracy']:.1f}%** |",
+        f"| runs attempted | {s['runs']} |",
+        "| **technical failures (excluded from everything below)** | "
+        f"**{s['technical_failures']}** |",
+        f"| usable runs | {s['usable_runs']} |",
+        f"| **accuracy over usable runs (DEC-095 rule)** | **{100 * s['accuracy']:.1f}%** |",
+        f"| accuracy under bare exact match, same runs | {100 * s['exact_accuracy']:.1f}% |",
+        f"| **real wrong answers** | **{s['real_wrong']}** |",
+        f"| right answer wrapped in a sentence (`PADDED`, scored wrong) | {s['padded']} |",
+        f"| usable runs that produced no answer | {s['no_answer']} |",
         f"| crashes | **{s['crashes']}** |",
-        f"| median steps per run | {s['median_steps']} |",
-        f"| questions correct on all {runs_label(report)} (stable, 03 §3.2) | {s['stable']} |",
-        f"| questions wrong on all {runs_label(report)} | {s['always_wrong']} |",
+        f"| median steps per usable run | {s['median_steps']} |",
+        f"| questions correct on all {RUNS_PER_QUESTION} (stable, 03 §3.2) | {s['stable']} |",
+        f"| questions wrong on all usable runs | {s['always_wrong']} |",
         f"| **questions with both outcomes** | **{s['both_outcomes']}** |",
+        "",
+        "Scoring clauses used (DEC-095): "
+        + ", ".join(f"`{k}` {v}" for k, v in sorted(s["rules"].items()))
+        + ".",
+        "",
+        "## Calls, empty replies and cost",
+        "",
+        "| | |",
+        "|---|---:|",
         f"| model calls | {s['calls']} |",
         f"| replies that hit the {MAX_OUTPUT_TOKENS}-token output ceiling | "
         f"**{s['truncations']}** of {s['calls']} |",
+        f"| empty on the first attempt | {report.empty_first_try} |",
+        f"| rescued by the one retry | **{report.recovered}** |",
+        f"| agent turns never obtained | **{report.unrecovered}** |",
+        f"| of those, a provider refusal rather than truncation | {report.provider_failures} |",
         f"| provider 400s (free, but retried) | **{s['errors']}** of {s['calls'] + s['errors']} |",
-        f"| wrong runs that are formatting near-misses | **{s['near_miss']}** |",
         f"| **real cost (list price)** | **${s['usd']:.4f}** |",
         f"| projected before the run | ${projected_usd:.4f} |",
-        f"| DEC-094's limit | ${limit_usd:.2f} |",
+        f"| limit for this run | ${limit_usd:.2f} |",
         "",
         "Sampled stratified by HotpotQA's own `type` and `level`: "
         + ", ".join(f"{k[0]}/{k[1]} {v}" for k, v in sorted(by_cell.items()))
         + ".",
         "",
     ]
-    wrong = s["runs"] - round(s["accuracy"] * s["runs"])
-    if s["near_miss"]:
-        lenient = (s["accuracy"] * s["runs"] + s["near_miss"]) / max(1, s["runs"])
+    if s["technical_failures"]:
         lines += [
-            f"⚠️ **{s['near_miss']} of the {wrong} wrong runs are formatting near-misses**, where "
-            "the app's answer contains the reference or vice versa after normalising - e.g. "
-            "`276170` scored wrong against `276,170 inhabitants`. **Exact match is penalising "
-            f"reasoning that was right.** Strict accuracy is {100 * s['accuracy']:.1f}%; allowing "
-            f"containment it would be {100 * lenient:.1f}%. **The strict figure is the one used "
-            "everywhere above** - this is reported so the measurement error is visible, not to "
-            "replace the metric, and tightening the answer format is cheaper than loosening the "
-            "metric.",
+            f"⚠️ **{s['technical_failures']} of {s['runs']} runs are technical failures** "
+            f"({100 * s['technical_failures'] / max(1, s['runs']):.1f}%): an agent turn could not "
+            "be obtained even after the retry. **They are excluded from accuracy and from the "
+            "both-outcomes count**, because a run the harness broke is not a run the agents got "
+            "wrong. They are not free - the calls are in the ledger and in the cost above.",
+            "",
+        ]
+    if s["padded"]:
+        lines += [
+            f"⚠️ **{s['padded']} usable runs gave the right answer inside a sentence** and are "
+            "scored **wrong**. DEC-095 rejects them on purpose: accepting 'the prediction contains "
+            "the reference' would also accept an answer that names the wrong item in a comparison "
+            "question. The fix is the Verifier prompt, not the metric.",
             "",
         ]
     if s["truncations"]:
@@ -351,12 +418,7 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
             f"{MAX_OUTPUT_TOKENS}-token output ceiling**, which on this reasoning model usually "
             "means the analysis channel consumed the budget and the reply was cut short or came "
             "back empty. The ceiling is an app parameter, not a frozen setting, so it can be "
-            "raised - at a proportional cost. **The accuracy above therefore understates what the "
-            "app would do with more room, and is reported rather than absorbed.**",
+            "raised - at a proportional cost.",
             "",
         ]
     return "\n".join(lines) + "\n"
-
-
-def runs_label(report: PilotReport) -> int:
-    return max((len(o.results) + len(o.crashes) for o in report.outcomes), default=0)

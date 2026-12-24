@@ -18,12 +18,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
-import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from agentdoctor.researchdesk.answers import is_correct, normalise
 from agentdoctor.researchdesk.tools import Corpus, call_tool
 from agentdoctor.researchdesk.trace import (
     MAX_STEPS,
@@ -101,18 +100,11 @@ class CachingClient:
 # --------------------------------------------------------------------------- answer checking
 
 
-def normalise_answer(text: str) -> str:
-    """HotpotQA's normalisation: lowercase, strip articles, punctuation and extra whitespace."""
-    text = unicodedata.normalize("NFKD", text or "").lower()
-    text = re.sub(r"\b(a|an|the)\b", " ", text)
-    text = re.sub(r"[^a-z0-9 ]", " ", text)
-    return " ".join(text.split())
-
-
-def is_correct(predicted: str | None, reference: str) -> bool:
-    if predicted is None:
-        return False
-    return normalise_answer(predicted) == normalise_answer(reference)
+#: Scoring lives in `answers.py` (DEC-095), not here. The first pilot used bare HotpotQA exact
+#: match and scored 16 of its 73 answered runs wrong for their formatting rather than their
+#: reasoning. `normalise_answer` stays as the old name for the normaliser, so existing callers and
+#: tests still read the same.
+normalise_answer = normalise
 
 
 # --------------------------------------------------------------------------- the agents
@@ -190,10 +182,20 @@ def _verifier_prompt(question: str, findings: str) -> str:
     )
 
 
+#: A client that could not obtain any text returns this marker (see `live.TECHNICAL_FAILURE`). The
+#: app stops as soon as it sees one: continuing would spend the remaining step budget on turns that
+#: never happened, and would record "the agent said nothing" for something the harness, not the
+#: agent, got wrong.
+TECHNICAL_FAILURE_MARKER = "<<TECHNICAL_FAILURE"
+
+
 @dataclass(frozen=True)
 class AppResult:
     trace: Trace
     correct: bool
+    #: True when a turn could not be obtained at all. **Such a run is not a natural failure** and
+    #: every count that describes agent behaviour must exclude it (DEC-095).
+    technical_failure: bool = False
 
 
 def run_app(
@@ -217,8 +219,19 @@ def run_app(
     def add(agent: str | None, kind: str, content: str, **extra: object) -> None:
         steps.append(Step(idx=len(steps) + 1, agent=agent, kind=kind, content=content, **extra))  # type: ignore[arg-type]
 
+    broke = False
+
+    def failed(reply: str) -> bool:
+        nonlocal broke
+        if (reply or "").startswith(TECHNICAL_FAILURE_MARKER):
+            broke = True
+            return True
+        return False
+
     plan = client.complete(PLANNER, _planner_prompt(question))
     add(PLANNER, "message", plan)
+    if failed(plan):
+        return _finish(run_id, question, reference_answer, steps, None, seed_task_id, split, broke)
 
     findings: list[str] = []
     rework_used = 0
@@ -226,6 +239,9 @@ def run_app(
 
     while len(steps) < MAX_STEPS:
         reply = client.complete(RESEARCHER, _researcher_prompt(question, plan, history))
+        if failed(reply):
+            add(RESEARCHER, "message", reply)
+            break
         parsed = _parse_tool_call(reply)
         if parsed is not None:
             name, args = parsed
@@ -244,6 +260,8 @@ def run_app(
 
         verdict = client.complete(VERIFIER, _verifier_prompt(question, "\n".join(findings)))
         add(VERIFIER, "message", verdict)
+        if failed(verdict):
+            break
         if verdict.strip().upper().startswith("REWORK") and rework_used < MAX_REWORK:
             rework_used += 1
             history.append(f"rework requested: {verdict}")
@@ -252,13 +270,33 @@ def run_app(
             final_answer = verdict.split(":", 1)[1].strip()
         break
 
+    return _finish(
+        run_id, question, reference_answer, steps, final_answer, seed_task_id, split, broke
+    )
+
+
+def _finish(
+    run_id: str,
+    question: str,
+    reference_answer: str,
+    steps: list[Step],
+    final_answer: str | None,
+    seed_task_id: str | None,
+    split: str,
+    technical_failure: bool,
+) -> AppResult:
+    """Assemble the result. **A technical failure is never correct and never carries an answer.**"""
     trace = Trace(
         run_id=run_id,
         question=question,
         reference_answer=reference_answer,
         steps=tuple(steps),
-        final_answer=final_answer,
+        final_answer=None if technical_failure else final_answer,
         seed_task_id=seed_task_id,
         split=split,  # type: ignore[arg-type]
     )
-    return AppResult(trace=trace, correct=is_correct(final_answer, reference_answer))
+    return AppResult(
+        trace=trace,
+        correct=(not technical_failure) and is_correct(final_answer, reference_answer),
+        technical_failure=technical_failure,
+    )

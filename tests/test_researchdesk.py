@@ -135,6 +135,90 @@ def test_normalisation_matches_hotpotqa_conventions() -> None:
     assert not is_correct(None, "1815")
 
 
+class TestAnswerMatching:
+    """DEC-095. **Both halves are tested: what it must accept and what it must still reject.**
+
+    The accept cases are real pairs from the first pilot. The reject cases are the real wrong
+    answers from the same pilot plus the near misses that a containment test would wave through —
+    because a matcher that is too generous would manufacture the result the pilot exists to
+    measure, and nothing else in the build would notice.
+    """
+
+    #: (predicted, reference, expected clause). Every pair observed in the first pilot's 73
+    #: answered runs; the hand-check of all 73 is in `reports/answer_matching_handcheck.md`.
+    ACCEPT = [
+        ("Pirate's Cove", "Pirate's Cove", "EXACT"),
+        ("NO", "no", "EXACT"),
+        ("Seven Days Battles", "The Seven Days Battles", "EXACT"),  # article only
+        ("Brad Silberling", "Brad Silberling", "EXACT"),  # narrow no-break space
+        ("Mondelez International", "Mondelez International, Inc.", "VARIANT"),
+        ("Istanbul", "Istanbul, Turkey", "VARIANT"),
+        ("Edward Albee", "Edward Franklin Albee III", "SHORT-FORM"),
+        ("Virginia Woolf", "Adeline Virginia Woolf", "SHORT-FORM"),
+        ("J. G. Farrell", "Farrell", "SHORT-FORM"),
+        ("Belleau Wood", "The Battle of Belleau Wood", "SHORT-FORM"),
+        ("276170", "276,170 inhabitants", "NUMBER"),
+    ]
+
+    REJECT = [
+        ("Ava DuVernay", "Am Rong", "WRONG"),
+        ("1.5 million", "250 million", "WRONG"),
+        ("Shonen Jump", "Rolling Stone", "WRONG"),
+        ("Kraft Heinz", "Mondelez International, Inc.", "WRONG"),
+        ("Mack", "Jackson Storm", "WRONG"),
+        ("3,364,000", "3,384,569", "WRONG"),
+        #: A prefix of the reference naming a different programme. Rejected because a short form
+        #: must keep the reference's final word — the single clause that stops this rule drifting
+        #: into a containment test.
+        ("Teen Titans", "Teen Titans Go!", "WRONG"),
+        #: Right, but wrapped in a sentence. Rejected on purpose and counted apart.
+        ("Sacred Planet was released first.", "Sacred Planet", "PADDED"),
+        (None, "1815", "NO-ANSWER"),
+        ("", "1815", "NO-ANSWER"),
+    ]
+
+    #: Not from the pilot. Constructed to break the rule if a later edit loosens it.
+    ADVERSARIAL = [
+        ("Oz the Great and Powerful came after Sacred Planet", "Sacred Planet"),
+        ("Wichita Falls", "Wichita"),  # expansion that changes the entity
+        ("not 1815", "1815"),  # negation of the reference
+        ("1815 or 1791", "1815"),  # two candidates, one hedge
+        ("2 dogs", "2 children"),  # right numeral, wrong noun
+        ("Charles Babbage", "Ada Lovelace"),
+    ]
+
+    @pytest.mark.parametrize(("predicted", "reference", "rule"), ACCEPT)
+    def test_formatting_differences_are_forgiven(self, predicted, reference, rule) -> None:
+        from agentdoctor.researchdesk.answers import match_answer
+
+        match = match_answer(predicted, reference)
+        assert match.correct, f"{predicted!r} should match {reference!r}"
+        assert match.rule == rule, f"{predicted!r} matched by {match.rule}, expected {rule}"
+
+    @pytest.mark.parametrize(("predicted", "reference", "rule"), REJECT)
+    def test_reasoning_errors_are_not_forgiven(self, predicted, reference, rule) -> None:
+        from agentdoctor.researchdesk.answers import match_answer
+
+        match = match_answer(predicted, reference)
+        assert not match.correct, f"{predicted!r} must NOT match {reference!r}"
+        assert match.rule == rule
+
+    @pytest.mark.parametrize(("predicted", "reference"), ADVERSARIAL)
+    def test_the_rule_is_not_a_containment_test(self, predicted, reference) -> None:
+        from agentdoctor.researchdesk.answers import is_correct as rule_is_correct
+
+        assert not rule_is_correct(predicted, reference)
+
+    def test_it_never_marks_an_exact_match_wrong(self) -> None:
+        """The rule may only ever add matches, never remove one exact match would have made."""
+        from agentdoctor.researchdesk.answers import exact_match
+        from agentdoctor.researchdesk.answers import is_correct as rule_is_correct
+
+        for predicted, reference, _ in [*self.ACCEPT, *self.REJECT]:
+            if exact_match(predicted, reference):
+                assert rule_is_correct(predicted, reference), (predicted, reference)
+
+
 def test_a_clean_run_produces_numbered_steps_and_a_correct_answer() -> None:
     trace, _ = scripted_run()
     assert [s.idx for s in trace.steps] == list(range(1, trace.n_steps + 1))
@@ -668,10 +752,22 @@ class TestNoProviderImports:
         assert "api.groq.com" not in pilot.HOTPOT_ROWS
 
     def test_the_live_output_ceiling_is_pinned(self) -> None:
-        """Raising it changes the pilot's projected cost, so it must be a deliberate edit."""
-        from agentdoctor.researchdesk.live import MAX_OUTPUT_TOKENS, PURPOSE
+        """Raising it changes the pilot's projected cost, so it must be a deliberate edit.
 
-        assert MAX_OUTPUT_TOKENS == 800
+        Raised from 800 to 1600 under DEC-095: **every one of the first pilot's 66 empty replies
+        had used the whole 800-token ceiling** on the analysis channel, and 49 of 120 runs produced
+        no answer because of it. `reasoning_effort` is pinned here for the same reason.
+        """
+        from agentdoctor.researchdesk.live import (
+            MAX_OUTPUT_TOKENS,
+            PURPOSE,
+            REASONING_EFFORT,
+            RETRY_OUTPUT_TOKENS,
+        )
+
+        assert MAX_OUTPUT_TOKENS == 1600
+        assert RETRY_OUTPUT_TOKENS == 3200
+        assert REASONING_EFFORT == "low"
         assert PURPOSE == "researchdesk"
 
     def test_run_app_has_no_default_client(self) -> None:
@@ -773,6 +869,63 @@ class TestPracticePack:
         assert result["requested"] == 10
         assert result["short"] == 9
         assert result["available_failed_runs"] == 1
+
+    def test_only_real_wrong_answers_from_different_questions_are_exported(self) -> None:
+        """**The test the advisor's read of the first pack demands.**
+
+        That pack was ten files and none of them was a reasoning error: seven had an agent
+        returning an empty reply and three were right answers marked wrong by exact match. Three
+        of the ten were also the same question three times. This fixes every eligible run against
+        all four filters at once — a near miss, a padded answer, a technical failure, a trace with
+        an empty step, and a second run of a question already taken.
+        """
+        from agentdoctor.researchdesk import practice
+        from agentdoctor.researchdesk.app import AppResult
+        from agentdoctor.researchdesk.pilot import PilotReport, QuestionOutcome
+
+        def outcome(task: str, reference: str, answers, technical=()) -> QuestionOutcome:
+            out = QuestionOutcome(
+                task_id=task, question="q?", reference_answer=reference, type="bridge", level="hard"
+            )
+            for answer in answers:
+                trace, _ = scripted_run(answer=answer)
+                out.results.append(AppResult(trace=trace, correct=False))
+            for answer in technical:
+                trace, _ = scripted_run(answer=answer)
+                out.results.append(
+                    AppResult(trace=trace, correct=False, technical_failure=True)
+                )
+            return out
+
+        blank = Step(idx=1, agent=PLANNER, kind="message", content="")
+        empty_step = Trace(
+            run_id="rd-empty",
+            question="q?",
+            reference_answer="1815",
+            steps=(blank,),
+            final_answer="1791",
+            seed_task_id="t-empty",
+            split="dev",
+        )
+
+        report = PilotReport(
+            outcomes=[
+                outcome("t-wrong", "1815", ["1791", "1792"]),  # two wrong runs, one question
+                outcome("t-short", "The Seven Days Battles", ["Seven Days Battles"]),  # a match
+                outcome("t-pad", "1815", ["1815 is the year"]),  # PADDED
+                outcome("t-tech", "1815", [], technical=["1791"]),  # harness fault
+            ],
+            usd=0.0,
+            truncations=0,
+            calls=1,
+        )
+        report.outcomes[0].results.append(AppResult(trace=empty_step, correct=False))
+
+        chosen = practice.eligible(report)
+        assert [o.task_id for o, _ in chosen] == ["t-wrong"], (
+            "only the real wrong answer qualifies, and only once per question"
+        )
+        assert len(chosen) == 1
 
     def test_the_readme_states_the_four_codes_and_works_an_example(self, tmp_path) -> None:
         from agentdoctor.researchdesk import practice

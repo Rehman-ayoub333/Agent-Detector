@@ -9,14 +9,20 @@ documented exception, and it reaches a provider only through `LlmClient`, which 
   before it is sent (DEC-004);
 * answers are cached, so a repeated run costs nothing and prefix replay stays exact.
 
-**Output ceiling, and the measurement that set it.** `gpt-oss-20b` is a reasoning model: it emits
-an analysis channel before its content. At a 400-token ceiling the first live smoke test (DEC-094,
-3 questions, $0.0008) returned **`ok` with 400 output tokens and an EMPTY reply** on several turns —
-the whole budget went to reasoning and nothing was left for the answer. The ceiling is therefore
-**800**, which the smoke test confirmed is enough. It is an app parameter rather than a
-comparability constraint, because ResearchDesk has no frozen baseline to stay comparable with.
-**Truncations are counted, not ignored**: that counter is what found this, and the pilot reports it
-rather than presenting empty agent turns as normal ones.
+**Output ceiling, reasoning effort, and the measurement that set them.** `gpt-oss-20b` is a
+reasoning model: it emits an analysis channel before its content, and that channel is billed against
+the output budget. **Measured over the first pilot's 476 successful calls: every one of the 66 empty
+replies had used the FULL ceiling** (64 at exactly 800, 2 at the earlier 400), while replies that
+carried text averaged 302 tokens. An empty reply is not an error the provider reports - it is an
+HTTP 200 with no message - so the app recorded it as an agent saying nothing, and **49 of 120 runs
+produced no answer at all.**
+
+Two changes follow, both measured rather than guessed. `MAX_OUTPUT_TOKENS` is **1600**, twice the
+ceiling that was still truncating, and `REASONING_EFFORT` is **low**, which is the only lever
+that shortens the analysis channel on these models. **An empty reply is retried once** at a higher
+ceiling; if it is still empty the run is marked **`TECHNICAL_FAILURE`** and
+**must never be counted as a natural failure** - a run the harness broke is not a run the agents got
+wrong.
 """
 
 from __future__ import annotations
@@ -27,7 +33,18 @@ from typing import Any
 from agentdoctor.llm.client import LlmClient
 
 #: See the module docstring. Raising this changes the pilot's cost and must be re-dry-run.
-MAX_OUTPUT_TOKENS = 800
+MAX_OUTPUT_TOKENS = 1600
+
+#: `low` is the only setting that reliably leaves room for content on these models. Keyed into the
+#: cache (`llm/cache.py: KEYED_PARAMS`), so changing it produces fresh calls rather than stale hits.
+REASONING_EFFORT = "low"
+
+#: One retry for an empty reply, at this much more room. A second empty is a TECHNICAL_FAILURE.
+RETRY_OUTPUT_TOKENS = 3200
+
+#: Marker returned in place of an agent turn the harness could not obtain. Checked by the pilot,
+#: which excludes these runs from every accuracy and both-outcomes count.
+TECHNICAL_FAILURE = "<<TECHNICAL_FAILURE: the model returned no text twice>>"
 
 #: Ledger purpose for every ResearchDesk call, so its spend is separable from the arms'.
 PURPOSE = "researchdesk"
@@ -50,9 +67,50 @@ class LedgeredClient:
     usd: float = 0.0
     #: Provider 400s. Free, but each triggers a repair retry, so the count is worth reporting.
     errors: int = 0
+    #: Empty on the first attempt, how many the retry rescued, and how many were still empty
+    #: after both. All three are reported: a hidden retry would make the empty-reply problem look
+    #: solved when it had only been moved.
+    empty_first_try: int = 0
+    recovered: int = 0
+    technical_failures: int = 0
+    #: Technical failures caused by a provider refusal rather than by truncation.
+    provider_failures: int = 0
 
     def complete(self, agent: str, prompt: str) -> str:
-        """One agent turn. Raises if the budget guard refuses — never degrades silently."""
+        """One agent turn, with one retry if the model returns no text.
+
+        Raises if the budget guard refuses - never degrades silently. Returns `TECHNICAL_FAILURE`
+        if two attempts both come back empty, so the pilot can exclude the run instead of scoring
+        it as an agent that said nothing.
+        """
+        text, record = self._attempt(prompt, MAX_OUTPUT_TOKENS)
+        self._record(agent, record)
+        if text.strip():
+            return text
+
+        #: **Two different failures look identical here, and only one is worth retrying.**
+        #: * `status == "ok"` with no text  -> the analysis channel consumed the whole budget.
+        #:   More room is exactly the fix, and `max_output_tokens` is in the cache key so the
+        #:   retry is a genuinely different call rather than a re-read of the empty one.
+        #: * `status != "ok"`  -> the provider refused. `LlmClient` has already retried that up to
+        #:   its own limit (8 attempts, plus one JSON repair), so retrying here just pays again
+        #:   for the same refusal. An earlier version of this method did exactly that.
+        if str(getattr(record, "status", "ok")) != "ok":
+            self.provider_failures += 1
+            self.technical_failures += 1
+            return TECHNICAL_FAILURE
+
+        self.empty_first_try += 1
+        text, record = self._attempt(prompt, RETRY_OUTPUT_TOKENS)
+        self._record(agent, record)
+        if text.strip():
+            self.recovered += 1
+            return text
+
+        self.technical_failures += 1
+        return TECHNICAL_FAILURE
+
+    def _attempt(self, prompt: str, max_output: int) -> tuple[str, Any]:
         messages = [{"role": "user", "content": prompt}]
         _parsed, record = self.client.complete(
             role=self.role,
@@ -61,18 +119,20 @@ class LedgeredClient:
             seed=self.seed,
             purpose=PURPOSE,
             run_id=self.run_id,
-            params={"max_output_tokens": MAX_OUTPUT_TOKENS, "temperature": 0},
+            params={
+                "max_output_tokens": max_output,
+                "temperature": 0,
+                "reasoning_effort": REASONING_EFFORT,
+            },
         )
-        text = _text_of(record)
+        return _text_of(record), record
+
+    def _record(self, agent: str, record: Any) -> None:
         out_tokens = int(getattr(record, "output_tokens", 0) or 0)
-        #: A reply that used the whole ceiling was probably cut off. Counted so the pilot can
-        #: report it rather than present truncated agent turns as normal ones.
-        truncated = out_tokens >= MAX_OUTPUT_TOKENS
-        self.calls.append((agent, out_tokens, truncated))
+        self.calls.append((agent, out_tokens, out_tokens >= MAX_OUTPUT_TOKENS))
         self.usd += float(getattr(record, "list_price_usd", 0.0) or 0.0)
         if str(getattr(record, "status", "ok")) != "ok":
             self.errors += 1
-        return text
 
     @property
     def truncations(self) -> int:

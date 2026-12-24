@@ -220,16 +220,41 @@ talk about every one you disagreed on — that conversation is the most useful p
 """
 
 
+def eligible(report: PilotReport) -> list[tuple[QuestionOutcome, Any]]:
+    """The runs a practice file may be built from. **At most one per question.**
+
+    The advisor read the first pack and found that **none of its ten was a reasoning error**: seven
+    had an agent returning an empty reply and three were right answers marked wrong by exact match.
+    Four filters follow, and all four are on by design rather than by preference:
+
+    * **real wrong answers only** — the DEC-095 verdict must be `WRONG`, so a `PADDED`, `VARIANT`,
+      `SHORT-FORM` or `NUMBER` match (a right answer in the wrong shape) can never be sent out as a
+      failure to diagnose;
+    * **no technical failures** — a run the harness broke is not a run the agents got wrong;
+    * **no empty steps** — a trace containing a turn with no text gives an annotator nothing to
+      judge, whatever caused it;
+    * **ten different questions** — the old pack had three runs of one question, so an annotator
+      labelling the same mistake three times produced an agreement figure on three traces, not ten.
+    """
+    from agentdoctor.researchdesk.answers import match_answer
+
+    chosen: list[tuple[QuestionOutcome, Any]] = []
+    for outcome in report.outcomes:
+        for result in outcome.usable:
+            if match_answer(result.trace.final_answer, outcome.reference_answer).rule != "WRONG":
+                continue
+            if any(not (step.content or "").strip() for step in result.trace.steps):
+                continue
+            chosen.append((outcome, result))
+            break  # one run per question
+    return chosen
+
+
 def write_pack(report: PilotReport, out_dir: Path, limit: int = N_PRACTICE) -> dict[str, Any]:
     """Write the pack. Returns what was written, including a short count if fewer than `limit`."""
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    pairs: list[tuple[QuestionOutcome, Any]] = [
-        (outcome, result)
-        for outcome in report.outcomes
-        for result in outcome.results
-        if not result.correct
-    ]
+    pairs = eligible(report)
     chosen = pairs[:limit]
 
     written: list[str] = []
@@ -253,6 +278,8 @@ def write_pack(report: PilotReport, out_dir: Path, limit: int = N_PRACTICE) -> d
     return {
         "written": len(written),
         "requested": limit,
+        #: Eligible runs, **after** the four filters in `eligible`, not all failed runs. The old
+        #: name counted anything not marked correct and so over-stated what was available.
         "available_failed_runs": len(pairs),
         "short": max(0, limit - len(written)),
         "files": written,
