@@ -162,6 +162,19 @@ RETRACTED: tuple[Retracted, ...] = (
 )
 
 
+#: A global find-and-replace is the one edit that can destroy a sentence whose *subject* is the
+#: word being replaced. It happened here: "we write **pre-specified** rather than *pre-registered*"
+#: became "... rather than *pre-specified*", a tautology that survived two checkers and a reading,
+#: because every individual replacement was correct. Matched over whitespace-normalised text, since
+#: the broken phrase spanned a line break and a per-line scan missed it.
+TAUTOLOGY = re.compile(
+    r"\*{0,2}([A-Za-z][\w'-]{3,})\*{0,2}\s+(?:rather than|instead of|and not|not|over)\s+"
+    r"\*{0,2}\1\*{0,2}\b",
+    re.IGNORECASE,
+)
+DOUBLED_WORD = re.compile(r"\b(\w{4,})\s+\1\b", re.IGNORECASE)
+
+
 def main() -> int:
     problems: list[str] = []
     for rel in FILES:
@@ -172,15 +185,25 @@ def main() -> int:
         text = path.read_text(encoding="utf-8")
         lines = text.splitlines()
         #: Paragraph index per line, so an allowance marker anywhere in the paragraph counts.
+        #: The marker is matched against the paragraph's **whitespace-normalised text**, not line
+        #: by line: these files are hard-wrapped at 100 characters, so a marker phrase routinely
+        #: straddles a line break and a per-line check silently fails to find it.
         para_of: list[int] = []
-        para, allowed = 0, {0: False}
+        para_lines: dict[int, list[str]] = {0: []}
+        para = 0
         for line in lines:
             if not line.strip():
                 para += 1
-                allowed.setdefault(para, False)
+                para_lines.setdefault(para, [])
             para_of.append(para)
-            if any(marker in line.lower() for marker in QUOTING_MARKERS):
-                allowed[para] = True
+            para_lines.setdefault(para, []).append(line)
+        allowed = {
+            index: any(
+                marker in re.sub(r"\s+", " ", " ".join(body)).lower()
+                for marker in QUOTING_MARKERS
+            )
+            for index, body in para_lines.items()
+        }
 
         for fact in FACTS:
             seen = {
@@ -199,7 +222,19 @@ def main() -> int:
                 if re.search(item.pattern, line, re.IGNORECASE) and not allowed[para_of[n - 1]]:
                     problems.append(f"RETRACTED  {rel}:{n}: {item.why}")
 
-    print(f"checked {len(FILES)} files, {len(FACTS)} restated facts, {len(RETRACTED)} retractions")
+        flat = re.sub(r"\s+", " ", text)
+        for match in TAUTOLOGY.finditer(flat):
+            problems.append(
+                f"TAUTOLOGY  {rel}: {match.group(0)[:60]!r} — a word contrasted with itself, "
+                "which is what a global find-and-replace does to a sentence about that word"
+            )
+        for match in DOUBLED_WORD.finditer(flat):
+            problems.append(f"DOUBLED  {rel}: {match.group(0)!r}")
+
+    print(
+        f"checked {len(FILES)} files, {len(FACTS)} restated facts, {len(RETRACTED)} retractions, "
+        "plus tautologies and doubled words"
+    )
     if problems:
         print(f"\n{len(problems)} problem(s):")
         for problem in problems:

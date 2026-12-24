@@ -80,7 +80,7 @@ analysis plan, the success criterion, the statistics protocol and the operating-
 fixed in our own **version-controlled decision log** and dated in its history before any test label
 was read. **They were not lodged with an external registry**, so a reader is being asked to trust a
 repository's commit history rather than a third party's timestamp. We write **pre-specified** rather
-than *pre-specified* throughout for that reason, and Appendix A records every point at which the
+than *pre-registered* throughout for that reason, and Appendix A records every point at which the
 plan was amended.
 
 **The cause is not the threshold** — no value on the pre-specified grid recovers the result — **but
