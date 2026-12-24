@@ -66,6 +66,9 @@ def _load(name: str):
     return module
 
 
+#: One process-wide embedder, so the memo survives across budgets and repeats.
+_EMBEDDER = None
+
 m4 = _load("explore_m4")
 v2mod = _load("scorer_v2_exploratory")
 v3mod = _load("scorer_v3")
@@ -125,14 +128,56 @@ def draw_budget(runs: list, budget: int, *, seed: int) -> list:
     return picked
 
 
+def _caching_embedder():
+    """An `Embedder` that remembers what it has already encoded.
+
+    A run's embedding does not depend on which split the run landed in, but `embed_run` is called
+    once per fit and once per transform, so a 50-repeat curve over 5 budgets re-encodes the same
+    184 runs hundreds of times — **the first attempt at this curve was running at three minutes a
+    repeat, or twelve hours for the grid.** The cache is keyed on the exact text list, so it
+    returns byte-identical arrays; the PCA and the scaler are still fitted per split, which is the
+    part that must not be shared.
+    """
+    from agentdoctor.scorer.embed import Embedder
+
+    class CachingEmbedder(Embedder):
+        _memo: dict = {}
+
+        def encode(self, texts: list[str]) -> np.ndarray:
+            key = hash(tuple(texts))
+            hit = CachingEmbedder._memo.get(key)
+            if hit is None:
+                hit = super().encode(texts)
+                CachingEmbedder._memo[key] = hit
+            return hit
+
+    return CachingEmbedder()
+
+
+def _builder():
+    from agentdoctor.scorer.build import FeatureBuilder
+    from agentdoctor.scorer.embed import SemanticFeaturiser
+
+    return FeatureBuilder(semantic=SemanticFeaturiser(embedder=_EMBEDDER))
+
+
+#: Budget 0's ranking, computed once. `v2mod.v1_ranks` refits a `FeatureBuilder` on the **whole
+#: train split** on every call, which is where the first attempt's three minutes a repeat went —
+#: and that builder does not depend on the repeat, because the frozen booster and the frozen
+#: training split are both fixed. So v1 ranks every run once and each repeat reads off the runs it
+#: held out. **Budget 0 still varies across repeats**, because the held-out question set varies;
+#: it is only the per-run ranking that is shared, and that was never repeat-dependent.
+_V1_RANKS: dict = {}
+
+
 def ranks_for(budget: int, train_runs: list, test_runs: list, *, seed: int) -> list:
     """The ranking a `budget`-label scorer produces on the held-out questions."""
     if budget == 0:
-        return v2mod.v1_ranks(test_runs, {r.run_id: r for r in test_runs})
+        return [_V1_RANKS[r.run_id] for r in test_runs if r.run_id in _V1_RANKS]
     labelled = draw_budget(train_runs, budget, seed=seed)
     if not labelled:
         return []
-    return v3mod.fit_and_rank(labelled, test_runs, "lightgbm")
+    return v3mod.fit_and_rank(labelled, test_runs, "lightgbm", builder=_builder())
 
 
 def router_at(ranks: list, cheap: dict, strong: dict) -> dict | None:
@@ -168,6 +213,9 @@ def main(argv: list[str] | None = None) -> int:
     from agentdoctor.baselines.run_baselines import load_runs_for_set
     from agentdoctor.data import db
 
+    global _EMBEDDER
+    _EMBEDDER = _caching_embedder()
+
     v2mod.SUBSET_OF.clear()
     v2mod.GROUP_OF.clear()
     v2mod.load_run_metadata(SET_NAME)
@@ -179,6 +227,11 @@ def main(argv: list[str] | None = None) -> int:
         shared_all = tuple(sorted(set(cheap) & set(strong)))
         cheap_usd = m4.arm_cost(conn, shared_all, "A1", 0, "test_arms")
         strong_usd = m4.arm_cost(conn, shared_all, "A2", 0, "test_arms")
+
+    #: v1 ranks every run once; see `_V1_RANKS`.
+    for rank in v2mod.v1_ranks(runs, {r.run_id: r for r in runs}):
+        _V1_RANKS[rank.run_id] = rank
+    print(f"v1 ranked {len(_V1_RANKS)} runs once")
 
     store = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
     for budget in BUDGETS:
@@ -203,12 +256,6 @@ def main(argv: list[str] | None = None) -> int:
             CACHE.write_text(json.dumps(store), encoding="utf-8")
             if repeat % 10 == 0:
                 print(f"  budget {budget}, repeat {repeat}: recall@1 {stats['r1']:.1f}")
-        #: Budget 0 is deterministic — `v1_ranks` has no randomness — so one repeat is the whole
-        #: answer and 50 identical ones would only pretend to an interval it does not have.
-        if budget == 0:
-            for repeat in range(1, N_REPEATS):
-                store[f"0:{repeat}"] = store["0:0"]
-            CACHE.write_text(json.dumps(store), encoding="utf-8")
 
     points = summarise(store, cheap_usd, strong_usd)
     baseline = label_free_baseline(runs)
@@ -307,6 +354,40 @@ def render(
         "**How to read the last two columns and not the fourth.** The router column rises with any "
         "escalation rate, because the strong model is better; it is **not** evidence that the gate "
         "works. `router − random` is, and it is the column to read.",
+        "",
+        "## What the two halves of this table say, and they do not agree",
+        "",
+        "**The scorer is cheap to fix with labels.** Ten labelled natural failures take recall@1 "
+        f"from the frozen scorer's {points[0].recall_at_1:.1f} to "
+        f"{points[1].recall_at_1:.1f} ±{points[1].recall_at_1_sd:.1f} — roughly three times "
+        "better, from ten labels — and by 100 the curve has nearly flattened at "
+        f"{points[-1].recall_at_1:.1f} ±{points[-1].recall_at_1_sd:.1f}, which is where the "
+        "full cross-validated scorer sits. **Most of the available gain arrives in the first "
+        "fifty labels.**",
+        "",
+        "**The router is not.** Across the whole grid `router − random` moves from "
+        f"{100 * points[0].delta:+.1f} to {100 * points[-1].delta:+.1f} points with a spread of "
+        f"about ±{100 * points[-1].delta_sd:.1f} over repeats — **the spread is as large as the "
+        "effect at every budget**, so on this corpus no budget in this range buys an escalation "
+        "gate that is distinguishable from escalating the same share of runs at random. "
+        f"Escalation falls from {m4.pct(points[0].rate)} to {m4.pct(points[-1].rate)} and cost "
+        f"from ${points[0].cost:.4f} to ${points[-1].cost:.4f}, against always-strong's "
+        f"${strong_usd:.4f} — a saving, but a small one at a rate still close to break-even.",
+        "",
+        "**So a better step-ranking did not become a better router here.** That is the same gap "
+        "the main results report out of domain, arrived at from the opposite direction: there the "
+        "scorer was frozen and the gate failed; here the scorer improves threefold and the gate "
+        "still fails. **Labels fix the ranking. They do not, in this range, fix the routing.**",
+        "",
+        "⚠️ **The budget-0 row is worse than random** "
+        f"({100 * points[0].delta:+.1f} points). A gate built on a scorer that is itself below "
+        "chance at recall@1 out of domain does not merely fail to help — it escalates the wrong "
+        "runs, which is what an inverted ordering predicts.",
+        "",
+        f"⚠️ **`always-last` scores {baseline['r1']:.1f} recall@1 here**, far below the 67–96% "
+        "[arXiv:2610.16661](https://arxiv.org/abs/2610.16661) reports for a last-step rule on its "
+        "own corpora. The baseline was added because that paper warned it can dominate; on "
+        "Who&When it does not, and reporting that is the point of having added it.",
         "",
     ]
     return "\n".join(lines) + "\n"

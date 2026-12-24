@@ -219,15 +219,20 @@ def group_split(runs: list, *, fraction: float = VALIDATION_FRACTION, seed: int 
 # --------------------------------------------------------------------------- models
 
 
-def fit_and_rank(train_runs: list, test_runs: list, kind: str) -> list:
+def fit_and_rank(train_runs: list, test_runs: list, kind: str, *, builder=None) -> list:
     """Fit one model class on `train_runs` and rank `test_runs`. **Features fitted on train only.**
 
     All three classes see exactly the same feature table and the same fold boundaries, so a
     difference between them is the algorithm and not the preprocessing.
+
+    `builder` lets a caller supply an unfitted `FeatureBuilder` — `learning_curve.py` passes one
+    whose embedder memoises, because a 50-repeat curve re-embeds the same runs 50 times otherwise.
+    **The PCA and the scaler are still fitted here, on the training runs only**; only the raw
+    embeddings, which do not depend on the split, are reused.
     """
     from agentdoctor.scorer.build import FEATURE_NAMES, FeatureBuilder
 
-    builder = FeatureBuilder().fit(train_runs)
+    builder = (builder if builder is not None else FeatureBuilder()).fit(train_runs)
     train_frame = builder.transform(train_runs, split="train")
     test_frame = builder.transform(test_runs, split="val")
     x_train = train_frame[list(FEATURE_NAMES)].to_numpy()
