@@ -226,6 +226,20 @@ revises nothing. Source: `reports/m4_exploratory.md`.
   reaches **38.0%** there against **35.9%** filtered, a paired **-2.2 [-7.6, +3.3]**. Filtering
   destroys ~10 answerable runs and *gains* ~5 points where the guilty step survives, and the two
   nearly cancel. The benchmark, not the filter, is the binding constraint.
+* **There is still nowhere clean to test the transfer question, and we checked all three
+  candidates** (`reports/fresh_dataset_check.md`, `reports/traceelephant_check.md`; metadata only,
+  no model scored, $0). **TraceElephant** has the right labels and reuses **135 of its 220
+  questions** from Who&When verbatim. **SymFail**'s WebArena half (462 of 536 trajectories) is
+  genuinely fresh, but **31 of the 33 AssistantBench dev questions it also uses are verbatim in
+  Test A**, it carries **no responsible-agent label at all**, and 18% of its labels sit on a
+  `final_result` node rather than a step. **AgentFail** has **no licence of any kind** and is
+  low-code platform workflows rather than agent conversations.
+* ⚠️ **A correction to our own data description, found by that check: Who&When Test A is not
+  GAIA-only.** **31 of its 142 distinct questions (21.8%), covering 56 of 184 runs (30.4%), are
+  AssistantBench *dev* tasks**, verbatim. It changes **no result** — Test A is held out and Who&When
+  Pro is measurably clean of both AssistantBench splits (0 verbatim, max cosine 0.251) — but it
+  changes what counts as a *fresh* set, and `docs/03_data_spec.md` §2 and the paper's §3.1 now say
+  so.
 * **Natural failures are rankable — the frozen scorer's failure is consistent with its training
   source, not with an impossible task** (exploratory, DEC-089). Cross-validated *on* natural
   failures - folds grouped by question, PCA fitted inside each training fold, fixed settings, 10

@@ -294,6 +294,17 @@ is why the title keeps "Multi-Agent Systems" (DEC-021). We removed GAIA question
 the two datasets by embedding cosine (DEC-023): **23 runs excluded** — 0 exact matches, 12 at
 cosine ≥ 0.95 and 11 in a 0.90–0.95 human-review band, all of them `gaia` + `magentic-one`.
 
+**Test A's task provenance, corrected.** Who&When is usually described — including by us, in an
+earlier draft — as a GAIA set. It is not only GAIA: **31 of its 142 distinct questions (21.8%),
+covering 56 of its 184 runs (30.4%), are tasks from AssistantBench's dev split**, verbatim, split
+28/28 across the Algorithm-Generated and Hand-Crafted subsets. We found this while checking a
+candidate fresh benchmark and we report it because a reader comparing our Test A numbers against
+either benchmark needs to know. **It changes no number here**: Test A is held out, its questions are
+never trained on, and Who&When Pro is measurably clean of both AssistantBench splits (0 verbatim
+matches, maximum cosine 0.251), so no leakage path exists. It does change what counts as a *fresh*
+out-of-domain set — any candidate drawn from AssistantBench dev is already in Test A (§7).
+Measured by `scripts/check_fresh_datasets.py`.
+
 Splitting is **by `group_id`**, where a group is a seed task, because 6,257 traces come from only
 2,599 distinct task queries and a row-level split would leak. Splits are stratified by benchmark;
 all 16 benchmarks reach all 3 splits. Seed 42, and the split files are committed with a
@@ -1071,12 +1082,29 @@ and we deliberately did not do it here: τ cannot be refitted after the test set
 without destroying the pre-registration that makes the rest of this paper checkable. **Exploratory
 evidence suggests that study would be worth running** (§5.7: a scorer cross-validated on natural
 failures reaches 30.7% recall@1 where the frozen one reaches 5.5%), **and that it currently has
-nowhere clean to be tested.** The one published benchmark of natural agent failures we could use as
-a fresh set, TraceElephant, turns out to reuse **135 of its 220 questions verbatim from Who&When**,
-leaving 41 non-overlapping question-answering traces — too few to carry a pre-registered headline
-(`reports/traceelephant_check.md`). Until a genuinely independent natural-failure benchmark exists,
-the transfer question cannot be settled, and we would rather say that than imply the next study is
-merely a matter of effort.
+nowhere clean to be tested.** We checked the three published natural-failure benchmarks available
+to us, on metadata alone and without scoring anything, and none of them clears every bar
+(`reports/traceelephant_check.md`, `reports/fresh_dataset_check.md`):
+
+* **TraceElephant** has the right label shape — a responsible agent and an integer decisive step —
+  and the wrong questions: **135 of its 220 traces reuse a Who&When question verbatim**, leaving 41
+  non-overlapping question-answering traces, too few to carry a pre-registered headline.
+* **SymFail** (536 human-annotated trajectories over AG2, CrewAI and Magentic-One, CC BY 4.0 on its
+  annotations) is the closest: its WebArena-Verified Hard half, **462 trajectories, has zero
+  question overlap with either of our sets**. But **31 of the 33 AssistantBench dev questions it
+  also draws from are verbatim in Test A** (§3.1), so that subset must be excluded; it localises
+  failures to a node in an event graph with **no responsible-agent label at all** and 18% of its
+  labels on a `final_result` node rather than a step, so it cannot score our metric without a
+  graph-to-step mapping we would have to invent; and it is currently published only as an
+  anonymised review artefact.
+* **AgentFail** (267 annotated cases) carries **no licence of any kind**, and its failures are
+  low-code platform workflows rather than multi-agent LLM conversations, with a platform node id
+  in place of a step index.
+
+Until a genuinely independent natural-failure benchmark with an *(agent, step)* label exists, the
+transfer question cannot be settled, and we would rather say that than imply the next study is
+merely a matter of effort. **What this check narrows is useful**: the missing piece is no longer a
+whole benchmark but an agent label and a step mapping over SymFail's WebArena subset.
 
 **1a. Two test sets is a weak basis for a claim about shift.** We observe one in-domain result and
 one out-of-domain result. That is enough to establish that transfer *can* fail and to identify a
