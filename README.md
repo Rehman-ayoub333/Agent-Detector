@@ -122,7 +122,7 @@ What those partial numbers do and do not mean:
   was *applied* to both test sets without being refitted - which was the one thing still missing.
 - **M4 at 90%** - **all twelve arm-by-set cells are ready** (`agentdoctor analysis --dry`), the
   **test sets were opened on 23 December 2026 under DEC-084**, recorded and committed before any
-  metric was computed, and the pre-registered analysis has run: `reports/m4_results.md`. The
+  metric was computed, and the pre-specified analysis has run: `reports/m4_results.md`. The
   headline has since been **independently recomputed** by `scripts/verify_m4.py`, which re-derives
   both test sets from the database and the frozen coefficients **without importing the analysis
   code**, and every figure agrees to its published precision. **F1 and F2 are drawn**
@@ -143,7 +143,7 @@ from `reports/m4_results.md` and none of it was changed after it was seen.
 
 > **The test sets were opened on 23 December 2026 (DEC-084), and the headline result is split.**
 > The project's own rules held every test metric back until the escalation policy was frozen
-> (`policy-freeze-v1`, 22 December) **and** until all twelve pre-registered analysis inputs
+> (`policy-freeze-v1`, 22 December) **and** until all twelve pre-specified analysis inputs
 > existed. Both conditions were met on 23 December; DEC-084 was recorded and committed *before any
 > metric was computed*, so its position in git history is checkable. The frozen policy was
 > **applied, never refitted**, and nothing — τ, the margin, the baselines, the selection rule — was
@@ -164,7 +164,7 @@ two seeds agree to within 1.6 points and change no verdict.
 | cost as % of always-strong | **38.1%** | **103.1%** |
 | Δ vs always-strong | **+10.8 [+5.0, +16.7]** | **−2.2 [−4.9, +0.0]** |
 | beats random escalation at the same rate? | **yes** (90.0% vs 76.7%) | **no** (33.7% vs 34.6%) |
-| pre-registered criterion | **PASS** | **FAIL (non-inferior)** |
+| pre-specified criterion | **PASS** | **FAIL (non-inferior)** |
 
 **On Test B the method works**: 10.8 points *more* accurate than always calling the strong model, at
 38% of its cost. **On Test A it fails its own criterion** — it escalates 90% of runs, ends up more
@@ -186,10 +186,17 @@ every figure above agrees to its published precision.
 
 ![Cost against accuracy on both test sets](reports/figures/f1_cost_accuracy.png)
 
-### Why it failed out of domain (post-hoc, exploratory, **not pre-registered**)
+### Why it failed out of domain (post-hoc, exploratory, **not pre-specified**)
 
 Computed after the sets were opened and after the headline was known; it diagnoses the result and
 revises nothing. Source: `reports/m4_exploratory.md`.
+
+⚠️ **The diagnosis is partial, and the headline of this section is a signal-set claim, not a scorer
+claim.** The frozen scorer's collapse is the one component failure we measured — but a policy built
+only from the four signals that **never touch** the scorer also fails to beat its own rate-matched
+control on Test A (23.9% against 25.9%). **What the evidence supports is that the escalation signal
+set as a whole did not transfer**, with the scorer the part of it we can put a number on. It does
+**not** establish the scorer as the cause.
 
 | | in domain | Test A (out of domain) |
 |---|---|---|
@@ -198,13 +205,13 @@ revises nothing. Source: `reports/m4_exploratory.md`.
 | median `p̂` (the policy's own confidence) | 0.925 (Test B) | **0.389** |
 | frozen scorer recall@3 | 96.0% (calibration) | **35.4%** |
 
-* **The threshold is not the problem.** Swept across the whole pre-registered grid, the best τ on
+* **The threshold is not the problem.** Swept across the whole pre-specified grid, the best τ on
   Test A scores 35.9% — which is just always-strong. **No threshold recovers the result.**
 * **Removing the scorer makes it worse**, not better: −9.8 points on Test A, −10.8 on Test B — so
   dropping it is not a repair. **It is not evidence that the signals work out of domain either, and
   an earlier version of this bullet said it was.** The two policies escalate 20.1% and 89.7% of Test
   A runs, and against random escalation **matched to its own rate** the frozen policy clears the
-  control at **0 of the 101** pre-registered τ values on Test A (33.7% against 34.6% [32.6, 37.0] at
+  control at **0 of the 101** pre-specified τ values on Test A (33.7% against 34.6% [32.6, 37.0] at
   τ = 0.80, p = 0.859) and at **71 of 101** on Test B (90.0% against 76.7% [72.5, 80.8], +13.3
   points). +8.7 of those 9.8 points are what the rate alone buys; held to the same 37 escalations
   the two policies score **identically** on Test A (23.9% each, +0.0 [−2.2, +2.2]), both *below*
@@ -250,7 +257,7 @@ revises nothing. Source: `reports/m4_exploratory.md`.
   are **not** a performance claim; scorer v1 is unchanged and still the only scorer in the pipeline.
 * **There is nowhere clean to test the fix yet.** TraceElephant, the obvious fresh natural-failure
   benchmark, reuses **135 of its 220 questions verbatim from Who&When**, leaving 41 fresh
-  question-answering traces - too few for a pre-registered headline
+  question-answering traces - too few for a pre-specified headline
   (`reports/traceelephant_check.md`).
 
 ![Where the guilty step falls, in domain against out of domain](reports/figures/f2_label_position.png)
@@ -368,7 +375,7 @@ construction, and its Δ of **−7.0 [−16.0, +2.0]** fails the project's own n
 master specification's success criterion — most accurate τ at ≤ 50% of always-strong cost, required
 to beat the random control — selects the cascade at τ = 0.80 instead. **DEC-082 resolved the
 conflict in favour of the master specification, before any test label was read, and nothing was
-refitted:** both points were already on the pre-registered τ grid. Both rules and both policies are
+refitted:** both points were already on the pre-specified τ grid. Both rules and both policies are
 reported in `reports/escalation_thresholds.json` and in the paper's §9.
 
 ## Research integrity

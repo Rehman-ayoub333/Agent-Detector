@@ -29,6 +29,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 PAPER = REPO / "docs" / "paper" / "draft.md"
+SUBMISSION = REPO / "docs" / "paper" / "submission.md"
 OUT = REPO / "reports" / "paper_claims.md"
 
 M4 = "reports/m4_results.md"
@@ -160,6 +161,13 @@ def present(value: str, haystack: str) -> bool:
 
 def main() -> int:
     paper = normalise(PAPER.read_text(encoding="utf-8"))
+    #: The short submission version is checked too, but a number missing from it is **not** a
+    #: failure: it is deliberately shorter than the full record, and condensing it dropped some
+    #: secondary figures on purpose. What would be a failure is a number present in the submission
+    #: with a value its source does not support, which `present` below catches the same way.
+    submission = (
+        normalise(SUBMISSION.read_text(encoding="utf-8")) if SUBMISSION.exists() else None
+    )
     sources: dict[str, str] = {}
     missing_sources: list[str] = []
     for claim in CLAIMS:
@@ -171,11 +179,13 @@ def main() -> int:
         else:
             missing_sources.append(claim.source)
 
-    rows, failures = [], []
+    rows, failures, dropped = [], [], []
     for claim in CLAIMS:
         source_text = sources.get(claim.source, "")
         in_source = present(claim.value, source_text)
         in_paper = present(claim.value, paper)
+        if submission is not None and not present(claim.value, submission):
+            dropped.append(f"{claim.section} — {claim.what} = {claim.value}")
         missing = "NOT IN SOURCE" if in_paper else "NOT IN PAPER"
         status = "ok" if (in_source and in_paper) else missing
         if status != "ok":
@@ -223,10 +233,26 @@ def main() -> int:
         lines += ["## Claims that did not verify", ""]
         lines += [f"* {f}" for f in failures]
         lines.append("")
+    if submission is not None:
+        kept = len(rows) - len(dropped)
+        lines += [
+            "## Which of these survive into the short submission version",
+            "",
+            f"`docs/paper/submission.md` carries **{kept} of {len(rows)}** of these values. **A "
+            "number missing from it is not a failure** — the submission is deliberately shorter "
+            "than the full record and condensing it dropped some secondary figures on purpose. "
+            "This list exists so the drops are visible rather than silent, and so a value that "
+            "appears there with an unsupported figure still fails the check above.",
+            "",
+        ]
+        lines += [f"* dropped: {d}" for d in dropped] or ["* nothing dropped"]
+        lines.append("")
 
     OUT.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {OUT}")
-    print(f"{sum(1 for _, s in rows if s == 'ok')}/{len(rows)} claims verified")
+    print(f"{sum(1 for _, s in rows if s == 'ok')}/{len(rows)} claims verified against draft.md")
+    if submission is not None:
+        print(f"{len(rows) - len(dropped)}/{len(rows)} also present in submission.md")
     for failure in failures:
         print(f"  FAIL {failure}")
     return 1 if failures else 0

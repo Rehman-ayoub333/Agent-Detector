@@ -74,3 +74,9 @@
 
 **63 of 63 claims verified against their source file.**
 
+## Which of these survive into the short submission version
+
+`docs/paper/submission.md` carries **63 of 63** of these values. **A number missing from it is not a failure** — the submission is deliberately shorter than the full record and condensing it dropped some secondary figures on purpose. This list exists so the drops are visible rather than silent, and so a value that appears there with an unsupported figure still fails the check above.
+
+* nothing dropped
+

@@ -2,7 +2,7 @@
 
 *Anonymous submission.*
 
-> **AI-use disclosure.** **[REHMAN TO CONFIRM]** AI assistants were used substantially in
+> **AI-use disclosure.** **[AUTHOR TO CONFIRM]** AI assistants were used substantially in
 > producing this work: they wrote and reviewed code, ran and interpreted analyses, and drafted and
 > revised the text of this paper, including sections that state and qualify its results. All
 > experiments, numbers and decisions were reviewed by the author, who is responsible for the
@@ -13,22 +13,22 @@
 ## Abstract
 
 Attributing a multi-agent LLM failure to an agent and a step is worth paying for and worth not
-overpaying for. We ask when a cheap model is enough, and answer with a pre-registered escalation
-policy: a step scorer produces per-run signals, a logistic model turns them into the predicted
-probability that a cheap model's diagnosis is step-exact correct, and a run escalates to a strong
-model when that probability falls below a threshold. Signals, coefficients, threshold and prompt
-were frozen before any test label was read. The policy then wins in distribution and fails out of
-it, and we report both with equal weight. On a held-out split of
-the benchmark family it was calibrated on (n = 120) it reaches **90.0%** step-exact accuracy
-against **79.2%** for always calling the strong model, at **38%** of the cost. On a different
-failure benchmark (n = 184) it escalates **90%** of runs, costs **103%** of always-strong, scores
-2.2 points below it, and beats a rate-matched random control at **none** of the 101 pre-registered
-thresholds — against 71 of 101 in distribution. The cause is not the threshold: the scorer it
-escalates on collapses from 96% to 35% recall@3, and its confidence inverts on the one target that
-makes escalation worth anything. **A cost-aware router is as portable as the signal it escalates
-on.**
+overpaying for. We ask when a cheap model is enough, and answer with a pre-specified escalation
+policy: a logistic model over step-scorer signals predicts whether a cheap model's diagnosis is
+step-exact correct, and a run escalates when that probability falls below a threshold. Signals,
+coefficients, threshold and prompt were frozen before any test label was read.
+It wins in distribution and fails out of it, and we report both equally. On a held-out split of its
+own calibration family (n = 120) it reaches **90.0%** step-exact accuracy against **79.2%** for
+always calling the strong model, at **38%** of its cost. On a different
+failure benchmark (n = 184) it escalates **90%** of runs, costs **103%** of always-strong and scores
+2.2 points below it. **Post-hoc**, it beats a rate-matched random control at **none** of the 101
+pre-specified thresholds, against 71 of 101 in distribution, and its confidence inverts on the one
+target that makes escalation worth anything. The cause is not the threshold but **the escalation
+signals as a group**: the step scorer five of the nine depend on collapses from 96% to 35%
+recall@3, and dropping the scorer signals does not help. **A cost-aware router is as portable as
+the signals it escalates on.**
 
-*(218 words)*
+*(220 words)*
 
 ---
 
@@ -60,7 +60,7 @@ result most relevant to us — a classifier right on 65.7% of *injected* failure
 
 ### 1.1 What we did and what we found
 
-We pre-registered an escalation policy — signals, coefficients, threshold and prompt frozen and
+We pre-specified an escalation policy — signals, coefficients, threshold and prompt frozen and
 tagged before any test label was read — and evaluated it on two test sets: a held-out split of the
 benchmark family it was calibrated on (we call this **in-domain**, n = 120), and a *different*
 failure-attribution benchmark whose failures occur naturally rather than being injected
@@ -70,9 +70,24 @@ confidence interval on the difference above −5 points.
 
 **In distribution it works well enough to matter; out of distribution the identical frozen policy
 fails its own criterion, in the most expensive direction.** §4.3 gives both results side by side.
-The cause is not the threshold — no value on the pre-registered grid recovers the result — but the
-signal: the step scorer the policy escalates on collapses from 96% recall@3 in domain to 35% out of
-it.
+
+**What "pre-specified" means here, stated once because it bounds every claim in this paper.** The
+analysis plan, the success criterion, the statistics protocol and the operating-point rule were
+fixed in our own **version-controlled decision log** and dated in its history before any test label
+was read. **They were not lodged with an external registry**, so a reader is being asked to trust a
+repository's commit history rather than a third party's timestamp. We write **pre-specified** rather
+than *pre-specified* throughout for that reason, and Appendix A records every point at which the
+plan was amended.
+
+**The cause is not the threshold** — no value on the pre-specified grid recovers the result — **but
+the escalation signals as a group.** Post-hoc (§5), the policy beats a rate-matched random control
+at **none** of the 101 thresholds out of domain against 71 of 101 in domain, and its confidence
+**inverts** on the target that decides whether escalating pays. **The one component whose collapse
+we actually measured is the step scorer**, which falls from 96% recall@3 in domain to 35% out of it
+and which five of the nine signals depend on. **But that does not make it the cause**: a policy
+built only from the four signals that never touch the scorer *also* fails to beat its rate-matched
+control out of domain (23.9% against 25.9%), so the honest statement is that the signal set did not
+transfer, with the scorer the part of it we can put a number on.
 
 We think the negative half is the more useful half, and we have tried to report it as carefully as
 the positive one. **A cost-aware router is a claim about which runs are hard, and that claim is
@@ -82,16 +97,16 @@ paid more than the model we were trying to avoid, and reported non-inferiority w
 
 ### 1.2 Contributions
 
-1. **A cost-aware escalation study for failure attribution, pre-registered and reported both
+1. **A cost-aware escalation study for failure attribution, pre-specified and reported both
    ways** — the full cost–accuracy curve rather than one point, with the success criterion fixed
    before the test data was seen. The policy passes in distribution and fails out of it, and both
    verdicts come from the same frozen artefact.
-2. **Evidence that an escalation policy inherits the distribution shift of its signal.** Accuracy,
+2. **Evidence that an escalation policy inherits the distribution shift of its signals.** Accuracy,
    escalation rate and *cost* all move the wrong way out of domain, invisibly if the policy is only
-   validated where it was fitted, and we trace it to a measurable collapse in one upstream
-   component rather than to the threshold. Practically: **a cost-aware router must report cost on
-   the target distribution**, because the escalation rate is what produces the saving and shift
-   destroys the escalation rate first.
+   validated where it was fitted, and the failure is in the signals rather than in the threshold —
+   no threshold on the grid recovers it, and dropping the scorer-derived signals does not either.
+   Practically: **a cost-aware router must report cost on the target distribution**, because the
+   escalation rate is what produces the saving and shift destroys the escalation rate first.
 3. **A free step scorer, honestly audited** against position rules, a length-only ablation, a
    text-free ablation and a TF-IDF probe — reporting that **the probe beats it** in domain and that
    **a trivial first-step rule beats it** out of domain.
@@ -210,7 +225,7 @@ operating point is the **most accurate threshold costing at most 50% of always-s
 beats a rate-matched random escalation control**, and it is then **frozen and applied unchanged**.
 The frozen point is the **post-call cascade at a threshold of 0.80**.
 
-> **This selection rule is an amendment to the pre-registered design, disclosed in full in
+> **This selection rule is an amendment to the pre-specified design, disclosed in full in
 > Appendix A.1, together with two other protocol deviations.** The amendment was recorded before
 > any test label was read, nothing was refitted, and both rules' selected operating points are
 > reported.
@@ -245,7 +260,7 @@ comparison family declared in advance, and the bootstrap of a difference resampl
 the **same** run indices. A run whose label cannot be resolved to a step is excluded from training
 and counted as wrong for every system, so no method can profit from it.
 
-**Pre-registered non-inferiority test.** Fixed before any test data was seen: the policy is
+**Pre-specified non-inferiority test.** Fixed before any test data was seen: the policy is
 non-inferior to always-strong if the lower bound of the 95% interval on the accuracy difference is
 above **−5 points**, at **no more than 50%** of always-strong's cost. At n = 184 only differences of
 roughly 6–11 points are detectable, which is precisely why the margin, the test and the correction
@@ -353,7 +368,7 @@ threshold.
 | non-inferior (lower bound > −5)? | yes | yes |
 | beats rate-matched random? | **yes**, 90.0% vs 76.7% [72.5, 80.8] | **no**, 33.7% vs 34.6% [32.6, 37.0] |
 | oracle | 91.7% [86.7, 95.8] at 24% | 41.8% [34.8, 49.5] at 77% |
-| **pre-registered criterion** | **PASS** | **FAIL** |
+| **pre-specified criterion** | **PASS** | **FAIL** |
 
 **In domain the policy does what the method was designed to do.** It is **10.8 points more accurate
 than always-strong** — not merely non-inferior — at **38.1% of its cost**, escalating a quarter of
@@ -367,7 +382,7 @@ outright rather than merely approach it.
 The policy escalates **90%** of runs, which makes it **more expensive than always-strong** (103.1%,
 because a cascade pays the cheap call and then the strong one) while scoring 2.2 points *below* it.
 It is technically non-inferior — the lower bound of −4.9 clears the −5 margin — but
-**non-inferiority at 103% of the cost is not a result worth having**, and the pre-registered
+**non-inferiority at 103% of the cost is not a result worth having**, and the pre-specified
 precondition fails too: at a 90% escalation rate a matched random control scores **34.6% [32.6,
 37.0]**, which is *higher* than the policy's 33.7%. **On this set the learned signals carry no
 evidence of working at all.** We report it as a null and do not rescue it with a post-hoc
@@ -415,12 +430,12 @@ is harmless.**
 ## 5. Why it failed out of domain
 
 > **Everything in this section was computed after the test sets were opened and after the headline
-> was known. None of it was pre-registered, none of it revises the policy, the threshold or the
+> was known. None of it was pre-specified, none of it revises the policy, the threshold or the
 > margin, and no number in §4 changes because of it.** It is a diagnosis, not a result.
 
 ### 5.1 The threshold is not the problem
 
-Swept across the whole pre-registered grid, the best threshold out of domain scores **35.9%** — which
+Swept across the whole pre-specified grid, the best threshold out of domain scores **35.9%** — which
 is just always-strong — while accuracy stays nearly flat and cost climbs steeply. **No threshold
 recovers the result**, which is more useful than if some other value had worked: the problem is the
 signal, not where the line was drawn. In domain the same sweep has a broad plateau and the frozen
@@ -432,7 +447,7 @@ entire out-of-domain distribution, which is exactly why 90% of those runs escala
 in-domain runs do. **A threshold calibrated where the model is usually confident becomes an
 escalate-everything rule where it is usually not.**
 
-### 5.2 The upstream cause is a shift in where failures occur
+### 5.2 One upstream shift we can measure: where failures occur
 
 The guilty step falls in the **last third** of the log for **69.7%** of validation runs, 61.0% of
 calibration runs and 66.7% of the in-domain test set — but out of domain **45.3%** of guilty steps
@@ -440,7 +455,9 @@ are in the **first** third and only 23.8% in the last. The median relative posit
 domain against 0.400 out of it, and the out-of-domain logs are longer (median 10 steps against 6;
 90th percentile 65 against 11–12). For a ranker whose features include step position this is close
 to an inversion of the pattern it was fitted to, and it is consistent with the scorer's measured
-collapse and with always-first-step beating it at recall@1.
+collapse and with always-first-step beating it at recall@1. **It explains the scorer's collapse, not
+the policy's failure**: §5.3 shows the four signals that do not touch the scorer fail to transfer
+too, and nothing here measures why.
 
 ### 5.3 Held to the same escalation rate, the policy does not beat chance
 
@@ -454,7 +471,7 @@ domain. It is not.** The two policies escalate **20.1%** and **89.7%** of out-of
 the strong model is 12.5 points more accurate than the cheap one there, so the higher-escalating
 policy wins whether or not any individual escalation decision is informative.
 
-We therefore repeated the rate-matched random control at **every** one of the 101 pre-registered
+We therefore repeated the rate-matched random control at **every** one of the 101 pre-specified
 thresholds rather than at the frozen point alone, matching the control to each point's own realised
 rate over 1,000 draws.
 
@@ -470,7 +487,7 @@ rate over 1,000 draws.
 randomisation p-value for the null that this escalation set is no better than a random set of the
 same size.*
 
-**Out of domain the frozen policy clears its matched control at 0 of the 101 thresholds** (0 of the
+**Out of domain the frozen policy clears its matched control at 0 of 101 thresholds** (0 of the
 99 where the comparison is not degenerate by construction), and so does the no-scorer variant:
 **both are at or below chance once the rate is held fixed.** Of the 9.8 points separating them,
 **+8.7 are what moving a purely random rule from 20.1% to 89.7% buys** (25.9% → 34.6%); held to the
@@ -478,6 +495,16 @@ same 37 escalations their accuracy is **identical** (23.9% each, paired **+0.0 [
 below the 25.9% a coin flip returns. **In domain the policy clears its control at 71 of 101
 thresholds** including the frozen one, and beats the no-scorer variant by **+9.2 [+4.2, +14.2]** at a
 matched 28 escalations — so the in-domain win is a win of the *choice* of runs, not of the rate.
+
+**What this settles about the cause, and what it leaves open.** Because the no-scorer variant is
+*also* at or below its matched control out of domain, **the scorer's collapse is not established as
+the cause of the policy's failure.** The four signals that never touch the scorer — the cheap
+model's self-reported confidence, whether it abstained, the run length and the agent count — do not
+transfer either, and we did not measure a transfer figure for any of them. **The claim we can
+support is that the escalation signal set as a whole did not transfer**, and that the step scorer is
+the one component whose collapse we quantified (96.0% → 35.4% recall@3, §4.4). Attributing the
+failure to the scorer alone would be the same mistake this section was written to correct: reading
+one measured component as the explanation for an outcome several unmeasured ones also fit.
 
 ### 5.4 The confidence is inverted on the target that matters
 
@@ -566,11 +593,15 @@ roughly a quarter of runs unanswerable by either model.
 **1. The headline result does not transfer, and this is the central limitation.** Everything we
 claim about cost saving is an **in-distribution** claim. We do not know whether the in-domain win
 would survive on a third benchmark; we know only that it did not survive the one move we could
-test. §5 traces the mechanism post-hoc, but a mechanism is not a remedy. **A cost-aware escalation
-policy is only as portable as the signal it escalates on, and ours was not portable.** The obvious
+test. §5 diagnoses it post-hoc, but a diagnosis is not a remedy — and the diagnosis is **partial**:
+we established that the signal set as a whole did not transfer and measured the collapse of one
+component of it, the step scorer, but a policy stripped of every scorer-derived signal fails out of
+domain too, so **we cannot say which part of the signal set is responsible.** **A cost-aware
+escalation policy is only as portable as the signals it escalates on, and ours were not
+portable.** The obvious
 next study — fitting the policy on a calibration set drawn from both sources and freezing it
-again — is new work with a new pre-registration, and we deliberately did not do it: the threshold
-cannot be refitted after the test sets have been read without destroying the pre-registration that
+again — is new work with a new pre-specification, and we deliberately did not do it: the threshold
+cannot be refitted after the test sets have been read without destroying the pre-specification that
 makes the rest of this paper checkable.
 
 **That study currently has nowhere clean to be run.** We checked the three published
@@ -597,7 +628,7 @@ that when we designed the comparison.** The always-strong baseline every non-inf
 measured against is capped at roughly 65.7% there (§5.6) — though that ceiling was not what limited
 it, since the same model given the full log reaches only 38.0%. We report the set as it stands
 rather than restricting to the answerable subset, because choosing a subset after seeing results is
-exactly what pre-registration exists to prevent — but a reader comparing our numbers with a system
+exactly what pre-specification exists to prevent — but a reader comparing our numbers with a system
 that reads whole logs is not comparing like with like. **A pipeline that filters before diagnosing
 should report this visibility rate as a matter of course, and we did not plan to.**
 
@@ -605,10 +636,20 @@ should report this visibility rate as a matter of course, and we did not plan to
 replayed-and-injected failures is guaranteed to transfer to failures that happen on their own; one
 audit measures exactly this gap at 65.7% against 20.0%.
 
-**3. A label leak, and what it does not excuse.** Up to 8.2 points of the scorer's validation
-recall@1 is attributable to one string, **the LLM arms are affected too** because they are shown
-step content verbatim, and the calibration set's cleanliness is luck of sampling. We did not strip
-the flag (§4.2); the correct fix is outstanding.
+**3. A label leak, and what it does and does not do.** Three statements, each matched to what we
+measured (§4.2). **(a) It did not inflate our scorer's recall.** Removing the flagged runs moves the
+scorer **up 1.8 points**, so it gained nothing from the marker; the **+8.2 points** figure is what a
+*detector that greps for the string* gains over the position prior, and is a measure of that oracle,
+not of our numbers. **(b) The LLM arms see the marker too**, because they are shown step content
+verbatim — so a cheap- or strong-model answer on an affected **validation** run may be a read rather
+than a diagnosis. **No test-set number is affected: both test sets, the calibration set and the
+prompt-development set carry zero flagged runs, and by construction rather than by luck** — the two
+frameworks that leak are entirely single-agent, so they are structurally excluded from every
+multi-agent sample. **(c) The residual risk is in training, not evaluation.** The two columns of
+§4.1 split the *evaluation* set; the scorer and the probe were both **fitted** on data containing
+the marker, and refitting them on a leak-free training split is the natural follow-up and is **not**
+done here. We did not strip the flag, because doing so would alter the text a frozen prompt renders
+and invalidate completed, paid-for runs.
 
 **4. Length and position artefacts, and nameable surface cues.** A length-only model reaches 62.8%
 recall@1 and position alone 36.3%, so **most of what the scorer knows is trace shape** — the
@@ -677,18 +718,22 @@ technicality while delivering no saving whatever — a reminder that **non-infer
 result: a cost-aware method must clear a cost bar too**, and ours was written in precisely so that
 this case could not be reported as a success.
 
-**The mechanism matters more than either number.** The scorer collapses from 96.0% to 35.4%
-recall@3, the policy's confidence falls from a median of 0.925 to 0.389, and the frozen threshold
-ends up above almost the entire out-of-domain distribution. No threshold recovers it, and the
-sharpest version is an AUROC: on the only target that decides whether escalating pays, the
-confidence is **inverted** out of domain, so the policy escalates the runs least likely to benefit.
-Dropping the scorer signals does not repair this — accuracy falls further — but neither does that
-make them informative: held to the same escalation rate, the two policies are indistinguishable and
-both sit below chance. **An escalation policy is a claim about which runs are hard, and it is
-exactly as portable as the signal behind that claim.** The consequence is narrow enough to act on:
-validate a router on the target distribution, and report its *cost* there too, because the
-escalation rate is what produces the saving and shift destroys the escalation rate before it touches
-accuracy.
+**The diagnosis matters more than either number, and it is post-hoc.** Everything in this paragraph
+was computed after the test sets were opened; none of it was pre-specified and none of it revises a
+number above. The scorer collapses from 96.0% to 35.4% recall@3, the policy's confidence falls from
+a median of 0.925 to 0.389, and the frozen threshold ends up above almost the entire out-of-domain
+distribution. No threshold recovers the result; **the policy clears a rate-matched random control at
+0 of the 101 thresholds out of domain against 71 of 101 in domain**; and the sharpest version is an
+AUROC — on the only target that decides whether escalating pays, the confidence is **inverted** out
+of domain, so the policy escalates the runs least likely to benefit. **We stop short of naming the
+scorer as the cause.** Dropping the scorer-derived signals does not repair the failure, and it does
+not make them informative either: held to the same escalation rate the two policies are
+indistinguishable and both sit below chance, so **what we can show is that the signal set as a
+whole did not transfer**, with the scorer the one part of it whose collapse we measured. **An
+escalation policy is a claim about which runs are hard, and it is exactly as portable as the signals
+behind that claim.** The consequence is narrow enough to act on: validate a router on the target
+distribution, and report its *cost* there too, because the escalation rate is what produces the
+saving and shift destroys the escalation rate before it touches accuracy.
 
 **Three findings along the way carry forward independently.** A **label leak**: the literal string
 `'is_injected': True` inside the step text of 9.6% of our training split and 8.2% of validation,
@@ -699,9 +744,9 @@ benchmark family call for. And **trimming is not free**: the 9 out-of-domain pro
 provider's cap scored 0 of 9.
 
 **What we deliberately did not do.** The obvious next study fits the policy on a calibration set
-drawn from *both* sources and freezes it again; that is new work with a new pre-registration. We did
+drawn from *both* sources and freezes it again; that is new work with a new pre-specification. We did
 **not** refit the threshold after reading the test sets, because doing so would have converted every
-pre-registration claim here into a story about what we found afterwards — and the value of the
+pre-specification claim here into a story about what we found afterwards — and the value of the
 negative half rests entirely on it having been impossible to tune away.
 
 ---
@@ -710,7 +755,7 @@ negative half rests entirely on it having been impossible to tune away.
 
 ## A. Protocol deviations, disclosed in full
 
-**Every deviation from our own pre-registered protocol is listed here. The main text points to this
+**Every deviation from our own pre-specified protocol is listed here. The main text points to this
 appendix from §2.6 and from limitation 7.** Each entry states what the rule was, what was done
 instead, when, why, and the objection against it.
 
@@ -727,11 +772,11 @@ cheap model alone scores **75.0%**. The cheapest qualifying threshold is therefo
 escalates nothing. That point is not an escalation policy at all — it is identical to the
 always-cheap baseline — it makes the rate-matched random control identical to the policy by
 construction at a 0% rate, and its difference against always-strong is **−7.0 points [−16.0, +2.0]**,
-a lower bound far below our own −5-point margin. The same pre-registered grid already contained a
+a lower bound far below our own −5-point margin. The same pre-specified grid already contained a
 passing point: the post-call cascade at **0.80**, scoring **87.0%** at **43%** of always-strong cost
 with a difference of **+5.0 [+0.0, +10.0]**.
 
-We resolved the conflict in favour of the master specification and **pre-registered the amendment
+We resolved the conflict in favour of the master specification and **pre-specified the amendment
 before freezing**: the operating point is the most accurate threshold at ≤ 50% of always-strong cost
 that also beats the rate-matched random control, and **if none qualifies, nothing is frozen** — the
 rule has no "pick something anyway" fallback. Three things make this a disclosure rather than a
@@ -747,7 +792,7 @@ result-driven choice, and a reader should check all three:
    so it is recoverable from the paper itself.
 
 **The objection, stated plainly: a selection rule changed after seeing calibration numbers is a
-weaker pre-registration than one never changed at all**, and the reason it was changed is that the
+weaker pre-specification than one never changed at all**, and the reason it was changed is that the
 original rule's choice failed the project's own definition of success on data the policy was fitted
 on.
 
@@ -795,7 +840,7 @@ cannot.** What limits the damage is that the amended quantity provably cannot mo
 test label had been read when it was amended, and that the two tags let a reader verify both claims
 rather than take them on trust.
 
-### A.4 What was pre-registered, and where
+### A.4 What was pre-specified, and where
 
 The statistics protocol, the non-inferiority margin, the operating-point rule (as amended by A.1,
 before any test label was read) and the decision to withhold all test-set metrics until after the
@@ -955,8 +1000,8 @@ and were reported as *no evidence that the signals work*.
 
 ## F. The threshold sweep on both test sets
 
-Every tenth threshold on the pre-registered grid. **The sweep is exploratory; the single point at
-0.80 is the pre-registered result, and no other point on this curve may be quoted as one.**
+Every tenth threshold on the pre-specified grid. **The sweep is exploratory; the single point at
+0.80 is the pre-specified result, and no other point on this curve may be quoted as one.**
 
 | threshold | out-of-domain accuracy | out escalation | out \$/run | in-domain accuracy | in escalation | in \$/run |
 |---:|---:|---:|---:|---:|---:|---:|

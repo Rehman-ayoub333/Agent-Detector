@@ -30,7 +30,7 @@ draft gate. **Status: draft. Nothing has been submitted.**
 
 When an LLM multi-agent system fails, attributing the failure to a step and an agent is useful
 enough to be worth paying for and expensive enough to be worth not overpaying for. We ask when a
-cheap model is enough, and we answer it with a **pre-registered** escalation policy: a step scorer
+cheap model is enough, and we answer it with a **pre-specified** escalation policy: a step scorer
 produces per-run signals, a logistic model turns them into `p̂`, the probability that the cheap
 model's answer is step-exact correct, and a run escalates to the strong model iff `p̂ < τ`. The
 policy, its signals, its coefficients, the threshold τ = 0.80 and the prompt were frozen and tagged
@@ -46,17 +46,19 @@ policy escalates **90%** of runs, costs **103.1%** of always-strong, scores 2.2 
 (**−2.2 [−4.9, +0.0]**, technically non-inferior but at no saving), and does **not** beat the random
 control at that rate.
 
-**The cause is measurable and it is not the threshold.** The frozen scorer's recall@3 falls from
-96.0% on the calibration set to 35.4% out of domain, and five of the nine escalation signals depend
-on that scorer; post-hoc, the guilty step sits in the *last* third of the log for 69.7% of in-domain
-runs but in the *first* third for 45.3% of out-of-domain runs, and the median `p̂` falls from 0.925
-to 0.389, which puts τ above almost the entire out-of-domain distribution. Sweeping τ across the
-whole pre-registered grid, no threshold recovers the result, and at **none** of the 101 thresholds
-does the policy beat random escalation matched to its own rate out of domain, while in domain it
-does so at 71 of them; the AUROC of `p̂` for the target that decides whether escalating pays —
-*strong model right and cheap model wrong* — is 0.091 in domain and **inverted at 0.624** out of
-it, so the policy escalates the runs least likely to benefit. The failure is in the transfer of the
-signal, not in where the threshold was set. We
+**The cause is not the threshold, and everything in this paragraph is post-hoc.** The frozen
+scorer's recall@3 falls from 96.0% on the calibration set to 35.4% out of domain, and five of the
+nine escalation signals depend on that scorer; the guilty step sits in the *last* third of the log
+for 69.7% of in-domain runs but in the *first* third for 45.3% of out-of-domain runs, and the median
+`p̂` falls from 0.925 to 0.389, which puts τ above almost the entire out-of-domain distribution.
+Sweeping τ across the whole pre-specified grid, no threshold recovers the result, and at **none** of
+the 101 thresholds does the policy beat random escalation matched to its own rate out of domain,
+while in domain it does so at 71 of them; the AUROC of `p̂` for the target that decides whether
+escalating pays — *strong model right and cheap model wrong* — is 0.091 in domain and **inverted at
+0.624** out of it, so the policy escalates the runs least likely to benefit. **We stop short of
+naming the scorer as the cause**: a policy built only from the four signals that never touch it
+fails to beat its own rate-matched control too, so what we can show is that **the escalation signal
+set as a whole did not transfer**, with the scorer the one part of it whose collapse we measured. We
 also report the cue-controlled baselines this benchmark family requires, and they are sobering: out
 of domain the frozen scorer's recall@1 (5.5% [2.2, 8.8]) is *below* the trivial always-first-step
 baseline (11.0% [6.6, 16.0]), so our scorer claims hold in domain and do not transfer.
@@ -86,16 +88,30 @@ papers that exist use one judge per run [17, 18] or cascade *stages* rather than
 our knowledge, no published study routes between a cheap and a strong judge for failure
 attribution and reports the result as accuracy per dollar.
 
-**What we found, stated at the top because the shape of it is the point.** We pre-registered such a
+**What we found, stated at the top because the shape of it is the point.** We pre-specified such a
 policy — signals, coefficients, threshold and prompt frozen and tagged before any test label was
 read — and then evaluated it on two test sets: a held-out split of the benchmark family it was
 calibrated on, and a *different* failure-attribution benchmark. **In distribution it works well
 enough to matter: 90.0% step-exact accuracy against 79.2% for always calling the strong model, at
-38% of the cost.** **Out of distribution the identical frozen policy fails its own pre-registered
+38% of the cost.** **Out of distribution the identical frozen policy fails its own pre-specified
 criterion: it escalates 90% of runs, costs 103% of always-strong, and does not beat a random
-escalation control at that rate.** The cause is not the threshold — no value on the pre-registered
-grid recovers the result — but the signal: the step scorer the policy escalates on collapses from
-96% recall@3 in domain to 35% out of it, and `p̂` collapses with it.
+escalation control at that rate.** The cause is not the threshold — no value on the pre-specified
+grid recovers the result — but **the escalation signals as a group**. Post-hoc (§5.7), the policy
+beats a rate-matched random control at **none** of the 101 thresholds out of domain against 71 of
+101 in domain, and its `p̂` inverts on the target that decides whether escalating pays. **The one
+component whose collapse we measured is the step scorer** — 96% recall@3 in domain to 35% out of it,
+and five of the nine signals depend on it — **but that does not make it the cause**: a policy built
+only from the four signals that never touch the scorer *also* fails to beat its rate-matched control
+out of domain (23.9% against 25.9%). The claim we can support is that **the signal set as a whole
+did not transfer**, with the scorer the part of it we can put a number on.
+
+> **What "pre-specified" means here, and what it does not.** The analysis plan, the success
+> criterion, the statistics protocol and the operating-point rule were fixed in **our own
+> version-controlled decision log** (`docs/decisions.md`) and dated in its git history before any
+> test label was read. **They were not lodged with an external registry**, so a reader is being
+> asked to trust a repository's commit history rather than a third party's timestamp. We write
+> **pre-specified** rather than *pre-registered* throughout for that reason, and §9 records every
+> point at which the plan was amended.
 
 We think the negative half is the more useful half, and we have tried to report it as carefully as
 the positive one. A cost-aware router is a *claim about which runs are hard*, and that claim is
@@ -121,7 +137,7 @@ attribution.* Three further weaknesses in current evaluation shape our design:
 
 ### 1.2 Contributions
 
-1. **A cost-aware escalation study for failure attribution, pre-registered and reported both ways.**
+1. **A cost-aware escalation study for failure attribution, pre-specified and reported both ways.**
    A learned escalation policy decides, per run, whether to keep a cheap model's diagnosis or pay
    for a strong one. We report the full cost–accuracy curve, not one point, and fix the success
    criterion before seeing the test data: the escalation policy must keep at least 90% of the
@@ -429,12 +445,12 @@ curve point is a re-reading of answers already paid for. The operating point is 
 τ costing at most 50% of always-strong that also beats a random-escalation control at the same
 rate**, and it is then **frozen and applied unchanged** to the test sets.
 
-> **Deviation, disclosed (DEC-082, 22 December 2026).** The pre-registered design named a
+> **Deviation, disclosed (DEC-082, 22 December 2026).** The pre-specified design named a
 > *different* selection rule — the **cheapest** τ whose calibration step accuracy is at least 90%
 > *of* A4's — and on the real calibration data that rule selected **τ = 0.00**, which escalates
 > nothing. The rule above is the project's own success criterion (§4.6) used as the selection rule
 > instead. Both rules, both policies and both selected operating points are reported in §5.4, and
-> §9 states what was changed, when, and why it is still a pre-registration: **the decision was made
+> §9 states what was changed, when, and why it is still a pre-specification: **the decision was made
 > before any test label was read**. Nothing was refitted.
 
 Four reference policies bracket the result (§4.4): always-cheap, always-strong, an **oracle**
@@ -532,7 +548,7 @@ The analysis is implemented and unit-tested on synthetic data **before** the tes
 family are fixed in code rather than in prose. `agentdoctor analysis --dry` reports which inputs
 are present without reading a label.
 
-### 4.6 Pre-registered non-inferiority test
+### 4.6 Pre-specified non-inferiority test
 
 Fixed before any test data was seen: the escalation policy is **non-inferior** to always-strong
 if the **lower bound of the 95% CI on Δ (policy − strong) step accuracy is above −5 points** on the
@@ -722,7 +738,7 @@ before any metric was computed; the escalation policy was frozen the day before
 (`policy-freeze-v1`, post-call cascade, **τ = 0.80**). The policy is **applied, not refitted**:
 `p̂ = σ(intercept + Σ coefᵢ·xᵢ)` from the coefficients pinned in the freeze, escalating iff
 `p̂ < τ`. Source for every number in this subsection: `reports/m4_results.md`.
-**Status: test set, frozen policy, pre-registered analysis. Nothing was changed after seeing it.**
+**Status: test set, frozen policy, pre-specified analysis. Nothing was changed after seeing it.**
 
 **The result is split between the two test sets, and we report it that way.**
 
@@ -738,7 +754,7 @@ before any metric was computed; the escalation policy was frozen the day before
 | non-inferior (lower bound > −5)? | yes | yes |
 | beats random escalation at the same rate? | **yes**, 90.0% against 76.7% [72.5, 80.8] | **no**, 33.7% against 34.6% [32.6, 37.0] |
 | oracle | 91.7% [86.7, 95.8] at 24% | 41.8% [34.8, 49.5] at 77% |
-| **pre-registered criterion (§4.6)** | **PASS** | **FAIL (non-inferior)** |
+| **pre-specified criterion (§4.6)** | **PASS** | **FAIL (non-inferior)** |
 
 The cost–accuracy curve for both sets, with this operating point circled, is **Figure 1** in §5.7.
 
@@ -829,15 +845,15 @@ that trimming is harmless. The earlier draft expected 20% of Test A to be trimme
 the frozen cap produced; the subset is therefore smaller than planned *and* worse than planned.
 
 
-### 5.7 Why it failed out of domain (**post-hoc, exploratory, not pre-registered**)
+### 5.7 Why it failed out of domain (**post-hoc, exploratory, not pre-specified**)
 
 > **Everything in this subsection was computed after the test sets were opened and after the
-> headline was known.** None of it was pre-registered, none of it revises the policy, τ, the margin
+> headline was known.** None of it was pre-specified, none of it revises the policy, τ, the margin
 > or any baseline, and none of it is offered as a result. It is offered as *diagnosis*: §5.4
 > establishes that the frozen policy failed out of domain, and a reader is entitled to ask why.
 > Source: `reports/m4_exploratory.md`.
 
-**The threshold is not the problem.** Sweeping τ across the whole pre-registered grid (0.00 to 1.00
+**The threshold is not the problem.** Sweeping τ across the whole pre-specified grid (0.00 to 1.00
 in steps of 0.01) on Test A, the best attainable accuracy is **35.9% at τ = 0.93** — which is simply
 always-strong, reached by escalating everything. Accuracy is near-flat across the grid while cost
 climbs steeply (F1, left panel). **No choice of threshold recovers the result**, which is more
@@ -875,7 +891,7 @@ escalation decision is informative.
 
 **Held to the same escalation rate, the frozen policy does not beat chance on Test A at any
 threshold on the grid.** We therefore repeated §4.6's random-escalation control at **every** one of
-the 101 pre-registered τ values rather than at the frozen point alone, matching the control to each
+the 101 pre-specified τ values rather than at the frozen point alone, matching the control to each
 point's own realised rate over 1,000 draws (`reports/m4_exploratory.md` §(g)).
 
 | set | policy | τ | escalation rate | routed accuracy | random at the same rate | difference | p |
@@ -988,7 +1004,7 @@ reported here replay the frozen scorer instead.)
 
 **Figure 1 (F1).** Cost against step-exact accuracy on both test sets, with the frozen operating
 point circled, both single-model baselines and the oracle ceiling. The τ sweep shown is exploratory;
-the circled point is the pre-registered result.
+the circled point is the pre-specified result.
 
 ![F1 — cost against accuracy on both test sets](../../reports/figures/f1_cost_accuracy.png)
 
@@ -1064,22 +1080,24 @@ input.**
 ## 7. Limitations
 
 **1. The headline result does not transfer, and this is the central limitation of the work.** The
-frozen policy passes its pre-registered criterion on Test B and fails it on Test A (§5.4). Out of
+frozen policy passes its pre-specified criterion on Test B and fails it on Test A (§5.4). Out of
 domain it escalates 90% of runs, costs **103.1%** of always-strong — more than the model it exists
 to avoid — and does not beat a random escalation control at that rate, nor, post-hoc, at any of the
-other 100 thresholds on the pre-registered grid (§5.7). Everything we claim about
+other 100 thresholds on the pre-specified grid (§5.7). Everything we claim about
 cost saving is therefore an **in-distribution** claim. We do not know, and this study cannot tell
 you, whether the in-domain win would survive on a third benchmark; we know only that it did not
 survive the one move we were able to test. §5.7 traces the mechanism post-hoc (the scorer's
 recall@3 falls from 96.0% to 35.4%, the median `p̂` from 0.925 to 0.389, no threshold on the
-pre-registered grid recovers the result, and the AUROC of `p̂` for *strong right and cheap wrong*
+pre-specified grid recovers the result, and the AUROC of `p̂` for *strong right and cheap wrong*
 is inverted out of domain at 0.624 [0.527, 0.721] where below 0.5 is the useful direction), but a
-mechanism is not a remedy. **The honest summary is
+mechanism is not a remedy — and the diagnosis is **partial**: a policy stripped of every
+scorer-derived signal fails out of domain too, so we established that the signal set as a whole did
+not transfer without establishing **which part of it** is responsible. **The honest summary is
 that a cost-aware escalation policy is only as portable as the signal it escalates on, and ours was
 not portable.** The obvious next study — fitting the policy on a calibration set drawn from both
-sources and freezing it again — is new work with a new pre-registration, not a repair of this one,
+sources and freezing it again — is new work with a new pre-specification, not a repair of this one,
 and we deliberately did not do it here: τ cannot be refitted after the test sets have been read
-without destroying the pre-registration that makes the rest of this paper checkable. **Exploratory
+without destroying the pre-specification that makes the rest of this paper checkable. **Exploratory
 evidence suggests that study would be worth running** (§5.7: a scorer cross-validated on natural
 failures reaches 30.7% recall@1 where the frozen one reaches 5.5%), **and that it currently has
 nowhere clean to be tested.** We checked the three published natural-failure benchmarks available
@@ -1088,7 +1106,7 @@ to us, on metadata alone and without scoring anything, and none of them clears e
 
 * **TraceElephant** has the right label shape — a responsible agent and an integer decisive step —
   and the wrong questions: **135 of its 220 traces reuse a Who&When question verbatim**, leaving 41
-  non-overlapping question-answering traces, too few to carry a pre-registered headline.
+  non-overlapping question-answering traces, too few to carry a pre-specified headline.
 * **SymFail** (536 human-annotated trajectories over AG2, CrewAI and Magentic-One, CC BY 4.0 on its
   annotations) is the closest: its WebArena-Verified Hard half, **462 trajectories, has zero
   question overlap with either of our sets**. But **31 of the 33 AssistantBench dev questions it
@@ -1122,7 +1140,7 @@ the **full** log reaches only 38.0%, a paired 2.2 points better with an interval
 (§5.7) — so the honest statement is that the filter is a real design weakness whose measured cost
 on this set is small, not an explanation of the result.
 We report Test A results as they stand rather than restricting to the answerable subset, because
-choosing a subset after seeing the results is exactly the move the pre-registration exists to
+choosing a subset after seeing the results is exactly the move the pre-specification exists to
 prevent — but a reader comparing our Test A numbers with a system that reads whole logs is not
 comparing like with like. A pipeline that filters before diagnosing should report this visibility
 rate as a matter of course, and we did not plan to.
@@ -1133,14 +1151,23 @@ on their own. [21] measures this directly: a classifier right on 65.7% of inject
 right on only 20.0% of natural ones. This is why Who&When is held back untouched, and why every
 number in §5.1 is labelled in-domain.
 
-**3. A label leak, and what it does not excuse.** §5.2 found `'is_injected': True` inside the step
-text on 8.2% of validation runs, always on the labelled step. Three things follow. (a) Up to 8.2
-points of the scorer's validation recall@1 is attributable to one string. (b) **The LLM arms are
-affected too**, because they are shown step content verbatim: a cheap-arm or strong-arm answer on
-an affected run may be a read rather than a diagnosis. (c) The calibration set is clean (0 of 100), which
-is luck of sampling, not a property of that set. We did not strip the flag, because doing so would
-change the text a frozen prompt renders and invalidate completed, paid-for runs; the correct fix
-and the decision about it are outstanding.
+**3. A label leak, and what it does and does not do.** §5.2 found `'is_injected': True` inside the
+step text on 8.2% of validation runs, always on the labelled step. Three things follow, each matched
+to what §5.1 and §5.2 actually measured. **(a) It did not inflate our scorer's recall.** Removing the
+flagged runs moves the frozen scorer **up 1.8 points** (84.6 → 86.4), so it gained nothing from the
+marker; the **+8.2 points** figure is what a *detector that greps for the string* gains over B0, and
+is a measure of that oracle rather than of our numbers. An earlier draft of this limitation called
+those 8.2 points "attributable" to the scorer, which the leak-free column contradicts. **(b) The LLM
+arms see the marker too**, because they are shown step content verbatim, so a cheap-arm or
+strong-arm answer on an affected **validation** run may be a read rather than a diagnosis — but no
+test-set number is affected, because **Test A, Test B, the calibration set and prompt-dev all carry
+0 flagged runs, by construction rather than by luck** (§5.2: the two leaking frameworks are entirely
+single-agent, so they are structurally excluded from every multi-agent sample). **(c) The residual
+risk is in training, not evaluation.** DEC-072's two columns split the *evaluation* set; the scorer
+and the TF-IDF probe were both **fitted** on data containing the marker, and refitting them on a
+leak-free train split is the natural follow-up and is **not** done here. We did not strip the flag,
+because doing so would change the text a frozen prompt renders and invalidate completed, paid-for
+runs.
 
 **4. Length and position artefacts.** A length-only model reaches 62.8% recall@1 and 81.7% at the
 production width, 21.8 and 13.0 points behind the full scorer. Position alone (always-last) reaches
@@ -1242,7 +1269,7 @@ model, at **38.1%** of its cost — more accurate *and* cheaper, beating a match
 control by 13.3 points. Routing between a cheap and a strong judge is therefore a real lever for
 failure attribution, which is what RQ2 asked.
 
-**Out of distribution the same frozen policy failed its own pre-registered criterion, and failed it
+**Out of distribution the same frozen policy failed its own pre-specified criterion, and failed it
 in the most expensive direction.** On a different failure benchmark it escalated 90% of runs, cost
 **103.1%** of always-strong — more than the model it exists to avoid — scored 2.2 points below it,
 and did not beat the random control at that rate. It cleared the non-inferiority margin on a
@@ -1253,10 +1280,13 @@ and ours is written into §4.6 precisely so that this case could not be reported
 **The mechanism matters more than either number.** Post-hoc (§5.7), the step scorer the policy
 escalates on collapses from 96.0% recall@3 on the calibration set to 35.4% out of domain, `p̂`'s
 median falls from 0.925 to 0.389, and the frozen threshold ends up above almost the entire
-out-of-domain distribution. No threshold on the pre-registered grid recovers the result, and at
+out-of-domain distribution. No threshold on the pre-specified grid recovers the result, and at
 **none** of the 101 thresholds does the policy beat random escalation matched to its own rate —
-against 71 of 101 in domain — so the failure is in the *transfer of the evidence*, not in where the
-line was drawn. The sharpest version of it is an AUROC: for the target that decides whether
+against 71 of 101 in domain — so the failure is in the *transfer of the evidence as a whole*, not in
+where the line was drawn. **We stop short of naming the scorer as the cause**: a policy built only
+from the four signals that never touch it fails to beat its own rate-matched control out of domain
+as well (23.9% against 25.9%), so the scorer is the one component whose collapse we measured, not
+the established explanation. The sharpest version of it is an AUROC: for the target that decides whether
 escalating pays at all, *strong model right and cheap model wrong*, `p̂` scores 0.091 in domain and
 **0.624 out of it** where below 0.5 is the informative direction, so out of domain the policy
 systematically escalates the runs least likely to benefit. Dropping the scorer signals does not
@@ -1287,8 +1317,8 @@ Third, **trimming is not free**: the 9 Test A prompts that exceeded the cheap pr
 **What we would do next, and what we deliberately did not do.** The obvious next study fits the
 escalation policy on a calibration set drawn from *both* sources and freezes it again, to test
 whether the transfer failure is a property of this calibration set or of the approach. That is new
-work with a new pre-registration. We did **not** refit τ after reading the test sets, because doing
-so would have converted every pre-registration claim in this paper into a story about what we found
+work with a new pre-specification. We did **not** refit τ after reading the test sets, because doing
+so would have converted every pre-specification claim in this paper into a story about what we found
 afterwards — and the value of the negative half of this result rests entirely on it having been
 impossible to tune away.
 
@@ -1368,11 +1398,11 @@ cheap arm alone scores **75.0%**: the cheapest qualifying τ is therefore **0.00
 nothing. That point is not an escalation policy at all (it is identical to the always-cheap
 baseline), it makes the random-escalation control identical to the policy by construction at a 0%
 rate, and its Δ against always-strong is **−7.0 points [−16.0, +2.0]** — a lower bound far below our
-own −5-point margin. The same pre-registered τ grid already contained a point that passes: the
+own −5-point margin. The same pre-specified τ grid already contained a point that passes: the
 post-call cascade at **τ = 0.80**, scoring **87.0%** at **43%** of always-strong cost with Δ
 **+5.0 [+0.0, +10.0]**.
 
-We resolved the conflict in favour of the master specification and **pre-registered the amendment
+We resolved the conflict in favour of the master specification and **pre-specified the amendment
 before freezing**: the operating point is the most accurate τ at ≤ 50% of always-strong cost that
 also beats the random-escalation control at its own rate, and if no τ qualifies, nothing is frozen.
 Three things make this a disclosure rather than a result-driven choice, and a reader should check
@@ -1384,7 +1414,7 @@ operating points existed on disk in `reports/escalation_thresholds.json` before 
 and (iii) **both rules and both policies are reported** — §5.4 gives the cost–accuracy curve for
 AD-pre and AD-cascade and names what each rule selected, so the result under the superseded rule is
 recoverable from the paper itself. We note the obvious objection plainly: a selection rule changed
-after seeing calibration numbers is a weaker pre-registration than one never changed at all, and
+after seeing calibration numbers is a weaker pre-specification than one never changed at all, and
 the reason it was changed is that the original rule's choice failed the project's own definition of
 success on data the policy was fitted on.
 
@@ -1409,7 +1439,7 @@ amended is weaker than one that cannot. What limits the damage here is that the 
 provably cannot move a result, that no test label had been read when it was amended, and that the
 two tags let a reader verify both claims rather than take them on trust.
 
-**Pre-registration.** The statistics protocol (§4.5), the non-inferiority margin (§4.6), the
+**Pre-specification.** The statistics protocol (§4.5), the non-inferiority margin (§4.6), the
 operating-point rule (§3.6, as amended by DEC-082 above — before any test label was read) and the
 decision to withhold all test-set metrics until after the escalation-policy freeze (DEC-060) were
 all fixed in `docs/decisions.md` before any test set was touched, and each is dated in that file's
