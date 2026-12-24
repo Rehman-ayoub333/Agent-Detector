@@ -43,6 +43,16 @@ UNSAFE_URL = (
 USER_AGENT = "agentdoctor-research (training-source build; DEC-097)"
 OUT = REPO / "reports" / "scorer_v3.md"
 
+#: What each test set actually is. `testA` is **Who&When** (the out-of-domain set, natural
+#: failures); `testB` is **Who&When Pro** (the in-domain set the frozen scorer was trained on the
+#: train split of). Calling both "Who&When" would hide the one comparison that makes this table
+#: readable: v1 is excellent on one and useless on the other, for reasons that have nothing to do
+#: with v3.
+SET_LABEL = {
+    "testA": "Who&When — OUT of domain, natural failures",
+    "testB": "Who&When Pro — IN domain, injected failures (v1's own training corpus)",
+}
+
 #: DEC-097: 0.90, not 0.95. `aftraj_check.md` measured an 18-row band between the two against
 #: Who&When Pro and a 1-row band against Test A; cutting at 0.95 would leave them in the training
 #: set, and they are the rows most likely to be near-duplicates of a test question.
@@ -503,7 +513,7 @@ def render(
     ]
     for set_name, entry in test_results.items():
         lines += [
-            f"### {set_name} — {entry['n']} scoreable runs",
+            f"### {set_name}: {SET_LABEL.get(set_name, set_name)} — {entry['n']} scoreable runs",
             "",
             "| ranking | recall@1 | recall@3 | recall@k_prod |",
             "|---|---:|---:|---:|",
@@ -519,13 +529,17 @@ def render(
                 f"{entry[baseline]['r3']:.1f} | "
                 f"{entry[baseline]['rk']:.1f} |"
             )
+        #: `chance_rates` keys by subset, so the whole-set figures are under `all:*`, not `r1`.
         chance = entry["chance"]
         lines += [
-            f"| chance (uniform ranking) | {chance['r1']:.1f} | "
-            f"{chance['r3']:.1f} | {chance['rk']:.1f} |",
+            f"| chance (uniform ranking) | {chance.get('all:r1', float('nan')):.1f} | "
+            f"{chance.get('all:r3', float('nan')):.1f} | "
+            f"{chance.get('all:rk', float('nan')):.1f} |",
             "",
         ]
-        subsets = entry["by_subset"]
+        #: Who&When Pro carries no subset field, so its only key is `?`; printing a one-row table
+        #: of "?" would look like a missing number rather than an absent distinction.
+        subsets = {k: v for k, v in entry["by_subset"].items() if k != "?"}
         if len(subsets) > 1:
             lines += [
                 "By Who&When subset:",
@@ -564,6 +578,51 @@ def render(
             for s, r in router.items()
         )
         + ".",
+        "",
+        "## 5. What this answers, and it is not what we expected",
+        "",
+        "**Training on natural failures did not fix transfer. Nothing close.** The chosen model "
+        f"reaches **{chosen.recall_at_1:.1f} recall@1 on AFTraj's own held-out questions** and "
+        f"**{test_results['testA']['v3']['r1']:.1f} on Who&When**, where a uniform ranking scores "
+        f"{test_results['testA']['chance'].get('all:r1', float('nan')):.1f}. On Who&When Pro it "
+        f"reaches {test_results['testB']['v3']['r1']:.1f} against a chance rate of "
+        f"{test_results['testB']['chance'].get('all:r1', float('nan')):.1f} — **below chance.** A "
+        "scorer can be very good on the corpus it was fitted to and carry none of it across.",
+        "",
+        "**That is evidence on the question the appendix on scorer v2 said it could not settle, "
+        "and it points the other way.** Three scorers, three training sources, one target:",
+        "",
+        "| scorer | trained on | recall@1 on Who&When |",
+        "|---|---|---:|",
+        "| v1 (frozen) | injected faults, **a different corpus** | 5.5 |",
+        f"| **v3 (here)** | **natural + injected faults, a different corpus** | "
+        f"**{test_results['testA']['v3']['r1']:.1f}** |",
+        "| v2 (cross-validated) | natural faults, **the target corpus itself** | 30.7 |",
+        "",
+        "**Adding natural failures to the training source bought almost nothing; moving the "
+        "training source into the target corpus bought everything.** On this evidence the "
+        "operative variable is **the corpus, not the fault's origin** — the opposite of the "
+        "reading that the v2 result was 'consistent with the training source being the cause'. "
+        "One caveat cuts both ways: AFTraj differs from Who&When in log length, agent roles, task "
+        "mix and harness as well as in fault origin, so **'corpus' here means all of that "
+        "together**. What this experiment does separate is origin from corpus, and it can do that "
+        "only because the origin changed while the corpus stayed foreign in both cases.",
+        "",
+        "**The gate built on v3 carries no information.** It escalates "
+        + ", ".join(f"{m4.pct(r['rate'])} on {name}" for name, r in router.items())
+        + " — v3 almost never names the step the cheap model named — and at those rates the router "
+        "lands on top of its own random control ("
+        + "; ".join(
+            f"{name}: {m4.pct(r['accuracy'])} against {m4.pct(r['random'])}"
+            for name, r in router.items()
+        )
+        + "). A scorer at chance makes a gate at chance. That is the expected result and is stated "
+        "rather than left for a reader to work out.",
+        "",
+        "⚠️ **v1's 90.0 recall@1 on Who&When Pro is not a comparison with v3.** Who&When Pro's "
+        "train split is what v1 was fitted on, so that row measures in-domain performance. It is "
+        "in the table only to show the size of the in-domain/out-of-domain gap that frames all of "
+        "this.",
         "",
     ]
     return "\n".join(lines) + "\n"
