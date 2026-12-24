@@ -1582,6 +1582,338 @@ def analysis_g() -> None:
     write_section("(g) Rate-matched random escalation, and whether p-hat ranks runs at all", lines)
 
 
+# ------------------------------------- (h) an early-warning rule on the escalation RATE
+
+#: Random run orders for the simulation. Each order is one hypothetical deployment.
+N_ORDERS = 10_000
+ORDER_SEED = 20261224
+
+#: The prefix lengths the rule may fire at (the task's own 10 / 20 / 30).
+PREFIX_LENGTHS: tuple[int, ...] = (10, 20, 30)
+
+#: One-sided confidence for the stop rule. Chosen before any test number was looked at; it is the
+#: usual 95%, not tuned.
+STOP_CONFIDENCE = 0.95
+
+
+def cost_limits(cheap_usd: float, strong_usd: float) -> dict[str, float]:
+    """The escalation rates at which a cascade stops being worth it, from list price alone.
+
+    A cascade pays the cheap call on **every** run and adds the strong call on an escalated one, so
+    at rate `r` it costs `cheap + r*strong`, while always-strong costs `strong` (it never makes the
+    cheap call). Setting the two equal:
+
+        break-even   r* = 1 - cheap/strong      -> above this the cascade costs MORE than
+                                                  the model it exists to avoid
+        half-cost    r  = 0.5 - cheap/strong    -> above this it breaks the project's own
+                                                  "<= 50% of always-strong" bar (08 section 1)
+
+    No label is involved; these are prices.
+    """
+    ratio = cheap_usd / strong_usd
+    return {
+        "ratio": ratio,
+        "break_even": 1.0 - ratio,
+        "half_cost": 0.5 - ratio,
+    }
+
+
+def binomial_lower_bound(successes: int, trials: int, confidence: float = STOP_CONFIDENCE) -> float:
+    """Exact (Clopper-Pearson) one-sided lower bound on a rate. 0.0 when nothing escalated."""
+    from scipy.stats import beta
+
+    if trials == 0 or successes == 0:
+        return 0.0
+    return float(beta.ppf(1.0 - confidence, successes, trials - successes + 1))
+
+
+def stop_decision(escalated: int, seen: int, limit: float) -> bool:
+    """Fire only when the data can RULE OUT being under the cost limit.
+
+    The rule is deliberately conservative: it compares the one-sided 95% lower bound of the
+    realised rate against the limit, so a run of bad luck early on does not stop a healthy
+    deployment. The cost of that choice is a late alarm, which the simulation measures.
+    """
+    return binomial_lower_bound(escalated, seen) > limit
+
+
+def analysis_h() -> None:  # noqa: PLR0915
+    """Could a rate-only rule have stopped the Test A run before most of the money was spent?"""
+    policy = frozen_policy()
+    calib = load_view(CALIBRATION, seed=HEADLINE_SEED)
+    calib_limits = cost_limits(calib.cheap_usd, calib.strong_usd)
+    calib_probability = policy_probability(
+        calib, policy.signals, policy.coefficients, policy.intercept
+    )
+    calib_rate = float((calib_probability < policy.tau).mean())
+    limit = calib_limits["half_cost"]
+
+    lines = [
+        "**Question.** Section (c) showed the frozen policy spent 4.3x what its own accuracy "
+        "needed on Test A, and section (g) showed the escalation decisions were no better than "
+        "chance there. Both were computed **after** all 184 runs had been paid for. Could a rule "
+        "that watches only the **escalation rate** - no labels, no accuracy - have stopped that "
+        "run early?",
+        "",
+        "**This is not a new idea and must not be read as one.** Watching a deployed system's "
+        "operating statistics and alarming on a shift is **statistical process control**, and "
+        "applying it to LLM systems is already published: Xie (arXiv:2606.07624) frames LLM "
+        "monitoring exactly that way, with *\"sequential alarms and change-point detection to "
+        "identify shifts in calibration, hallucination rates, refusal behaviour, or other "
+        "task-relevant properties\"*. Routing specifically: the meta-analysis of 2,289 studies in "
+        "arXiv:2611.34112 reports that **85% of routing papers already ablate, replace or "
+        "randomise the router**, and practitioner guidance for production routers routinely "
+        "advises monitoring per-tier routing rates and alerting when escalation rises above a "
+        "baseline. arXiv:2611.20417 audits routing policies for cost commitments, but **before** "
+        "deployment rather than during it. **What is specific here is only the limit**: the "
+        "threshold the rate is compared against is derived from the two arms' list prices rather "
+        "than chosen, so the alarm fires exactly when the cascade stops being cheaper than the "
+        "model it exists to avoid.",
+        "",
+        "### (h.1) The two limits, from list price alone",
+        "",
+        "A cascade pays the cheap call on **every** run and adds the strong call on an escalated "
+        "one, so at rate `r` it costs `cheap + r x strong`. Always-strong costs `strong` - it "
+        "never makes the cheap call. Equating the two gives the **break-even rate**; equating the "
+        "cascade to half of always-strong gives the **half-cost rate**, which is the project's own "
+        "success bar. **No label is used anywhere in this derivation.**",
+        "",
+        "| set | cheap $/run | strong $/run | cheap/strong | break-even rate | half-cost rate |",
+        "|---|---:|---:|---:|---:|---:|",
+    ]
+
+    views: dict[str, SetView] = {}
+    for name, view in [(CALIBRATION, calib)] + [(s, load_view(s)) for s in TEST_SETS]:
+        views[name] = view
+        limits = cost_limits(view.cheap_usd, view.strong_usd)
+        label = "calibration" if name == CALIBRATION else name
+        lines.append(
+            f"| {label} | ${view.cheap_usd:.6f} | ${view.strong_usd:.6f} | "
+            f"{limits['ratio']:.4f} | **{pct(limits['break_even'])}** | "
+            f"**{pct(limits['half_cost'])}** |"
+        )
+
+    lines += [
+        "",
+        f"**The rule uses the calibration figures only**: limit = **{pct(limit)}** (half-cost), "
+        f"break-even {pct(calib_limits['break_even'])}. Applying the frozen coefficients to the "
+        f"calibration set in-sample gives an escalation rate of **{pct(calib_rate)}**, comfortably "
+        "under the limit, which is what made the freeze look safe. ⚠️ **That is not the 30% the "
+        "calibration report quotes, and the difference is not drift:** the freeze selected tau on "
+        "**cross-fitted out-of-fold** probabilities (04 section 3.4), which is the honest figure "
+        "for choosing an operating point, while the number here re-applies the final in-sample "
+        f"model. Both are correct for their own purpose and {pct(calib_rate)} is the one a "
+        "deployment would actually see, since a deployment applies the fitted model. Either way "
+        "the limit is cleared on the calibration set.",
+        "",
+        "### (h.2) The rule",
+        "",
+        "> **After the first `n` runs of a deployment, stop if the exact one-sided "
+        f"{STOP_CONFIDENCE:.0%} lower confidence bound on the realised escalation rate exceeds "
+        f"the half-cost limit of {pct(limit)}.**",
+        "",
+        "Three properties, each deliberate. **It reads no label** - only whether each run "
+        "escalated, which is known the moment the decision is made and costs nothing. **The limit "
+        "comes from prices, not from tuning.** And it compares the *lower bound* rather than the "
+        "point estimate, so a run of bad luck in the first few runs cannot stop a healthy "
+        "deployment; the price of that caution is a later alarm, which (h.3) measures rather than "
+        "assumes.",
+        "",
+        f"### (h.3) Simulation: {N_ORDERS:,} random run orders per set",
+        "",
+        "Each order is one hypothetical deployment: the runs of a test set in a random sequence, "
+        "with the frozen policy's stored decision for each. At each of n = "
+        + ", ".join(str(n) for n in PREFIX_LENGTHS)
+        + " the rule is evaluated; the first n at which it fires is the stop point. **Stored "
+        "decisions only - no model was re-run and no API call was made.**",
+        "",
+        "| set | realised rate | n | stops | median spend at the stop | money saved if it stops | "
+        "verdict |",
+        "|---|---:|---:|---:|---:|---:|---|",
+    ]
+
+    rng = np.random.default_rng(ORDER_SEED)
+    summary: dict[str, dict] = {}
+    for set_name in TEST_SETS:
+        view = views[set_name]
+        probability = policy_probability(
+            view, policy.signals, policy.coefficients, policy.intercept
+        )
+        escalate = (probability < policy.tau).astype(int)
+        n_runs = escalate.size
+        realised = float(escalate.mean())
+        cascade_per_run = view.cheap_usd + realised * view.strong_usd
+        full_cost = n_runs * cascade_per_run
+
+        orders = np.array([rng.permutation(n_runs) for _ in range(N_ORDERS)])
+        fired_at = np.full(N_ORDERS, -1, dtype=int)
+        for n in PREFIX_LENGTHS:
+            if n > n_runs:
+                continue
+            counts = escalate[orders[:, :n]].sum(axis=1)
+            # The bound depends only on the count, so solve it once per possible count.
+            fires = {k: stop_decision(int(k), n, limit) for k in range(n + 1)}
+            hit = np.array([fires[int(k)] for k in counts])
+            fired_at = np.where((fired_at < 0) & hit, n, fired_at)
+
+        stopped = fired_at > 0
+        summary[set_name] = {
+            "realised": realised,
+            "fired_at": fired_at,
+            "stopped": stopped,
+            "n_runs": n_runs,
+            "full_cost": full_cost,
+            "cascade_per_run": cascade_per_run,
+            "escalate": escalate,
+            "probability": probability,
+        }
+
+        for n in PREFIX_LENGTHS:
+            if n > n_runs:
+                continue
+            share = float(np.mean(fired_at == n))
+            spend_at_stop = n * cascade_per_run
+            saved = full_cost - spend_at_stop - (n_runs - n) * view.cheap_usd
+            over = realised > limit
+            #: A 0% share at a later n usually means the rule had ALREADY fired, not that it
+            #: missed. Saying "miss" there would be a reporting bug, not a result.
+            earlier = float(np.mean((fired_at > 0) & (fired_at < n)))
+            if over:
+                verdict = (
+                    "**correct stop**"
+                    if share > 0
+                    else (f"already stopped in {pct(earlier)}" if earlier > 0 else "miss")
+                )
+            else:
+                verdict = "**FALSE ALARM**" if share > 0 else "correctly silent"
+            lines.append(
+                f"| {set_name} | {pct(realised)} | {n} | {pct(share)} | "
+                f"${spend_at_stop:.4f} | ${saved:.4f} | {verdict} |"
+            )
+
+    a, b = summary["testA"], summary["testB"]
+    lines += [
+        "",
+        f"**Totals.** On **Test A** the rule stops **{pct(float(a['stopped'].mean()))}** of "
+        f"{N_ORDERS:,} orders, and where it stops it stops at n = "
+        f"{int(np.median(a['fired_at'][a['stopped']])) if a['stopped'].any() else 0} in the median "
+        f"order. On **Test B** - where the realised rate is {pct(b['realised'])}, well under the "
+        f"{pct(limit)} limit - it stops **{pct(float(b['stopped'].mean()))}** of orders, which is "
+        "the **false-alarm rate**.",
+        "",
+        "### (h.4) What stopping would have cost in accuracy",
+        "",
+        "Stopping is only useful if the fallback is acceptable, so both fallbacks are priced and "
+        "scored. **These are the stored arms' own numbers** - the fallback is a choice between "
+        "answers already in the database, not a new run.",
+        "",
+        "| set | frozen cascade | fall back to always-cheap | fall back to always-strong | "
+        "cascade $/run | always-cheap $/run | always-strong $/run |",
+        "|---|---|---|---|---:|---:|---:|",
+    ]
+    for set_name in TEST_SETS:
+        view, info = views[set_name], summary[set_name]
+        routed = np.where(info["escalate"].astype(bool), view.strong_correct, view.cheap_correct)
+        lines.append(
+            f"| {set_name} | {pct(float(routed.mean()))} | "
+            f"{pct(float(view.cheap_correct.mean()))} | "
+            f"{pct(float(view.strong_correct.mean()))} | "
+            f"${info['cascade_per_run']:.6f} | ${view.cheap_usd:.6f} | ${view.strong_usd:.6f} |"
+        )
+
+    a_view = views["testA"]
+    a_routed = float(
+        np.where(a["escalate"].astype(bool), a_view.strong_correct, a_view.cheap_correct).mean()
+    )
+    lines += [
+        "",
+        "**Read this with (c) beside it.** On Test A falling back to **always-strong** costs "
+        f"{pct(float(a_view.strong_correct.mean()))} against the cascade's {pct(a_routed)}"
+        " - **more accurate and cheaper**, because the cascade was paying for the cheap call and "
+        "then escalating anyway. Falling back to **always-cheap** costs "
+        f"{pct(float(views['testA'].cheap_correct.mean()))}, which is the real price of stopping. "
+        "On Test B stopping would be a mistake either way, which is exactly why the false-alarm "
+        "rate is the number that matters.",
+        "",
+        "### (h.5) The simple rule: escalate when the cheap answer disagrees with the scorer",
+        "",
+        "No fitted model at all - escalate iff the cheap arm's step differs from the scorer's top "
+        "step (`cheap_matches_scorer_top1 == 0`). It is the trigger the closest prior work uses "
+        "for its own cascade (arXiv:2612.08485 section 5.5.5, where the cheap judge's step is "
+        "compared with the rules' step), so it is worth reporting here on the same data.",
+        "",
+        "| set | escalation rate | accuracy | random at the same rate | difference | $/run | "
+        "% of always-strong |",
+        "|---|---:|---|---|---|---:|---:|",
+    ]
+    agreement: dict[str, tuple[int, int]] = {}
+    for set_name in TEST_SETS:
+        view = views[set_name]
+        disagree = np.array(
+            [1.0 - view.signals[r]["cheap_matches_scorer_top1"] for r in view.run_ids]
+        ).astype(bool)
+        frozen_mask = summary[set_name]["escalate"].astype(bool)
+        agreement[set_name] = (
+            int((frozen_mask == disagree).sum()),
+            int(disagree.size),
+        )
+        routed = np.where(disagree, view.strong_correct, view.cheap_correct)
+        point, low, high = boot_ci(routed)
+        rate = float(disagree.mean())
+        draws = random_draws_at_rate(view.cheap_correct, view.strong_correct, rate)
+        delta = point - draws
+        cost = view.cheap_usd + rate * view.strong_usd
+        lines.append(
+            f"| {set_name} | {pct(rate)} | {pct(point)} [{pct(low)}, {pct(high)}] | "
+            f"{pct(float(draws.mean()))} [{pct(float(np.quantile(draws, 0.025)))}, "
+            f"{pct(float(np.quantile(draws, 0.975)))}] | "
+            f"{100 * float(delta.mean()):+.1f} [{100 * float(np.quantile(delta, 0.025)):+.1f}, "
+            f"{100 * float(np.quantile(delta, 0.975)):+.1f}] | ${cost:.6f} | "
+            f"{100 * cost / view.strong_usd:.1f}% |"
+        )
+
+    b_same, b_total = agreement["testB"]
+    a_same, a_total = agreement["testA"]
+    lines += [
+        "",
+        "**What it shows, and it is more than we went looking for.** Reported with its matched "
+        "random control, as section (g) requires of any escalation rule on this data. But compare "
+        "the rows above with section (g)'s: **on Test B this one-signal rule makes exactly the "
+        f"same decisions as the frozen nine-signal policy on {b_same} of {b_total} runs — all of "
+        f"them — and on Test A on {a_same} of {a_total} ({100 * a_same / a_total:.1f}%).** Same "
+        "escalation rate, same accuracy, same cost, same +13.3 against the matched control.",
+        "",
+        "⚠️ **That deflates one of our own stated differences from the closest prior work, and we "
+        "say so here rather than leave it to a reader.** Section 1.2 of the paper distinguishes "
+        "this study by using a **learned** policy where arXiv:2612.08485 uses a constant plus a "
+        "cheap-strong *disagreement* trigger. That remains true of the **method** — nine signals, "
+        "cross-fitting, a selection rule, a hash-frozen threshold. It is **not** true of the "
+        "**decisions**: on these two test sets the learned policy reduces to the disagreement "
+        "signal, which is the trigger that prior work already uses. **The in-domain +10.8-point "
+        "win is therefore reproducible with no fitting at all.** Whether the extra eight signals "
+        "would matter on a third distribution is exactly the question this study cannot answer, "
+        "and claiming they do would repeat section (b)'s mistake.",
+        "",
+        "### (h.6) What this does and does not establish",
+        "",
+        "* **It is retrospective.** The rule is evaluated on a set whose outcome we already know. "
+        "It was **not** pre-specified, it did not run during the real experiment, and it changes "
+        "no number in `reports/m4_results.md`.",
+        "* **It reads no label, and that is the whole point.** The limit comes from two prices and "
+        "the signal is the escalation rate, so nothing here needed the test labels it is "
+        "evaluated against. A deployment could have run it on day one.",
+        "* **The false-alarm rate is the honest cost**, and it is reported above rather than "
+        "buried: a rule that stops healthy deployments is worse than no rule.",
+        "* **It is standard practice applied to one quantity**, not a method. Monitoring an "
+        "operating rate against a control limit is statistical process control; see "
+        "arXiv:2606.07624 for the LLM framing and arXiv:2611.34112 for how common router controls "
+        "already are. **Do not describe this as new in general.**",
+    ]
+    write_section(
+        "(h) An early-warning rule on the escalation rate (post-hoc, reads no label)", lines
+    )
+
+
 # --------------------------------------------------------------------------- entry point
 
 
@@ -1592,6 +1924,7 @@ ANALYSES = {
     "d": analysis_d,
     "f": analysis_f,
     "g": analysis_g,
+    "h": analysis_h,
 }
 
 

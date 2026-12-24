@@ -123,7 +123,14 @@ dollar for it, and that this is the first such study. It is not.
 text.** (i) Its gate is a **constant** on a rule score and its cascade escalates on
 cheap-strong *disagreement*; ours is a **learned** logistic policy over nine signals with
 cross-fitted probabilities, whose threshold is selected by a stated rule on a calibration set and
-hash-frozen with its coefficients. (ii) It reports that *"we could not price the cheap judges, so we
+hash-frozen with its coefficients. **This difference is real about the method and nearly empty about
+the decisions, and we found that out after writing it:** post-hoc, our learned policy makes
+**exactly the same escalation decisions as a one-signal "cheap answer disagrees with the scorer's
+top step" rule on all 120 in-domain test runs, and on 180 of 184 out of domain** (§5.8). The
+in-domain +10.8-point win is therefore reproducible with no fitting at all, using the same kind of
+disagreement trigger that paper already uses. Whether the other eight signals would matter on a
+third distribution is a question this study cannot answer. (ii) It reports that *"we could not price
+the cheap judges, so we
 compare calls"* and *"we could not verify a price for Haiku 5.5, so we state cascade costs in calls
 only"*; **both** of our models are priced in dollars at dated list prices, which is what lets a
 cost–accuracy curve exist at all. (iii) Its evaluation is on naturally occurring failures; ours
@@ -625,6 +632,48 @@ rankings the filtered view would hold the guilty step 73.9% of the time against 
 roughly a quarter of runs unanswerable by either model.
 
 ---
+
+### 5.8 Two things a rate-only rule would have caught, and one that deflates our own claim
+
+Both results below read **no label at all** and are post-hoc like the rest of §5.
+
+**A cost limit follows from the two prices.** A cascade pays the cheap call on every run and adds
+the strong call on an escalated one, so at rate `r` it costs `cheap + r·strong`, while always-strong
+costs `strong` and never makes the cheap call. Equating them gives a **break-even rate of 87.0%** on
+the calibration prices; equating the cascade to half of always-strong gives a **half-cost rate of
+37.0%**, which is this paper's own cost bar. Above 37.0% the policy has already failed §3's
+criterion on cost alone, whatever its accuracy, and **that can be known from the escalation rate
+before a single label is read.**
+
+**A rule built on the calibration set only would have stopped the out-of-domain run after ten
+runs.** The rule: *after the first n runs, stop if the exact one-sided 95% lower bound on the
+realised escalation rate exceeds 37.0%.* Simulated over **10,000 random run orders** per set with
+the stored decisions: out of domain (realised rate 89.7%) it stops in **100.0%** of orders, at
+**n = 10** in the median order, after about **$0.07** of the **$1.10** that run eventually cost. In
+domain (realised rate 25.0%) it stops in **0.2%** of orders — the false-alarm rate. Stopping is only
+useful if the fallback is tolerable: out of domain, falling back to **always-strong** gives 35.9% at
+$0.006637 per run against the cascade's 33.7% at $0.006844 — more accurate *and* cheaper — while
+falling back to **always-cheap** gives 23.4%, which is the real price of stopping early.
+
+**None of this is a new idea and we do not present it as one.** Monitoring a deployed system's
+operating rate against a control limit is statistical process control; its LLM framing is already
+published (arXiv:2606.07624, "sequential alarms and change-point detection"), a meta-analysis of
+2,289 routing studies reports that 85% already ablate or randomise the router (arXiv:2611.34112),
+and production guidance routinely advises alerting when a tier's escalation rate rises above
+baseline. The only thing specific here is that **the limit is derived from the two arms' prices
+rather than chosen.**
+
+**And the finding we did not go looking for: the learned policy reduces to one signal.** Escalating
+iff the cheap arm's step disagrees with the scorer's top step — no fitting, one binary feature —
+makes **exactly the same decisions as the frozen nine-signal policy on all 120 in-domain test runs,
+and on 180 of 184 (97.8%) out of domain**: the same escalation rate, the same accuracy, the same
+cost, the same +13.3 against a matched random control. **The in-domain win is reproducible with no
+fitting at all**, using the same kind of disagreement trigger the closest prior work uses (§1.2).
+This does not make the learned machinery wrong, and it does not change any number in §4 — but it
+substantially deflates the first of the three differences §1.2 claims, and a reader is entitled to
+know that the nine signals bought nothing measurable on either test set. Whether they would on a
+third distribution is a question this study cannot answer, and asserting it would repeat the error
+§5.3 was written to correct.
 
 ## 6. Limitations
 

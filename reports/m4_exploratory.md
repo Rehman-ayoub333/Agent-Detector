@@ -375,3 +375,73 @@ Intervals are a percentile bootstrap over runs, 10,000 resamples, seed 42. The p
 * **What this does and does not establish.** It does not show the scorer features are worthless in general - on Test B the same `p̂` ranks `cheap correct` at 0.973, is sharply informative on the escalation-relevant target, and the frozen policy beats its matched control by 13.3 points. It shows that **out of domain the policy's ordering of runs does not convert into any routing advantage at any rate**, and therefore that the sentence section (b) wrote - 'the scorer signals do carry information on Test A' - is **not supported by the evidence that was offered for it, and is contradicted by the rate-matched comparison**. The pre-registered report's narrower statement (section 5.4: at a 90% rate the policy does not beat a random control) was right as written, and the qualification section (b) added to it is withdrawn.
 * **One arithmetic caveat on '0 of 101'.** Two of the 101 grid points - tau = 0.00 and tau = 1.00 - are identical to their own control by construction (escalate nothing, escalate everything), so the honest count is 0 of the 99 points where the comparison is even meaningful. It does not change the reading.
 * **This is still exploratory**, like everything in this file. It changes no pre-registered number: section 5.4's random control at the frozen rate was always part of the pre-registered analysis, and this extends it to the rest of the grid and to a variant that was never pre-registered at all.
+
+## (h) An early-warning rule on the escalation rate (post-hoc, reads no label)
+
+**Question.** Section (c) showed the frozen policy spent 4.3x what its own accuracy needed on Test A, and section (g) showed the escalation decisions were no better than chance there. Both were computed **after** all 184 runs had been paid for. Could a rule that watches only the **escalation rate** - no labels, no accuracy - have stopped that run early?
+
+**This is not a new idea and must not be read as one.** Watching a deployed system's operating statistics and alarming on a shift is **statistical process control**, and applying it to LLM systems is already published: Xie (arXiv:2606.07624) frames LLM monitoring exactly that way, with *"sequential alarms and change-point detection to identify shifts in calibration, hallucination rates, refusal behaviour, or other task-relevant properties"*. Routing specifically: the meta-analysis of 2,289 studies in arXiv:2611.34112 reports that **85% of routing papers already ablate, replace or randomise the router**, and practitioner guidance for production routers routinely advises monitoring per-tier routing rates and alerting when escalation rises above a baseline. arXiv:2611.20417 audits routing policies for cost commitments, but **before** deployment rather than during it. **What is specific here is only the limit**: the threshold the rate is compared against is derived from the two arms' list prices rather than chosen, so the alarm fires exactly when the cascade stops being cheaper than the model it exists to avoid.
+
+### (h.1) The two limits, from list price alone
+
+A cascade pays the cheap call on **every** run and adds the strong call on an escalated one, so at rate `r` it costs `cheap + r x strong`. Always-strong costs `strong` - it never makes the cheap call. Equating the two gives the **break-even rate**; equating the cascade to half of always-strong gives the **half-cost rate**, which is the project's own success bar. **No label is used anywhere in this derivation.**
+
+| set | cheap $/run | strong $/run | cheap/strong | break-even rate | half-cost rate |
+|---|---:|---:|---:|---:|---:|
+| calibration | $0.000742 | $0.005717 | 0.1298 | **87.0%** | **37.0%** |
+| testA | $0.000892 | $0.006637 | 0.1344 | **86.6%** | **36.6%** |
+| testB | $0.000762 | $0.005818 | 0.1309 | **86.9%** | **36.9%** |
+
+**The rule uses the calibration figures only**: limit = **37.0%** (half-cost), break-even 87.0%. Applying the frozen coefficients to the calibration set in-sample gives an escalation rate of **28.0%**, comfortably under the limit, which is what made the freeze look safe. ⚠️ **That is not the 30% the calibration report quotes, and the difference is not drift:** the freeze selected tau on **cross-fitted out-of-fold** probabilities (04 section 3.4), which is the honest figure for choosing an operating point, while the number here re-applies the final in-sample model. Both are correct for their own purpose and 28.0% is the one a deployment would actually see, since a deployment applies the fitted model. Either way the limit is cleared on the calibration set.
+
+### (h.2) The rule
+
+> **After the first `n` runs of a deployment, stop if the exact one-sided 95% lower confidence bound on the realised escalation rate exceeds the half-cost limit of 37.0%.**
+
+Three properties, each deliberate. **It reads no label** - only whether each run escalated, which is known the moment the decision is made and costs nothing. **The limit comes from prices, not from tuning.** And it compares the *lower bound* rather than the point estimate, so a run of bad luck in the first few runs cannot stop a healthy deployment; the price of that caution is a later alarm, which (h.3) measures rather than assumes.
+
+### (h.3) Simulation: 10,000 random run orders per set
+
+Each order is one hypothetical deployment: the runs of a test set in a random sequence, with the frozen policy's stored decision for each. At each of n = 10, 20, 30 the rule is evaluated; the first n at which it fires is the stop point. **Stored decisions only - no model was re-run and no API call was made.**
+
+| set | realised rate | n | stops | median spend at the stop | money saved if it stops | verdict |
+|---|---:|---:|---:|---:|---:|---|
+| testA | 89.7% | 10 | 98.8% | $0.0684 | $1.0356 | **correct stop** |
+| testA | 89.7% | 20 | 1.2% | $0.1369 | $0.9761 | **correct stop** |
+| testA | 89.7% | 30 | 0.0% | $0.2053 | $0.9166 | already stopped in 100.0% |
+| testB | 25.0% | 10 | 0.2% | $0.0222 | $0.1600 | **FALSE ALARM** |
+| testB | 25.0% | 20 | 0.0% | $0.0443 | $0.1455 | correctly silent |
+| testB | 25.0% | 30 | 0.0% | $0.0665 | $0.1309 | correctly silent |
+
+**Totals.** On **Test A** the rule stops **100.0%** of 10,000 orders, and where it stops it stops at n = 10 in the median order. On **Test B** - where the realised rate is 25.0%, well under the 37.0% limit - it stops **0.2%** of orders, which is the **false-alarm rate**.
+
+### (h.4) What stopping would have cost in accuracy
+
+Stopping is only useful if the fallback is acceptable, so both fallbacks are priced and scored. **These are the stored arms' own numbers** - the fallback is a choice between answers already in the database, not a new run.
+
+| set | frozen cascade | fall back to always-cheap | fall back to always-strong | cascade $/run | always-cheap $/run | always-strong $/run |
+|---|---|---|---|---:|---:|---:|
+| testA | 33.7% | 23.4% | 35.9% | $0.006844 | $0.000892 | $0.006637 |
+| testB | 90.0% | 75.8% | 79.2% | $0.002216 | $0.000762 | $0.005818 |
+
+**Read this with (c) beside it.** On Test A falling back to **always-strong** costs 35.9% against the cascade's 33.7% - **more accurate and cheaper**, because the cascade was paying for the cheap call and then escalating anyway. Falling back to **always-cheap** costs 23.4%, which is the real price of stopping. On Test B stopping would be a mistake either way, which is exactly why the false-alarm rate is the number that matters.
+
+### (h.5) The simple rule: escalate when the cheap answer disagrees with the scorer
+
+No fitted model at all - escalate iff the cheap arm's step differs from the scorer's top step (`cheap_matches_scorer_top1 == 0`). It is the trigger the closest prior work uses for its own cascade (arXiv:2612.08485 section 5.5.5, where the cheap judge's step is compared with the rules' step), so it is worth reporting here on the same data.
+
+| set | escalation rate | accuracy | random at the same rate | difference | $/run | % of always-strong |
+|---|---:|---|---|---|---:|---:|
+| testA | 87.5% | 33.7% [27.2%, 40.8%] | 34.3% [32.1%, 36.4%] | -0.7 [-2.7, +1.6] | $0.006700 | 100.9% |
+| testB | 25.0% | 90.0% [84.2%, 95.0%] | 76.7% [72.5%, 80.8%] | +13.3 [+9.2, +17.5] | $0.002216 | 38.1% |
+
+**What it shows, and it is more than we went looking for.** Reported with its matched random control, as section (g) requires of any escalation rule on this data. But compare the rows above with section (g)'s: **on Test B this one-signal rule makes exactly the same decisions as the frozen nine-signal policy on 120 of 120 runs — all of them — and on Test A on 180 of 184 (97.8%).** Same escalation rate, same accuracy, same cost, same +13.3 against the matched control.
+
+⚠️ **That deflates one of our own stated differences from the closest prior work, and we say so here rather than leave it to a reader.** Section 1.2 of the paper distinguishes this study by using a **learned** policy where arXiv:2612.08485 uses a constant plus a cheap-strong *disagreement* trigger. That remains true of the **method** — nine signals, cross-fitting, a selection rule, a hash-frozen threshold. It is **not** true of the **decisions**: on these two test sets the learned policy reduces to the disagreement signal, which is the trigger that prior work already uses. **The in-domain +10.8-point win is therefore reproducible with no fitting at all.** Whether the extra eight signals would matter on a third distribution is exactly the question this study cannot answer, and claiming they do would repeat section (b)'s mistake.
+
+### (h.6) What this does and does not establish
+
+* **It is retrospective.** The rule is evaluated on a set whose outcome we already know. It was **not** pre-specified, it did not run during the real experiment, and it changes no number in `reports/m4_results.md`.
+* **It reads no label, and that is the whole point.** The limit comes from two prices and the signal is the escalation rate, so nothing here needed the test labels it is evaluated against. A deployment could have run it on day one.
+* **The false-alarm rate is the honest cost**, and it is reported above rather than buried: a rule that stops healthy deployments is worse than no rule.
+* **It is standard practice applied to one quantity**, not a method. Monitoring an operating rate against a control limit is statistical process control; see arXiv:2606.07624 for the LLM framing and arXiv:2611.34112 for how common router controls already are. **Do not describe this as new in general.**
