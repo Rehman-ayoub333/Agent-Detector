@@ -101,7 +101,7 @@ class CachingClient:
 
 
 #: Scoring lives in `answers.py` (DEC-095), not here. The first pilot used bare HotpotQA exact
-#: match and scored 16 of its 73 answered runs wrong for their formatting rather than their
+#: match and scored 18 of its 73 answered runs wrong for their formatting rather than their
 #: reasoning. `normalise_answer` stays as the old name for the normaliser, so existing callers and
 #: tests still read the same.
 normalise_answer = normalise

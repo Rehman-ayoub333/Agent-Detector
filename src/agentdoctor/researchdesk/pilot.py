@@ -359,7 +359,7 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
         "",
         "> **This run supersedes the first pilot.** That one scored HotpotQA exact match and "
         "counted every broken agent turn as a wrong answer, so 49 of its 120 runs were harness "
-        "faults recorded as app failures and 16 of its 73 answered runs were right answers in the "
+        "faults recorded as app failures and 18 of its 73 answered runs were right answers in the "
         "wrong format. DEC-095 fixes both: an unobtainable turn is a `TECHNICAL-FAILURE` and is "
         "excluded, and answers are scored by the DEC-095 rule with exact match reported beside it.",
         "",

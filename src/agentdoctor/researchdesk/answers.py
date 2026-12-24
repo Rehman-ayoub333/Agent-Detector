@@ -2,7 +2,7 @@
 
 The first pilot scored HotpotQA exact match and reported 32.5% accuracy. Hand-checking **all 73
 answered runs** of that pilot (not a sample — every run that produced an answer) showed that the
-metric, not the app, was wrong on 16 of them: `Belleau Wood` against `The Battle of Belleau Wood`,
+metric, not the app, was wrong on 18 of them: `Belleau Wood` against `The Battle of Belleau Wood`,
 `276170` against `276,170 inhabitants`, `Virginia Woolf` against `Adeline Virginia Woolf`,
 `Mondelez International` against `Mondelez International, Inc.`, `Istanbul` against
 `Istanbul, Turkey`. **None of those is a reasoning error**, and a pilot that counts them as failures
