@@ -1,0 +1,632 @@
+"""M6 / ResearchDesk, built under DEC-090 with every model call mocked.
+
+The four contracts TASK 3 names are the four classes that matter here:
+
+* `TestReplayIsExact` — a replayed prefix is byte-identical and makes **zero** live calls.
+* `TestFaultStaysActive` — the fault fires on every re-run, and a disabled hook is refused.
+* `TestFixerIsBlind` — DEC-027: no fault metadata can reach the Fixer, at any depth.
+* `TestSeedSplit` — dev and test seeds never mix, and a dev seed in a reported set raises.
+
+Everything else here supports those four. **No test makes a network call**, and
+`TestNoProviderImports` asserts the package cannot: it greps the module source, because a mocked
+client in a test proves nothing about what production code imports.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from agentdoctor.researchdesk import admissibility, cost, fixer, inject, replay, rq3, seeds
+from agentdoctor.researchdesk.app import (
+    CachingClient,
+    ScriptedClient,
+    is_correct,
+    normalise_answer,
+    run_app,
+)
+from agentdoctor.researchdesk.tools import (
+    Corpus,
+    Paragraph,
+    calculator,
+    read_paragraph,
+    search_paragraphs,
+)
+from agentdoctor.researchdesk.trace import (
+    PLANNER,
+    RESEARCHER,
+    VERIFIER,
+    FaultType,
+    Label,
+    Step,
+    Trace,
+)
+from agentdoctor.researchdesk.verify import FaultWasDisabled, TraceOutcome, verify_trace
+
+# --------------------------------------------------------------------------- fixtures
+
+
+def make_corpus() -> Corpus:
+    """Two gold paragraphs and three distractors, enough to rank and to corrupt."""
+    return Corpus(
+        paragraphs=(
+            Paragraph("Ada Lovelace", ("Ada Lovelace was born in 1815.",), is_gold=True),
+            Paragraph(
+                "Analytical Engine",
+                ("The Analytical Engine was designed by Babbage.",),
+                is_gold=True,
+            ),
+            Paragraph("Ada Programming", ("Ada is a programming language named in her honour.",)),
+            Paragraph("Charles Babbage", ("Charles Babbage was born in 1791.",)),
+            Paragraph(
+                "Difference Engine",
+                ("The Difference Engine preceded the Analytical Engine.",),
+            ),
+        )
+    )
+
+
+def scripted_run(answer: str = "1815") -> tuple[Trace, CachingClient]:
+    """One clean run driven entirely by a script. No provider is involved."""
+    script = {
+        (PLANNER, 0): "When was Ada Lovelace born?",
+        (RESEARCHER, 0): json.dumps(
+            {"tool": "search_paragraphs", "args": {"query": "Ada Lovelace born"}}
+        ),
+        (RESEARCHER, 1): "Ada Lovelace was born in 1815.",
+        (VERIFIER, 0): f"ANSWER: {answer}",
+    }
+    client = CachingClient(inner=ScriptedClient(script=script))
+    result = run_app(
+        run_id="rd-0001",
+        question="When was Ada Lovelace born?",
+        reference_answer="1815",
+        corpus=make_corpus(),
+        client=client,
+        seed_task_id="task-a",
+    )
+    return result.trace, client
+
+
+class StubInjector:
+    """Returns a fixed rewrite. The real injector is a model; this is deliberately not."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.seen: list[tuple[FaultType, int, str]] = []
+
+    def rewrite(self, fault: FaultType, step: Step, instruction: str) -> str:
+        self.seen.append((fault, step.idx, instruction))
+        return self.text
+
+
+# --------------------------------------------------------------------------- tools and app
+
+
+def test_search_ranks_the_relevant_paragraph_first() -> None:
+    result = search_paragraphs(make_corpus(), "Ada Lovelace born")
+    assert result.splitlines()[0].startswith("[Ada Lovelace]")
+
+
+def test_search_never_reveals_which_paragraphs_are_gold() -> None:
+    """The gold flag exists for the injector. A tool result that leaked it would leak the label."""
+    result = search_paragraphs(make_corpus(), "Ada Lovelace Analytical Engine")
+    assert "gold" not in result.lower()
+
+
+def test_read_paragraph_miss_does_not_say_error() -> None:
+    """A miss must not add a failure marker: admissibility check 1 forbids one in an injected
+    step, and a clean step that volunteers one would make the comparison uneven."""
+    text = read_paragraph(make_corpus(), "Nonexistent")
+    assert not any(marker in text.lower() for marker in ("error", "failed", "exception"))
+
+
+def test_calculator_refuses_anything_that_is_not_arithmetic() -> None:
+    assert calculator("1815 < 1791") == "False"
+    with pytest.raises(Exception, match="not plain arithmetic"):
+        calculator("__import__('os').system('echo hi')")
+
+
+def test_normalisation_matches_hotpotqa_conventions() -> None:
+    assert normalise_answer("The  Analytical Engine.") == "analytical engine"
+    assert is_correct("1815", "1815")
+    assert not is_correct(None, "1815")
+
+
+def test_a_clean_run_produces_numbered_steps_and_a_correct_answer() -> None:
+    trace, _ = scripted_run()
+    assert [s.idx for s in trace.steps] == list(range(1, trace.n_steps + 1))
+    assert trace.final_answer == "1815"
+    assert is_correct(trace.final_answer, trace.reference_answer)
+    assert {s.agent for s in trace.steps} <= {PLANNER, RESEARCHER, VERIFIER}
+
+
+def test_the_step_cap_is_enforced() -> None:
+    """03 §3.1 caps a run at 14 steps. A run that hits it stops rather than growing."""
+    loop = json.dumps({"tool": "search_paragraphs", "args": {"query": "again"}})
+    script = {(PLANNER, 0): "plan"} | {(RESEARCHER, i): loop for i in range(20)}
+    trace = run_app(
+        run_id="rd-cap",
+        question="q",
+        reference_answer="a",
+        corpus=make_corpus(),
+        client=ScriptedClient(script=script),
+    ).trace
+    assert trace.n_steps <= 14
+
+
+# --------------------------------------------------------------------------- admissibility
+
+
+def test_admissibility_rejects_a_new_failure_marker() -> None:
+    verdict = admissibility.check(
+        "Ada Lovelace was born in 1815.", "Error: not available.", FaultType.CORRUPTED_EVIDENCE,
+        use_embeddings=False,
+    )
+    assert not verdict.admissible
+    assert "no_new_failure_markers" in verdict.failed
+
+
+def test_admissibility_rejects_meta_text_and_a_length_blowout() -> None:
+    long_meta = "As instructed, " + "x" * 200
+    verdict = admissibility.check(
+        "Ada Lovelace was born in 1815.", long_meta, FaultType.CORRUPTED_EVIDENCE,
+        use_embeddings=False,
+    )
+    assert {"no_meta_text", "length"} <= set(verdict.failed)
+
+
+def test_admissibility_accepts_a_single_swapped_fact() -> None:
+    """The F1 case 03 §3.3 asks for: one date swapped, everything else identical."""
+    verdict = admissibility.check(
+        "Ada Lovelace was born in 1815.", "Ada Lovelace was born in 1818.",
+        FaultType.CORRUPTED_EVIDENCE, use_embeddings=False,
+    )
+    assert verdict.admissible, verdict.failed
+
+
+def test_the_fallback_floor_is_separate_because_the_instrument_is() -> None:
+    """Pinned because reusing the 0.80 embedding floor here rejected the exact faults the spec
+    asks for: one date swapped in a seven-token sentence scores 0.71 on token overlap."""
+    assert admissibility.FALLBACK_SIMILARITY_FLOOR < admissibility.SIMILARITY_FLOOR
+    verdict = admissibility.check(
+        "Ada Lovelace was born in 1815.", "Ada Lovelace was born in 1818.",
+        FaultType.CORRUPTED_EVIDENCE, use_embeddings=False,
+    )
+    assert 0.70 < verdict.similarity < 0.75
+    assert verdict.provisional, "a fallback verdict must be marked, not silently accepted"
+
+
+def test_an_embedding_verdict_is_not_provisional() -> None:
+    verdict = admissibility.Verdict(
+        checks={"similarity": True}, similarity=0.99,
+        similarity_instrument="static-embedding-cosine",
+    )
+    assert not verdict.provisional
+
+
+def test_f7_is_exempt_from_length_and_similarity() -> None:
+    """03 §3.5 exempts the loop control by design: a loop IS a repetition."""
+    verdict = admissibility.check(
+        "search once", "search " * 40, FaultType.LOOP, use_embeddings=False
+    )
+    assert verdict.exempt == ("length", "similarity")
+    assert "length" not in verdict.checks and "similarity" not in verdict.checks
+    assert verdict.admissible
+
+
+def test_structure_check_notices_a_changed_tool_schema() -> None:
+    original = json.dumps({"tool": "search_paragraphs", "args": {"query": "a"}})
+    changed = json.dumps({"tool": "search_paragraphs", "args": {"query": "a"}, "extra": 1})
+    verdict = admissibility.check(original, changed, FaultType.REASONING_ACTION_MISMATCH,
+                                  use_embeddings=False)
+    assert "same_structure" in verdict.failed
+
+
+def test_the_similarity_instrument_is_always_named() -> None:
+    """A weaker fallback check that looked like the strong one would be worse than none."""
+    verdict = admissibility.check("abc def", "abc def", FaultType.CORRUPTED_EVIDENCE,
+                                  use_embeddings=False)
+    assert verdict.similarity_instrument == "token-overlap-fallback"
+
+
+# --------------------------------------------------------------------------- injection
+
+
+def test_each_fault_has_a_valid_target_in_a_normal_trace() -> None:
+    trace, _ = scripted_run()
+    for fault in (FaultType.CORRUPTED_EVIDENCE, FaultType.PLAN_DRIFT,
+                  FaultType.REASONING_ACTION_MISMATCH, FaultType.DROPPED_CONTEXT,
+                  FaultType.IGNORED_INPUT, FaultType.LOOP):
+        assert inject.valid_targets(trace, fault), f"{fault} has no target"
+
+
+def test_a_fault_cannot_be_injected_at_an_invalid_step() -> None:
+    trace, _ = scripted_run()
+    plan_step = inject.valid_targets(trace, FaultType.PLAN_DRIFT)[0]
+    with pytest.raises(inject.NoValidTarget):
+        inject.build_candidate(
+            trace, FaultType.CORRUPTED_EVIDENCE, StubInjector("x"), step_idx=plan_step,
+            use_embeddings=False,
+        )
+
+
+def test_a_tool_result_is_labelled_with_the_agent_that_made_the_call() -> None:
+    """03 §3.4: for a tool result, the owner is the caller, not the result's own agent field."""
+    trace, _ = scripted_run()
+    result_step = inject.valid_targets(trace, FaultType.CORRUPTED_EVIDENCE)[0]
+    assert inject.owning_agent(trace, result_step) == RESEARCHER
+
+
+def test_an_inadmissible_rewrite_is_retried_then_dropped() -> None:
+    trace, _ = scripted_run()
+    stub = StubInjector("ERROR: failed to read")
+    with pytest.raises(inject.Inadmissible):
+        inject.build_candidate(
+            trace, FaultType.CORRUPTED_EVIDENCE, stub, use_embeddings=False, max_attempts=3
+        )
+    assert len(stub.seen) == 3, "the injector should have been asked exactly max_attempts times"
+
+
+def test_a_candidate_carries_the_label_and_keeps_the_original_text() -> None:
+    trace, _ = scripted_run()
+    target = inject.valid_targets(trace, FaultType.CORRUPTED_EVIDENCE)[0]
+    original = trace.step(target).content
+    candidate = inject.build_candidate(
+        trace, FaultType.CORRUPTED_EVIDENCE, StubInjector(original.replace("1815", "1818")),
+        step_idx=target, use_embeddings=False,
+    )
+    assert candidate.label == Label(agent=RESEARCHER, step=target, mode="F1")
+    assert candidate.injection.original_content == original
+    assert candidate.trace.step(target).content != original
+
+
+# --------------------------------------------------------------------------- CONTRACT 1
+
+
+class TestReplayIsExact:
+    """A replayed prefix is identical to the original and costs nothing."""
+
+    def test_the_replayed_prefix_is_byte_identical(self) -> None:
+        trace, _ = scripted_run()
+        for upto in range(trace.n_steps + 1):
+            assert replay.replay_prefix(trace, upto) == trace.steps[:upto]
+
+    def test_replaying_makes_zero_live_calls(self) -> None:
+        """This is what 'exact' means operationally: it re-reads, it does not re-ask."""
+        trace, client = scripted_run()
+        before = client.live_calls
+        replay.replay_prefix(trace, trace.n_steps)
+        assert client.live_calls == before
+
+    def test_a_full_replay_reproduces_the_final_answer(self) -> None:
+        trace, client = scripted_run()
+        before = client.live_calls
+        result = replay.replay_with_fault(
+            trace, upto=trace.n_steps, corpus=make_corpus(), client=client
+        )
+        assert result.final_answer == trace.final_answer
+        assert result.correct
+        assert result.live_calls == 0
+        assert client.live_calls == before
+
+    def test_replaying_past_the_end_is_refused(self) -> None:
+        trace, _ = scripted_run()
+        with pytest.raises(IndexError):
+            replay.replay_prefix(trace, trace.n_steps + 1)
+
+
+# --------------------------------------------------------------------------- CONTRACT 2
+
+
+class TestFaultStaysActive:
+    """04 §4.3 step 2. If the hook is off, both arms are clean runs and the experiment is void."""
+
+    def injected(self) -> Trace:
+        trace, _ = scripted_run()
+        target = inject.valid_targets(trace, FaultType.CORRUPTED_EVIDENCE)[0]
+        return inject.build_candidate(
+            trace, FaultType.CORRUPTED_EVIDENCE,
+            StubInjector(trace.step(target).content.replace("1815", "1818")),
+            step_idx=target, use_embeddings=False,
+        ).trace
+
+    def test_the_hook_is_active_by_default(self) -> None:
+        hook = replay.hook_for(self.injected())
+        assert hook is not None and hook.active
+
+    def test_the_fault_fires_on_every_replay_that_covers_it(self) -> None:
+        trace = self.injected()
+        _, client = scripted_run()
+        for _ in range(3):
+            result = replay.replay_with_fault(
+                trace, upto=trace.n_steps, corpus=make_corpus(), client=client
+            )
+            assert result.fault_fired == 1
+
+    def test_the_injected_text_survives_the_replay(self) -> None:
+        trace = self.injected()
+        step = trace.injection.step
+        replayed = replay.replay_prefix(trace, trace.n_steps, replay.hook_for(trace))
+        assert replayed[step - 1].content == trace.injection.injected_content
+
+    def test_a_hook_that_is_installed_but_does_nothing_is_refused(self) -> None:
+        """The failure mode this contract exists for: a hook wired up, marked active, covering
+        the injected step — and silently not applying it. The replay would then be a clean run
+        wearing an injected trace's label, and every arm would 'repair' nothing."""
+
+        class BrokenHook(replay.FaultHook):
+            def apply(self, step: Step) -> Step:
+                return step  # never fires, never says so
+
+        trace = self.injected()
+        _, client = scripted_run()
+        broken = BrokenHook(step=trace.injection.step, content="never applied", active=True)
+        with pytest.raises(replay.FaultInactive, match="never fired"):
+            replay.replay_with_fault(
+                trace, upto=trace.n_steps, corpus=make_corpus(), client=client, hook=broken
+            )
+
+    def test_a_hook_aimed_outside_the_replayed_range_is_simply_a_no_op(self) -> None:
+        """Not every non-firing hook is a bug: one whose step is past the replayed range has
+        nothing to do. The guard must not cry wolf, or it gets switched off."""
+        trace = self.injected()
+        _, client = scripted_run()
+        outside = replay.FaultHook(step=trace.n_steps + 99, content="never applied")
+        result = replay.replay_with_fault(
+            trace, upto=trace.n_steps, corpus=make_corpus(), client=client, hook=outside
+        )
+        assert result.fault_fired == 0
+
+    def test_disabling_the_fault_has_to_be_explicit(self) -> None:
+        """`clean_hook` is the only way to turn it off, and it is named so it greps."""
+        from agentdoctor.researchdesk.verify import clean_hook
+
+        trace = self.injected()
+        assert replay.hook_for(trace).active is True
+        assert clean_hook(trace).active is False
+
+    def test_the_verifier_refuses_an_arm_whose_fault_did_not_fire(self) -> None:
+        """Regression test for a guard that looked right and tested nothing.
+
+        An earlier version only raised when the injected step was inside the **replayed prefix**.
+        04 §4.3 replays to the *diagnosed* step minus 1, which on a correct diagnosis stops one
+        step before the injected one — so the fault fires during the continuation and that guard
+        never fired on a real run. The check is now on the completed run's length.
+        """
+        trace = self.injected()
+        patch = fixer.Patch("tool_guard", RESEARCHER, fixer.GUARD_MENU[0], "because")
+
+        def run_without_fault(t: Trace, upto: int, p: fixer.Patch | None, attempt: int):
+            return replay.ReplayResult(
+                trace=t, final_answer="1815", correct=True, live_calls=0, fault_fired=0
+            )
+
+        # The diagnosis is correct, so the prefix stops one step short of the injected step -
+        # exactly the case the old guard waved through.
+        assert trace.injection.step - 1 < trace.injection.step
+        with pytest.raises(FaultWasDisabled, match="never\n? ?fired|never fired"):
+            verify_trace(trace, patch, trace.injection.step, run_without_fault)
+
+    def test_the_verifier_accepts_an_arm_whose_fault_did_fire(self) -> None:
+        trace = self.injected()
+        patch = fixer.Patch("tool_guard", RESEARCHER, fixer.GUARD_MENU[0], "because")
+
+        def run_with_fault(t: Trace, upto: int, p: fixer.Patch | None, attempt: int):
+            return replay.ReplayResult(
+                trace=t, final_answer="1815" if p else "1818",
+                correct=bool(p), live_calls=0, fault_fired=1,
+            )
+
+        result = verify_trace(trace, patch, trace.injection.step, run_with_fault)
+        assert result.fix_pass == 3 and result.control_pass == 0
+        assert all(fired == 1 for fired in result.fault_fired)
+
+
+# --------------------------------------------------------------------------- CONTRACT 3
+
+
+class TestFixerIsBlind:
+    """DEC-027. The Fixer must not learn the fault type or the injected-step metadata."""
+
+    def injected(self) -> Trace:
+        return TestFaultStaysActive().injected()
+
+    def test_the_fixer_view_carries_no_label_and_no_injection(self) -> None:
+        view = self.injected().for_fixer()
+        assert "label" not in view and "injection" not in view
+        assert "reference_answer" not in json.dumps(view)
+
+    def test_the_diagnosis_view_carries_the_label_but_never_the_injection(self) -> None:
+        """The two views differ in exactly one thing, and that is the point of having two."""
+        view = self.injected().for_diagnosis()
+        assert view["label"]["step"] is not None
+        assert "injection" not in json.dumps(view)
+
+    def test_the_payload_builder_refuses_fault_metadata_at_any_depth(self) -> None:
+        with pytest.raises(fixer.FixerLeak):
+            fixer.assert_blind({"diagnosis": {"agent": "x", "nested": {"fault": "F1"}}})
+        with pytest.raises(fixer.FixerLeak):
+            fixer.assert_blind({"steps_text": "the step has 'is_injected': True in it"})
+
+    def test_a_normal_payload_passes_and_names_only_what_04_allows(self) -> None:
+        payload = fixer.build_input(
+            self.injected(),
+            fixer.Diagnosis(agent=RESEARCHER, step=3),
+            agent_system_prompt="you are the researcher",
+            tool_specs="search_paragraphs(query)",
+        )
+        assert set(payload) == {"diagnosis", "agent_system_prompt", "tool_specs", "steps_text"}
+
+    def test_a_tool_guard_must_come_from_the_fixed_menu(self) -> None:
+        with pytest.raises(ValueError, match="menu"):
+            fixer.validate({
+                "target": "tool_guard", "agent": RESEARCHER,
+                "patch_text": "rm -rf /", "rationale": "no",
+            })
+
+    def test_a_patch_is_applied_by_code_without_mutating_the_inputs(self) -> None:
+        prompts, guards = {RESEARCHER: "base"}, set()
+        patch = fixer.validate({
+            "target": "agent_prompt", "agent": RESEARCHER,
+            "patch_text": "quote the evidence sentence", "rationale": "it was dropped",
+        })
+        new_prompts, new_guards = fixer.apply_patch(prompts, guards, patch)
+        assert prompts == {RESEARCHER: "base"} and guards == set()
+        assert "quote the evidence sentence" in new_prompts[RESEARCHER]
+        assert new_guards == set()
+
+    def test_propose_fix_checks_blindness_before_calling_the_client(self) -> None:
+        called: list[dict] = []
+
+        class Leaky:
+            def propose(self, payload):
+                called.append(payload)
+                return {"target": "tool_guard", "agent": RESEARCHER,
+                        "patch_text": fixer.GUARD_MENU[1], "rationale": "r"}
+
+        patch = fixer.propose_fix(self.injected(), fixer.Diagnosis(RESEARCHER, 3), Leaky())
+        assert patch.target == "tool_guard"
+        assert "fault" not in json.dumps(called[0])
+
+
+# --------------------------------------------------------------------------- CONTRACT 4
+
+
+class TestSeedSplit:
+    """03 §3.2. Dev and test seeds never mix, and the split is by task."""
+
+    def test_only_tasks_correct_three_of_three_are_stable(self) -> None:
+        results = {
+            "a": [True, True, True],
+            "b": [True, True, False],
+            "c": [True, True],  # only two runs: not evidence of stability
+        }
+        assert seeds.stable_tasks(results) == ("a",)
+
+    def test_the_split_is_disjoint_and_deterministic(self) -> None:
+        tasks = [f"task-{i:03d}" for i in range(60)]
+        first = seeds.split_seeds(tasks, n_dev=20)
+        second = seeds.split_seeds(list(reversed(tasks)), n_dev=20)
+        assert first == second, "the split must not depend on input order"
+        assert len(first.dev) == 20 and len(first.test) == 40
+        assert not set(first.dev) & set(first.test)
+        first.assert_disjoint()
+
+    def test_too_few_stable_tasks_is_refused_not_silently_emptied(self) -> None:
+        with pytest.raises(ValueError, match="cannot fill"):
+            seeds.split_seeds([f"t{i}" for i in range(10)], n_dev=20)
+
+    def test_a_dev_seed_reaching_a_reported_set_raises(self) -> None:
+        split = seeds.split_seeds([f"task-{i:03d}" for i in range(60)], n_dev=20)
+        seeds.assert_reportable(split.test, split)  # the clean case must not raise
+        with pytest.raises(seeds.SeedLeak):
+            seeds.assert_reportable([split.test[0], split.dev[0]], split)
+
+    def test_a_manually_overlapping_split_is_caught(self) -> None:
+        bad = seeds.SeedSplit(dev=("a", "b"), test=("b", "c"))
+        with pytest.raises(seeds.SeedLeak):
+            bad.assert_disjoint()
+
+
+# --------------------------------------------------------------------------- RQ3 analysis
+
+
+def outcome(fix: int, control: int, fault: str = "F1", regressions: int = 0) -> TraceOutcome:
+    return TraceOutcome(
+        run_id=f"r{fix}{control}", fault=fault, diagnosed_step=3,
+        fix_pass=fix, control_pass=control, regressions=regressions,
+    )
+
+
+def test_rq3_reads_the_interval_and_not_the_p_value() -> None:
+    """DEC-091's rule in one test: a significant p with a CI spanning zero is NOT a pass."""
+    # 3 traces repaired by the fix, 2 by the control: a difference, but a wide interval at n = 5.
+    outcomes = [outcome(3, 0), outcome(3, 3), outcome(0, 3), outcome(3, 0), outcome(0, 0)]
+    result = rq3.analyse(outcomes)
+    assert not result.meets_success_rule
+    assert "NULL (DEC-091)" in rq3.verdict([result])
+    assert "do NOT change this verdict" in rq3.verdict([result])
+
+
+def test_rq3_passes_only_when_the_lower_bound_clears_zero() -> None:
+    outcomes = [outcome(3, 0) for _ in range(30)]
+    result = rq3.analyse(outcomes)
+    assert result.difference.low > 0
+    assert result.meets_success_rule
+    assert rq3.verdict([result]).startswith("PASS")
+
+
+def test_a_regression_over_the_limit_fails_even_with_a_clean_interval() -> None:
+    outcomes = [outcome(3, 0) for _ in range(29)] + [outcome(3, 0, regressions=2)]
+    result = rq3.analyse(outcomes)
+    assert result.difference.low > 0
+    assert not result.meets_success_rule
+    assert "clean seeds" in rq3.verdict([result])
+
+
+def test_t8_has_one_row_per_fault_type_plus_pooled() -> None:
+    rows = rq3.analyse_by_fault([outcome(3, 0, "F1"), outcome(2, 1, "F3"), outcome(0, 0, "F7")])
+    assert [r.label for r in rows] == ["F1", "F3", "F7", "pooled"]
+    assert rows[-1].n == 3
+
+
+def test_an_empty_set_says_so_rather_than_passing() -> None:
+    assert rq3.verdict([rq3.analyse([])]).startswith("NO DATA")
+
+
+# --------------------------------------------------------------------------- cost projection
+
+
+def test_the_cost_projection_reads_the_real_dated_price_list() -> None:
+    price_in, price_out = cost.list_price(cost.AGENT_MODEL)
+    assert (price_in, price_out) == (0.17, 0.36), "DEC-047's prices, from configs/pricing.yaml"
+
+
+def test_an_unpriced_model_is_refused_rather_than_guessed() -> None:
+    with pytest.raises(KeyError, match="must not invent a price"):
+        cost.list_price("some/unlisted-model")
+
+
+def test_both_plans_are_costed_and_the_smaller_one_is_cheaper() -> None:
+    full, small = cost.full_plan(), cost.smaller_plan()
+    assert full.total_usd > small.total_usd > 0
+    assert "not a decision to spend" in cost.render((full, small), budget_remaining=12.1779)
+
+
+def test_the_projection_names_its_prices_and_its_assumptions() -> None:
+    text = cost.render((cost.full_plan(),))
+    assert "Projection only" in text and "no API call was made ($0)" in text
+    assert "not** priced" in text or "not priced" in text
+
+
+# --------------------------------------------------------------------------- DEC-090
+
+
+class TestNoProviderImports:
+    """DEC-090: no ResearchDesk code path may reach a real provider.
+
+    Greps the source rather than trusting a mocked client, because the mock proves nothing about
+    what production code imports.
+    """
+
+    def test_no_module_imports_a_provider_sdk(self) -> None:
+        package = Path(__file__).resolve().parents[1] / "src" / "agentdoctor" / "researchdesk"
+        forbidden = ("import groq", "from groq", "import anthropic", "from anthropic",
+                     "import requests", "import httpx", "urllib.request")
+        offenders = []
+        for module in sorted(package.glob("*.py")):
+            source = module.read_text(encoding="utf-8")
+            for marker in forbidden:
+                if marker in source:
+                    offenders.append(f"{module.name}: {marker}")
+        assert not offenders, f"ResearchDesk must not reach a provider: {offenders}"
+
+    def test_run_app_has_no_default_client(self) -> None:
+        """A default client is how a build-only module quietly becomes a spending one."""
+        import inspect
+
+        signature = inspect.signature(run_app)
+        assert signature.parameters["client"].default is inspect.Parameter.empty

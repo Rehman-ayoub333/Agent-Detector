@@ -77,7 +77,7 @@ escalation policy**, which reads the cheap model's own answer before deciding.
 |---|---|---|---|---|
 | Who&When | **Test only.** Never trained on, never tuned against. | 184 runs, 4,092 steps | [Kevin355/Who_and_When](https://huggingface.co/datasets/Kevin355/Who_and_When) | See the dataset card; not independently recorded in this repository |
 | Who&When Pro (text split) | Train, validation, the calibration set (router-fit), prompt development | 6,257 runs, 44,212 steps | [Leoxx/whowhen_pro](https://huggingface.co/datasets/Leoxx/whowhen_pro) | CC BY 4.0 (confirmed on the card, `reports/week1_checks.md` §1.9) |
-| ResearchDesk | The project's own re-runnable app, for RQ3 | Not built yet; from April 2027 | This repository (`app/`) | MIT, as the code |
+| ResearchDesk | The project's own re-runnable app, for RQ3 | **App, injection, Fixer and verifier built 24 Dec 2026 (DEC-090, build only — no run, no paid call).** No traces generated yet | This repository (`src/agentdoctor/researchdesk/`) | MIT, as the code |
 
 Splits are grouped by seed task and stratified by benchmark, so no task appears on both sides of
 a split: `train 4376 · val 915 · test 943 · routerfit 100 · promptdev 30 · testB 120 · testA 184`.
@@ -93,11 +93,11 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 | M3 | Escalation policy and threshold sweep (RQ2) | 100% |
 | M4 | Final runs and results | 90% |
 | M5 | Paper draft (due 26 March 2027) | 70% |
-| M6 | RQ3 and ResearchDesk | 0% |
+| M6 | RQ3 and ResearchDesk | 20% |
 | M7 | Dashboard | 0% |
 | M8 | Final submission | 0% |
 
-**Overall 64.0%; paper track (M1-M5) 91.4%.** `docs/PROGRESS.md` is the authoritative status file.
+**Overall 66.0%; paper track (M1-M5) 91.4%.** `docs/PROGRESS.md` is the authoritative status file. (DEC-059 rule 3's weights: M1 10, M2-M5 15 each, M6-M8 10 each. M6 moving 0% -> 20% is the whole of the change; the paper track is unmoved.)
 
 What those partial numbers do and do not mean:
 
@@ -108,6 +108,13 @@ What those partial numbers do and do not mean:
   day-at-a-time schedule that put completion at 15 January 2027 ended when the Groq Developer tier
   took effect on 23 December (DEC-086), which raised the pacer from 8,000 to 250,000 tokens a
   minute and turned three weeks of queued calls into one afternoon.
+- **M6 at 20% - the app and the whole RQ3 apparatus are BUILT, and nothing has been run**
+  (DEC-090, 24 December 2026, build only). Three agents, three local tools, fault injection
+  F1-F7, 03 §3.5's five admissibility checks, replay with the fault kept active, the Fixer on
+  04 §4.2's fixed guard menu and the re-run verifier of 04 §4.3 - **55 tests, every model call
+  mocked, $0 spent, and a test that greps the source to prove no module can reach a
+  provider.** No seed has been sampled and no trace exists, so the 80% that remains is the
+  measurement. **DEC-091 fixes RQ3's analysis plan and success rule before any of it runs.**
 - **M3 at 100% - the escalation policy is FROZEN and has now been APPLIED** (`policy-freeze-v1`,
   22 December 2026): the
   post-call cascade at **τ = 0.80**, written into `configs/frozen.yaml` with the sha256 of both

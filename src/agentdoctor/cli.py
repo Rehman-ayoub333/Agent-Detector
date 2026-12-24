@@ -285,6 +285,36 @@ def _cmd_freeze_verify(_args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def _cmd_researchdesk_cost(args: argparse.Namespace) -> int:
+    """Project M6's cost at current list prices. **Makes no API call and runs nothing.**
+
+    DEC-090 permits the build only, so this is arithmetic over `configs/pricing.yaml` — the same
+    dated price list the ledger uses — and never a decision to spend.
+    """
+    from agentdoctor.paths import REPO_ROOT
+    from agentdoctor.researchdesk import cost
+
+    remaining: float | None = None
+    try:
+        from agentdoctor.data import db
+        from agentdoctor.llm.budget import budget_usd, read_spend
+
+        with db.open_db() as conn:
+            remaining = max(0.0, budget_usd() - read_spend(conn).paid_usd)
+    except Exception:  # noqa: BLE001 - a missing database must not block a projection
+        remaining = None
+    text = cost.render((cost.full_plan(), cost.smaller_plan()), budget_remaining=remaining)
+    out = REPO_ROOT / args.out
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8", newline="\n")
+    print(f"wrote {out}")
+    print(
+        f"full plan ${cost.full_plan().total_usd:.4f} - "
+        f"smaller option ${cost.smaller_plan().total_usd:.4f} - NOTHING WAS RUN"
+    )
+    return 0
+
+
 def _cmd_policy_check(_args: argparse.Namespace) -> int:
     """Print the escalation-policy freeze checklist (DEC-080). Calls nothing, spends nothing."""
     from agentdoctor.policy_freeze import readiness
@@ -537,6 +567,23 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("budget", help="spend so far: paid vs list price, by purpose")
     p.add_argument("--total-only", action="store_true", help="skip the per-purpose breakdown")
     p.set_defaults(func=_cmd_budget)
+
+    researchdesk = sub.add_parser(
+        "researchdesk", help="M6 / ResearchDesk (DEC-090: build only, no paid call)"
+    )
+    researchdesk_sub = researchdesk.add_subparsers(
+        dest="researchdesk_command", metavar="<subcommand>"
+    )
+    p = researchdesk_sub.add_parser(
+        "cost",
+        help="project what M6 would cost at current list prices; runs nothing, spends nothing",
+    )
+    p.add_argument(
+        "--out",
+        default="reports/m6_cost_projection.md",
+        help="where to write the projection (default: reports/m6_cost_projection.md)",
+    )
+    p.set_defaults(func=_cmd_researchdesk_cost)
 
     return parser
 

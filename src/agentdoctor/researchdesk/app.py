@@ -1,0 +1,233 @@
+"""The three-agent ResearchDesk app (03 §3.1), and the cache that makes replay exact.
+
+Planner → Researcher → Verifier-Writer, over the 10 local paragraphs of one HotpotQA
+distractor-setting question. Success is normalised exact match against the HotpotQA answer, so
+there is no LLM judge and therefore no judge error (03 §3.1).
+
+**Every model call goes through `AgentClient`, and every call is cached by its key.** The cache is
+what makes prefix replay exact rather than approximately exact: replaying steps 1…t−1 re-reads
+answers, it does not re-ask for them. `CachingClient` wraps any client and records every
+`(agent, prompt)` it has answered.
+
+**DEC-090: nothing here may reach a real provider.** `run_app` takes the client as an argument and
+has no default, so a caller that wants a real model has to go and build one; the tests inject
+`ScriptedClient`, and `test_no_network` asserts this module imports no provider SDK.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import unicodedata
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from agentdoctor.researchdesk.tools import Corpus, call_tool
+from agentdoctor.researchdesk.trace import (
+    MAX_STEPS,
+    PLANNER,
+    RESEARCHER,
+    VERIFIER,
+    Step,
+    Trace,
+)
+
+#: 03 §3.1: the Verifier may send the work back to the Researcher exactly once.
+MAX_REWORK = 1
+
+
+class AgentClient(Protocol):
+    """Whatever answers an agent's prompt. Deliberately the narrowest possible interface."""
+
+    def complete(self, agent: str, prompt: str) -> str: ...
+
+
+@dataclass
+class ScriptedClient:
+    """A fake client that answers from a script. **The only client the tests use.**
+
+    Keyed by `(agent, call_index_for_that_agent)` so a scripted run is readable: the Planner's
+    first reply, the Researcher's first, second and so on. An unscripted call raises rather than
+    returning a placeholder, because a silent placeholder would let a broken test pass.
+    """
+
+    script: dict[tuple[str, int], str]
+    calls: list[tuple[str, str]] = field(default_factory=list)
+
+    def complete(self, agent: str, prompt: str) -> str:
+        index = sum(1 for a, _ in self.calls if a == agent)
+        self.calls.append((agent, prompt))
+        try:
+            return self.script[(agent, index)]
+        except KeyError as exc:
+            raise KeyError(
+                f"ScriptedClient has no reply for {agent!r} call {index}; "
+                f"scripted: {sorted(self.script)}"
+            ) from exc
+
+
+def cache_key(agent: str, prompt: str) -> str:
+    digest = hashlib.sha256(f"{agent}\x00{prompt}".encode()).hexdigest()
+    return f"{agent}:{digest[:32]}"
+
+
+@dataclass
+class CachingClient:
+    """Wraps a client and remembers every answer, so a replay can re-read instead of re-ask.
+
+    `live_calls` counts what actually reached the wrapped client. A replay that is exact makes
+    **zero** live calls over the replayed prefix, and `test_replay.py` asserts exactly that.
+    """
+
+    inner: AgentClient
+    cache: dict[str, str] = field(default_factory=dict)
+    live_calls: int = 0
+
+    def complete(self, agent: str, prompt: str) -> str:
+        key = cache_key(agent, prompt)
+        if key in self.cache:
+            return self.cache[key]
+        self.live_calls += 1
+        answer = self.inner.complete(agent, prompt)
+        self.cache[key] = answer
+        return answer
+
+    def frozen(self) -> dict[str, str]:
+        return dict(self.cache)
+
+
+# --------------------------------------------------------------------------- answer checking
+
+
+def normalise_answer(text: str) -> str:
+    """HotpotQA's normalisation: lowercase, strip articles, punctuation and extra whitespace."""
+    text = unicodedata.normalize("NFKD", text or "").lower()
+    text = re.sub(r"\b(a|an|the)\b", " ", text)
+    text = re.sub(r"[^a-z0-9 ]", " ", text)
+    return " ".join(text.split())
+
+
+def is_correct(predicted: str | None, reference: str) -> bool:
+    if predicted is None:
+        return False
+    return normalise_answer(predicted) == normalise_answer(reference)
+
+
+# --------------------------------------------------------------------------- the agents
+
+
+def _parse_tool_call(reply: str) -> tuple[str, dict[str, object]] | None:
+    """An agent asks for a tool by emitting one JSON object. Anything else is a message."""
+    reply = reply.strip()
+    if not reply.startswith("{"):
+        return None
+    try:
+        payload = json.loads(reply)
+    except json.JSONDecodeError:
+        return None
+    name = payload.get("tool")
+    if not isinstance(name, str):
+        return None
+    args = payload.get("args")
+    return name, (args if isinstance(args, dict) else {})
+
+
+def _planner_prompt(question: str) -> str:
+    return (
+        f"You are the {PLANNER}. Split the question into 1-3 sub-questions, one per line.\n"
+        f"Question: {question}"
+    )
+
+
+def _researcher_prompt(question: str, plan: str, history: Iterable[str]) -> str:
+    seen = "\n".join(history)
+    return (
+        f"You are the {RESEARCHER}. Find evidence for each sub-question using the tools.\n"
+        f"Reply with one JSON object {{\"tool\": ..., \"args\": {{...}}}} to call a tool, or with "
+        f"plain text to hand your findings to the {VERIFIER}.\n"
+        f"Question: {question}\nPlan:\n{plan}\nSo far:\n{seen}"
+    )
+
+
+def _verifier_prompt(question: str, findings: str) -> str:
+    return (
+        f"You are the {VERIFIER}. Check the evidence. Reply with 'REWORK: <why>' to send it back "
+        f"once, or with 'ANSWER: <short answer>'.\n"
+        f"Question: {question}\nFindings:\n{findings}"
+    )
+
+
+@dataclass(frozen=True)
+class AppResult:
+    trace: Trace
+    correct: bool
+
+
+def run_app(
+    *,
+    run_id: str,
+    question: str,
+    reference_answer: str,
+    corpus: Corpus,
+    client: AgentClient,
+    seed_task_id: str | None = None,
+    split: str = "test",
+) -> AppResult:
+    """One clean run. Returns the trace in the common step schema and whether it was correct.
+
+    Steps are numbered from 1 and capped at `MAX_STEPS`; a run that hits the cap stops and is
+    recorded as it stands rather than being discarded, so the cap is visible in the data.
+    """
+    steps: list[Step] = []
+    history: list[str] = []
+
+    def add(agent: str | None, kind: str, content: str, **extra: object) -> None:
+        steps.append(Step(idx=len(steps) + 1, agent=agent, kind=kind, content=content, **extra))  # type: ignore[arg-type]
+
+    plan = client.complete(PLANNER, _planner_prompt(question))
+    add(PLANNER, "message", plan)
+
+    findings: list[str] = []
+    rework_used = 0
+    final_answer: str | None = None
+
+    while len(steps) < MAX_STEPS:
+        reply = client.complete(RESEARCHER, _researcher_prompt(question, plan, history))
+        parsed = _parse_tool_call(reply)
+        if parsed is not None:
+            name, args = parsed
+            add(RESEARCHER, "tool_call", reply, tool_name=name, tool_args=dict(args))
+            if len(steps) >= MAX_STEPS:
+                break
+            result = call_tool(corpus, name, args)
+            add(RESEARCHER, "tool_result", result, tool_name=name)
+            history.append(f"{name}({args}) -> {result}")
+            continue
+
+        add(RESEARCHER, "message", reply)
+        findings.append(reply)
+        if len(steps) >= MAX_STEPS:
+            break
+
+        verdict = client.complete(VERIFIER, _verifier_prompt(question, "\n".join(findings)))
+        add(VERIFIER, "message", verdict)
+        if verdict.strip().upper().startswith("REWORK") and rework_used < MAX_REWORK:
+            rework_used += 1
+            history.append(f"rework requested: {verdict}")
+            continue
+        if verdict.strip().upper().startswith("ANSWER:"):
+            final_answer = verdict.split(":", 1)[1].strip()
+        break
+
+    trace = Trace(
+        run_id=run_id,
+        question=question,
+        reference_answer=reference_answer,
+        steps=tuple(steps),
+        final_answer=final_answer,
+        seed_task_id=seed_task_id,
+        split=split,  # type: ignore[arg-type]
+    )
+    return AppResult(trace=trace, correct=is_correct(final_answer, reference_answer))
