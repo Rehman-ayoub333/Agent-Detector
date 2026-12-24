@@ -31,6 +31,7 @@
 | Abstract, §5.5 | frozen scorer recall@1, Test A | `5.5` | `reports/m4_results.md` | ✅ ok |
 | Abstract, §5.5 | always-first recall@1, Test A | `11.0` | `reports/m4_results.md` | ✅ ok |
 | §5.6, §7 | trimmed runs on Test A — 9 of 184 | `9` | `reports/m4_results.md` | ✅ ok |
+| §3.4, §5.6 | untrimmed runs on Test A — 184 - 9 | `175` | `reports/m4_results.md` | ✅ ok |
 | §5.6, §7 | untrimmed accuracy, Test A | `35.4` | `reports/m4_results.md` | ✅ ok |
 | §5.7 | best tau on the grid, Test A | `35.9` | `reports/m4_exploratory.md` | ✅ ok |
 | §5.7 | median p-hat, Test B | `0.925` | `reports/m4_exploratory.md` | ✅ ok |
@@ -71,5 +72,5 @@
 | §5.2, §8 | leak share, train split | `9.6` | `reports/rq1_baselines.md` | ✅ ok |
 | §5.2, §8 | leak share, validation split | `8.2` | `reports/rq1_baselines.md` | ✅ ok |
 
-**62 of 62 claims verified against their source file.**
+**63 of 63 claims verified against their source file.**
 

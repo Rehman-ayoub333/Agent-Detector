@@ -77,6 +77,10 @@ CLAIMS: tuple[Claim, ...] = (
     Claim("Abstract, §5.5", "always-first recall@1, Test A", "11.0", M4),
     # ---- §5.6 trimming
     Claim("§5.6, §7", "trimmed runs on Test A", "9", M4, "9 of 184"),
+    #: §3.4 quoted a pre-measurement estimate of 37 (20%) until 24 Dec, long after §7 was
+    #: corrected to the measured 9 (4.9%). Pinned here so the two sections cannot drift apart
+    #: again: 175 appears only as the untrimmed remainder, so it fails loudly if 37 comes back.
+    Claim("§3.4, §5.6", "untrimmed runs on Test A", "175", M4, "184 - 9"),
     Claim("§5.6, §7", "untrimmed accuracy, Test A", "35.4", M4),
     # ---- §5.7 exploratory
     Claim("§5.7", "best tau on the grid, Test A", "35.9", EXPLORE),

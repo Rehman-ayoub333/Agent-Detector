@@ -366,8 +366,8 @@ any spend; §9 gives the hashes.
 The cheap provider meters 8,000 tokens per minute, so prompts are capped at **7,500 metered
 tokens** (DEC-065). Over-cap prompts are trimmed by dropping the steps farthest from the top-`k`
 set first, protecting the top-`k` steps, inserting `[trimmed N steps]` markers and keeping the
-original step numbers. After trimming, **0 prompts exceed the cap**, and **37 of 184 Test A
-prompts (20%) are trimmed**. A trimmed prompt has had context removed, so it is a different
+original step numbers. After trimming, **0 prompts exceed the cap**, and **9 of 184 Test A
+prompts (4.9%) are trimmed**. A trimmed prompt has had context removed, so it is a different
 question; every metric is therefore also reported split by trimmed / untrimmed.
 
 Two measurements underpin the cap. Over 28 successful calls the provider's own `prompt_tokens`
