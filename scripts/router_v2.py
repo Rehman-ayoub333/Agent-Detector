@@ -67,10 +67,39 @@ class Repeat:
     random_high: float
 
 
-def top1_by_run(runs: list, runs_by_id: dict, *, seed: int) -> dict[str, int]:
+#: One repeat is a full 5-fold refit, and 2 sets x 10 repeats is 100 of them — more than fits in
+#: one invocation here, exactly as `scorer_v2_exploratory` found. Each `(set, seed)` top-1 map is
+#: cached so the work accumulates across runs; the key includes the seed, so a cached repeat is the
+#: same repeat and not a different one wearing its name.
+CACHE = Path(
+    "C:/Users/RIZWAN~1/AppData/Local/Temp/claude/F--PIAIC-6-PROJECTS-Agent-Detector/"
+    "190e3987-4c0c-4a48-ac5e-d53f9b568299/scratchpad/router_v2_top1.json"
+)
+
+
+def _cache() -> dict[str, dict[str, int]]:
+    import json
+
+    if CACHE.exists():
+        return dict(json.loads(CACHE.read_text(encoding="utf-8")))
+    return {}
+
+
+def top1_by_run(runs: list, runs_by_id: dict, *, set_name: str, seed: int) -> dict[str, int]:
     """Scorer v2's out-of-fold top-1 step for every run, under DEC-089's protocol unchanged."""
+    import json
+
+    store = _cache()
+    key = f"{set_name}:{seed}"
+    if key in store:
+        return {k: int(v) for k, v in store[key].items()}
     ranks, _notes = v2.v2_cv_ranks(runs, runs_by_id, seed=seed)
-    return {r.run_id: int(r.order[0]) for r in ranks if r.order}
+    top1 = {r.run_id: int(r.order[0]) for r in ranks if r.order}
+    store[key] = top1
+    CACHE.parent.mkdir(parents=True, exist_ok=True)
+    CACHE.write_text(json.dumps(store), encoding="utf-8")
+    print(f"  computed {key}: {len(top1)} runs")
+    return top1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -92,8 +121,8 @@ def main(argv: list[str] | None = None) -> int:
 
         #: Repeat 0's ranks fix the run set: a run v2 cannot rank (no valid labelled step) cannot
         #: be routed either, and dropping it here rather than per repeat keeps every repeat over
-        #: the same runs. The count is reported.
-        scoreable = set(top1_by_run(runs, runs_by_id, seed=v2.SEED))
+        #: the same runs. The count is reported. This is repeat 0 itself, not an extra pass.
+        scoreable = set(top1_by_run(runs, runs_by_id, set_name=set_name, seed=v2.SEED))
         shared = tuple(sorted(set(cheap) & set(strong) & scoreable))
         if not shared:
             sections.append(f"## {set_name}\n\nNo run has A1, A2 and a v2 score. Nothing computed.")
@@ -108,7 +137,7 @@ def main(argv: list[str] | None = None) -> int:
         repeats: list[Repeat] = []
         for repeat in range(N_REPEATS):
             seed = v2.SEED + repeat
-            top1 = top1_by_run(runs, runs_by_id, seed=seed)
+            top1 = top1_by_run(runs, runs_by_id, set_name=set_name, seed=seed)
             #: **The rule, exactly as DEC-096 states it.** An abstention or an out-of-range step
             #: is a disagreement: the cheap arm has not named v2's step, so the gate escalates.
             escalate = np.array(
@@ -207,6 +236,11 @@ def render_set(
     oracle_point, oracle_low, oracle_high = m4.boot_ci(oracle)
     gate_delta = m4.boot_ci(routed - cheap_correct)
 
+    kept_mask = ~median.escalate
+    kept_rate = m4.pct(float(cheap_correct[kept_mask].mean())) if kept_mask.any() else "n/a"
+    escalated_rate = (
+        m4.pct(float(cheap_correct[median.escalate].mean())) if median.escalate.any() else "n/a"
+    )
     cost = cheap_usd + rate.mean() * strong_usd
     break_even = 1.0 - cheap_usd / strong_usd if strong_usd else float("nan")
 
@@ -241,6 +275,23 @@ def render_set(
         f"| router − cheap arm (95% CI over runs) | {100 * gate_delta[0]:+.1f} points "
         f"({100 * gate_delta[1]:+.1f} – {100 * gate_delta[2]:+.1f}) |",
         f"| break-even escalation rate `1 − cheap/strong` | {m4.pct(break_even)} |",
+        "",
+        "### What the gate is actually doing",
+        "",
+        "The median repeat, split into the runs it kept and the runs it escalated. **This is the "
+        "part that explains both sets**, and it is one number: how reliable the cheap answer is "
+        "once it agrees with the scorer.",
+        "",
+        "| | runs | cheap arm correct there |",
+        "|---|---:|---:|",
+        f"| **kept** (cheap answer = v2's top step) | {int(kept_mask.sum())} | "
+        f"**{kept_rate}** |",
+        f"| **escalated** (they disagree) | {int(median.escalate.sum())} | {escalated_rate} |",
+        f"| all runs | {len(shared)} | {m4.pct(float(cheap_correct.mean()))} |",
+        "",
+        f"Of the {int(median.escalate.sum())} escalated runs the strong arm is right on "
+        f"{int(strong_correct[median.escalate].sum())}; of the {int(kept_mask.sum())} kept "
+        f"runs the cheap arm is right on {int(cheap_correct[kept_mask].sum())}.",
         "",
     ]
     return "\n".join(lines) + "\n"
