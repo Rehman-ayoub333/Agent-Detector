@@ -51,8 +51,12 @@ control at that rate.
 on that scorer; post-hoc, the guilty step sits in the *last* third of the log for 69.7% of in-domain
 runs but in the *first* third for 45.3% of out-of-domain runs, and the median `p̂` falls from 0.925
 to 0.389, which puts τ above almost the entire out-of-domain distribution. Sweeping τ across the
-whole pre-registered grid, no threshold recovers the result, and removing the scorer features makes
-it worse — so the failure is in the transfer of the signal, not in where the threshold was set. We
+whole pre-registered grid, no threshold recovers the result, and at **none** of the 101 thresholds
+does the policy beat random escalation matched to its own rate out of domain, while in domain it
+does so at 71 of them; the AUROC of `p̂` for the target that decides whether escalating pays —
+*strong model right and cheap model wrong* — is 0.091 in domain and **inverted at 0.624** out of
+it, so the policy escalates the runs least likely to benefit. The failure is in the transfer of the
+signal, not in where the threshold was set. We
 also report the cue-controlled baselines this benchmark family requires, and they are sobering: out
 of domain the frozen scorer's recall@1 (5.5% [2.2, 8.8]) is *below* the trivial always-first-step
 baseline (11.0% [6.6, 16.0]), so our scorer claims hold in domain and do not transfer.
@@ -845,22 +849,76 @@ features include step position, this is close to an inversion of the pattern it 
 it is consistent with the scorer's measured collapse from 96.0% recall@3 on the calibration set to
 35.4% on Test A (§5.4) and with always-first-step beating it at recall@1 (§5.5).
 
-**Removing the scorer does not help — it hurts, and this qualifies one sentence of §5.4.** The
-obvious repair is to drop the five scorer-derived signals and route on the cheap model's own
-confidence. Fitted on the calibration set with the same estimator, settings and cross-fitting as the
-frozen procedure, and with τ chosen on the calibration set by the same rule, that policy scores
-**23.9% on Test A** (9.8 points *below* the frozen policy) and **79.2% on Test B** (10.8 below); a
-confidence-only variant collapses to always-cheap, because the selection rule hands it τ = 0.00.
-**So the scorer signals do carry information even out of domain.** §5.4 reports that at a 90%
-escalation rate the frozen policy does not beat a matched random control, and that stands as
-written — but it should not be read as "the signals are noise on Test A". The narrower claim the
-evidence supports is that **at the operating point τ = 0.80 reaches out of domain, the policy
-escalates so indiscriminately that its decisions stop separating runs**, not that the underlying
-signals are uninformative. We state this because the stronger reading is the tempting one and it is
-not what we measured.
+**Removing the scorer does not help — but that is not evidence the scorer helps, and an earlier
+version of this paragraph drew exactly that wrong conclusion.** The obvious repair is to drop the
+five scorer-derived signals and route on the cheap model's own confidence. Fitted on the
+calibration set with the same estimator, settings and cross-fitting as the frozen procedure, and
+with τ chosen on the calibration set by the same rule, that policy scores **23.9% on Test A** (9.8
+points *below* the frozen policy) and **79.2% on Test B** (10.8 below); a confidence-only variant
+collapses to always-cheap, because the selection rule hands it τ = 0.00. So dropping the scorer is
+not a repair. **It does not follow that the scorer signals carry information out of domain, and we
+previously wrote that it did.** The two policies escalate at very different rates — **20.1%**
+against the frozen policy's **89.7%** on Test A — and the strong arm is 12.5 points more accurate
+than the cheap one there, so the higher-escalating policy wins whether or not any individual
+escalation decision is informative.
 
-**A scorer trained on natural failures does far better, which locates the cause in the training
-source rather than in the task (exploratory).** Under 5-fold cross-validation *inside* the
+**Held to the same escalation rate, the frozen policy does not beat chance on Test A at any
+threshold on the grid.** We therefore repeated §4.6's random-escalation control at **every** one of
+the 101 pre-registered τ values rather than at the frozen point alone, matching the control to each
+point's own realised rate over 1,000 draws (`reports/m4_exploratory.md` §(g)).
+
+| set | policy | τ | escalation rate | routed accuracy | random at the same rate | difference | p |
+|---|---|---:|---:|---|---|---|---:|
+| Test A | AD-cascade (frozen) | 0.80 | 89.7% | 33.7% [27.2, 40.8] | 34.6% [32.6, 37.0] | **−0.9** [−3.3, +1.1] | 0.859 |
+| Test A | no-scorer variant | 0.65 | 20.1% | 23.9% [17.9, 30.4] | 25.9% [23.4, 28.3] | **−2.0** [−4.3, +0.5] | 0.942 |
+| Test B | AD-cascade (frozen) | 0.80 | 25.0% | 90.0% [84.2, 95.0] | 76.7% [72.5, 80.8] | **+13.3** [+9.2, +17.5] | < 0.001 |
+| Test B | no-scorer variant | 0.65 | 23.3% | 79.2% [71.7, 85.8] | 76.6% [72.5, 80.8] | **+2.6** [−1.7, +6.7] | 0.132 |
+
+*The policy's interval is a bootstrap over runs; the control's and the difference's are over the
+1,000 draws of chance with the run sample held fixed, which makes p an exact one-sided
+randomisation p-value for the null that this escalation set is no better than a random set of the
+same size. Post-hoc and exploratory, like the rest of §5.7.*
+
+On **Test A the frozen policy clears its matched control at 0 of 101 τ values** (0 of the 99
+where the comparison is not degenerate by construction), and the no-scorer variant at 0 as well.
+**Both policies are at or below chance out of domain once the rate is held fixed.** Of the 9.8
+points separating them, **+8.7 are what moving a purely random rule from 20.1% to 89.7% buys on
+this set** (25.9% → 34.6%); and when the two are held to exactly the same 37 escalations their Test
+A accuracy is **identical** (23.9% each, paired difference **+0.0 [−2.2, +2.2]**), both below the
+25.9% a coin flip would have returned. On **Test B the frozen policy clears its control at 71 of
+101 τ values** including the frozen one, and beats the no-scorer variant by **+9.2 points [+4.2,
++14.2]** when both are held to the same 28 escalations — so the in-domain win is a win of the
+*choice* of runs, not of the rate, while the out-of-domain comparison is nothing of the kind.
+
+**AUROC says why, and the two targets disagree.** `p̂` is fitted to rank `cheap answer is correct`,
+but escalating only pays on runs where the **strong arm is right and the cheap arm wrong**.
+
+| set | target | AUROC of `p̂` [95% CI] | informative direction |
+|---|---|---|---|
+| Test B | cheap answer is correct | **0.973** [0.943, 0.995] | above 0.5 |
+| Test A | cheap answer is correct | **0.600** [0.513, 0.682] | above 0.5 |
+| Test B | strong right and cheap wrong | **0.091** [0.044, 0.149] | below 0.5 |
+| Test A | strong right and cheap wrong | **0.624** [0.527, 0.721] | below 0.5 |
+
+*Percentile bootstrap over runs, 10,000 resamples. The second target's informative direction is
+*below* 0.5 because the policy escalates on **low** `p̂`.*
+
+Out of domain `p̂` still ranks `cheap correct` slightly above chance — 0.600, with a lower bound
+above 0.5 — so it is not literally noise. But on the target that decides whether escalating is
+worth anything it is **inverted**, 0.624 with the whole interval above 0.5 where below 0.5 is the
+useful direction: the runs the policy is most confident about are disproportionately the ones the
+strong model would have rescued, so it spends its escalations on the runs least likely to benefit.
+That is a mechanism for landing *below* a random control rather than merely level with it. The two
+findings are consistent because most Test A runs the cheap arm gets wrong are runs the strong arm
+gets wrong too (107 of 184 are wrong under both arms), so identifying a cheap-arm failure buys
+nothing unless the strong arm would have fixed it. **§5.4's statement — that at a 90% escalation
+rate the frozen policy does not beat a matched random control — therefore needed no qualification,
+and the qualification an earlier draft added to it is withdrawn.** In domain the same `p̂` is
+sharply informative on both targets (0.973 and 0.091), which is what the in-domain result rests on.
+
+**A scorer trained on natural failures does far better, which is consistent with the cause being the
+training source rather than the task — but does not establish it (exploratory).** Under 5-fold
+cross-validation *inside* the
 out-of-domain set — folds grouped by question, the PCA fitted inside each training fold, our own
 fixed settings, no tuning on held-out folds, 10 repeats — the same feature set reaches **30.7%
 [±1.4] recall@1** and **63.8% [±2.8] recall@3**, against the frozen scorer's **5.5%** and
@@ -871,7 +929,16 @@ which is what an inverted position prior predicts. Second, a length-only control
 identical protocol reaches 20.8% / 48.8%, so length is a real part of the signal but not most of
 it. **This is cross-validated on a test set we have already opened, with the feature set chosen
 while those labels were visible: it is evidence about why the frozen scorer failed, and it is not a
-performance claim.** Even so, it does not rescue the pipeline on its own — under the better
+performance claim.** **Nor does it isolate "planted against natural" as the operative variable.**
+The two sources differ in several ways at once — the fault's origin, but also log length (median 10
+steps against 6, 90th percentile 65 against 11–12), the number of agents, the trace format and the
+harness that wrote it — and this experiment varies all of them together by changing which corpus
+the scorer trains on. What it shows is that **a scorer fitted inside the out-of-domain corpus ranks
+its guilty steps far better than one fitted outside it**, which is consistent with the training
+source being the cause and rules out "natural failures are unrankable"; it does not separate the
+fault's origin from the surface properties that travel with it. Separating them needs natural and
+planted failures over logs matched on length and format, which no public dataset we could find
+provides. Even so, it does not rescue the pipeline on its own — under the better
 rankings the filtered view would hold the guilty step 73.9% of the time against 65.7%, still
 leaving roughly a quarter of runs unanswerable by either arm. Source:
 `reports/scorer_v2_exploratory.md`.
@@ -904,8 +971,9 @@ five points on the runs where the guilty step survives (55.5% against 50.4%), an
 two effects nearly cancel. **Filtering removes noise and evidence at the same time**; out of domain
 its recall falls far enough for the second effect to catch up with the first. It does not excuse the policy's cost failure — escalating 90% of runs at 103.1%
 of always-strong cost is a verdict about targeting, and a third of those escalations paid the
-strong model to read a view with no answer in it. (This check was prompted by an independent
-diagnosis from our advisor, which estimated the same quantity at 62.4% with a proxy scorer.)
+strong model to read a view with no answer in it. (This check was prompted by a separate
+diagnostic run with a 24-feature proxy scorer, which put the same quantity at 62.4%; the figures
+reported here replay the frozen scorer instead.)
 
 **Figure 1 (F1).** Cost against step-exact accuracy on both test sets, with the frozen operating
 point circled, both single-model baselines and the oracle ceiling. The τ sweep shown is exploratory;
@@ -987,12 +1055,15 @@ input.**
 **1. The headline result does not transfer, and this is the central limitation of the work.** The
 frozen policy passes its pre-registered criterion on Test B and fails it on Test A (§5.4). Out of
 domain it escalates 90% of runs, costs **103.1%** of always-strong — more than the model it exists
-to avoid — and does not beat a random escalation control at that rate. Everything we claim about
+to avoid — and does not beat a random escalation control at that rate, nor, post-hoc, at any of the
+other 100 thresholds on the pre-registered grid (§5.7). Everything we claim about
 cost saving is therefore an **in-distribution** claim. We do not know, and this study cannot tell
 you, whether the in-domain win would survive on a third benchmark; we know only that it did not
 survive the one move we were able to test. §5.7 traces the mechanism post-hoc (the scorer's
-recall@3 falls from 96.0% to 35.4%, the median `p̂` from 0.925 to 0.389, and no threshold on the
-pre-registered grid recovers the result), but a mechanism is not a remedy. **The honest summary is
+recall@3 falls from 96.0% to 35.4%, the median `p̂` from 0.925 to 0.389, no threshold on the
+pre-registered grid recovers the result, and the AUROC of `p̂` for *strong right and cheap wrong*
+is inverted out of domain at 0.624 [0.527, 0.721] where below 0.5 is the useful direction), but a
+mechanism is not a remedy. **The honest summary is
 that a cost-aware escalation policy is only as portable as the signal it escalates on, and ours was
 not portable.** The obvious next study — fitting the policy on a calibration set drawn from both
 sources and freezing it again — is new work with a new pre-registration, not a repair of this one,
@@ -1088,11 +1159,20 @@ disabled on the model, so its output is not deterministic, and with one seed we 
 its run-to-run variance from a real difference. Where the cheap arm's three seeds disagree, we can
 say so; where the strong arm varies, we cannot.
 
-**7. Free-tier constraints shape the experiment, not just its cost.** The cheap arm runs on a free
-tier allowing 200,000 tokens a day, about 45 calls, so the three seeds take weeks of calendar time
-and the cap of §3.4 exists because of a per-minute rate limit rather than because of any
-methodological choice. A reviewer should read the 7,500-token cap as a constraint we worked
-inside, not as a design decision we would defend on its merits.
+**7. Provider rate limits shaped the experiment, not just its cost, and they changed part-way
+through.** The cheap arm ran on the provider's free tier for most of the study — 200,000 tokens a
+day, about 40–45 calls, at 8,000 tokens a minute — so the three seeds took weeks of calendar time
+and most of Test A was collected at that pace. On **23 December 2026** a paid developer tier took
+effect (250,000 tokens a minute, 500,000 requests a day, measured from the provider's own rate-limit
+headers), and the remaining 2,292 calls finished in a single afternoon. Two consequences a reviewer
+should weigh. First, the **7,500-token prompt cap of §3.4 exists because of the free tier's
+per-minute limit**, not because of any methodological choice, and we would not defend it on its
+merits; it is frozen into every result and cannot now be changed. Second, the **client-side rate
+limiter was the one frozen value amended mid-study** (8,000 → 250,000 tokens a minute), disclosed
+as a protocol deviation in §9: a rate limiter cannot alter a prompt, a schema, an output budget or
+a returned token, and the prompt cap did not move with it, so every prompt remains byte-identical
+to the ones already answered. All cheap-arm cost in this paper is reported at list price regardless
+of tier (§4.5), which over-states what was billed before 23 December and matches it after.
 
 **8. One cheap model and one strong model.** Every result is `gpt-oss-20b` against
 `claude-sonnet-5-5`. We cannot distinguish "cheap-to-strong routing works for failure attribution"
@@ -1145,10 +1225,17 @@ and ours is written into §4.6 precisely so that this case could not be reported
 **The mechanism matters more than either number.** Post-hoc (§5.7), the step scorer the policy
 escalates on collapses from 96.0% recall@3 on the calibration set to 35.4% out of domain, `p̂`'s
 median falls from 0.925 to 0.389, and the frozen threshold ends up above almost the entire
-out-of-domain distribution. No threshold on the pre-registered grid recovers the result, and
-removing the scorer signals makes accuracy worse rather than better — so the failure is in the
-*transfer of the evidence*, not in where the line was drawn or in the decision to use that evidence
-at all. The same shift also bites one stage earlier, and that bound is worth stating separately: because
+out-of-domain distribution. No threshold on the pre-registered grid recovers the result, and at
+**none** of the 101 thresholds does the policy beat random escalation matched to its own rate —
+against 71 of 101 in domain — so the failure is in the *transfer of the evidence*, not in where the
+line was drawn. The sharpest version of it is an AUROC: for the target that decides whether
+escalating pays at all, *strong model right and cheap model wrong*, `p̂` scores 0.091 in domain and
+**0.624 out of it** where below 0.5 is the informative direction, so out of domain the policy
+systematically escalates the runs least likely to benefit. Dropping the scorer signals does not
+repair this — accuracy falls further — but neither does that make them informative out of domain:
+held to the same escalation rate, the policy with the scorer and the policy without it are
+indistinguishable on the out-of-domain set, and both sit below chance. The same shift also bites
+one stage earlier, and that bound is worth stating separately: because
 both arms read a scorer-filtered view, the guilty step was outside the view — and the answer
 therefore unreachable for *either* model — in about a third of out-of-domain runs, against 3% in
 domain. **An escalation policy is a claim about which runs are hard, and it is exactly as portable

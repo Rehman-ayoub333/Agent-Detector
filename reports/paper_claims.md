@@ -46,6 +46,16 @@
 | §5.7 | full-log strong on hidden runs, Test A | `15.4` | `reports/m4_exploratory.md` | ✅ ok |
 | §5.7 | filtered strong on visible runs, Test A | `55.5` | `reports/m4_exploratory.md` | ✅ ok |
 | §5.7 | full-log strong on visible runs, Test A | `50.4` | `reports/m4_exploratory.md` | ✅ ok |
+| Abstract, §5.7, §8 | tau values beating matched random, Test A | `0 of 101` | `reports/m4_exploratory.md` | ✅ ok |
+| Abstract, §5.7, §8 | tau values beating matched random, Test B | `71 of 101` | `reports/m4_exploratory.md` | ✅ ok |
+| §5.7 | matched random control at the no-scorer rate, Test A | `25.9` | `reports/m4_exploratory.md` | ✅ ok |
+| §5.7 | randomisation p at the frozen tau, Test A | `0.859` | `reports/m4_exploratory.md` | ✅ ok |
+| §5.7 | accuracy bought by the escalation rate alone, Test A | `+8.7` | `reports/m4_exploratory.md` | ✅ ok |
+| §5.7 | frozen minus no-scorer at a matched rate, Test B | `+9.2` | `reports/m4_exploratory.md` | ✅ ok |
+| §5.7 | AUROC of p-hat for `cheap correct`, Test B | `0.973` | `reports/m4_exploratory.md` | ✅ ok |
+| §5.7 | AUROC of p-hat for `cheap correct`, Test A | `0.600` | `reports/m4_exploratory.md` | ✅ ok |
+| Abstract, §5.7, §8 | AUROC for `strong right, cheap wrong`, Test B | `0.091` | `reports/m4_exploratory.md` | ✅ ok |
+| Abstract, §5.7, §7, §8 | AUROC for `strong right, cheap wrong`, Test A (inverted) | `0.624` | `reports/m4_exploratory.md` | ✅ ok |
 | §5.3, §5.4 | frozen tau | `0.80` | `reports/escalation_thresholds.json` | ✅ ok |
 | §5.3 | A3 on calibration | `75.0` | `reports/escalation_calibration.md` | ✅ ok |
 | §5.3 | A4 on calibration | `82.0` | `reports/escalation_calibration.md` | ✅ ok |
@@ -61,5 +71,5 @@
 | §5.2, §8 | leak share, train split | `9.6` | `reports/rq1_baselines.md` | ✅ ok |
 | §5.2, §8 | leak share, validation split | `8.2` | `reports/rq1_baselines.md` | ✅ ok |
 
-**52 of 52 claims verified against their source file.**
+**62 of 62 claims verified against their source file.**
 

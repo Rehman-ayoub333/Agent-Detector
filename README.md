@@ -200,9 +200,18 @@ revises nothing. Source: `reports/m4_exploratory.md`.
 
 * **The threshold is not the problem.** Swept across the whole pre-registered grid, the best τ on
   Test A scores 35.9% — which is just always-strong. **No threshold recovers the result.**
-* **Removing the scorer makes it worse**, not better: −9.8 points on Test A, −10.8 on Test B. The
-  signals do carry information; the policy's failure is that at τ = 0.80 out of domain it escalates
-  so indiscriminately that its decisions stop separating runs.
+* **Removing the scorer makes it worse**, not better: −9.8 points on Test A, −10.8 on Test B — so
+  dropping it is not a repair. **It is not evidence that the signals work out of domain either, and
+  an earlier version of this bullet said it was.** The two policies escalate 20.1% and 89.7% of Test
+  A runs, and against random escalation **matched to its own rate** the frozen policy clears the
+  control at **0 of the 101** pre-registered τ values on Test A (33.7% against 34.6% [32.6, 37.0] at
+  τ = 0.80, p = 0.859) and at **71 of 101** on Test B (90.0% against 76.7% [72.5, 80.8], +13.3
+  points). +8.7 of those 9.8 points are what the rate alone buys; held to the same 37 escalations
+  the two policies score **identically** on Test A (23.9% each, +0.0 [−2.2, +2.2]), both *below*
+  chance. The AUROC of `p̂` for the target that decides whether escalating pays — *strong right and
+  cheap wrong*, where **below** 0.5 is informative — is **0.091** [0.044, 0.149] on Test B and
+  **inverted at 0.624** [0.527, 0.721] on Test A: out of domain the policy escalates the runs least
+  likely to benefit.
 * **It is a targeting failure, not an impossible set.** The frozen policy's own 33.7% was reachable
   by escalating **10.3%** of runs at 23.8% of always-strong cost, against the 89.7% and 103.1% it
   spent — identical accuracy for **4.3× the money**. The real ceiling is the benchmark: **107 of
@@ -211,18 +220,20 @@ revises nothing. Source: `reports/m4_exploratory.md`.
 * **A third of Test A was unanswerable before any model was called.** Both arms read the
   scorer-filtered view, and on Test A the guilty step is inside that view for only **65.7%** of
   runs, against 96-97% in domain. (Confirmed with the frozen scorer by
-  `scripts/verify_filter_visibility.py`, after an independent diagnosis by the project advisor
-  estimated it at 62.4% with a proxy model.) **But measured, the filter's cost is small and not
+  `scripts/verify_filter_visibility.py`, after a separate diagnostic run with a 24-feature proxy
+  scorer put it at 62.4%.) **But measured, the filter's cost is small and not
   distinguishable from zero**: both arms were also run on the *full* log, and the strong arm
   reaches **38.0%** there against **35.9%** filtered, a paired **-2.2 [-7.6, +3.3]**. Filtering
   destroys ~10 answerable runs and *gains* ~5 points where the guilty step survives, and the two
   nearly cancel. The benchmark, not the filter, is the binding constraint.
-* **The frozen scorer failed because of its training source, not because the task is impossible**
-  (exploratory, DEC-089). Cross-validated *on* natural failures - folds grouped by question, PCA
-  fitted inside each training fold, fixed settings, 10 repeats - the same features reach **30.7%
-  recall@1** against the frozen scorer's **5.5%**, which is **below chance (9.5%)**. These are
-  cross-validated numbers on an opened test set and are **not** a performance claim; scorer v1 is
-  unchanged and still the only scorer in the pipeline.
+* **Natural failures are rankable — the frozen scorer's failure is consistent with its training
+  source, not with an impossible task** (exploratory, DEC-089). Cross-validated *on* natural
+  failures - folds grouped by question, PCA fitted inside each training fold, fixed settings, 10
+  repeats - the same features reach **30.7% recall@1** against the frozen scorer's **5.5%**, which
+  is **below chance (9.5%)**. It does **not** isolate "planted against natural" as the cause:
+  changing the training corpus also changes log length, agent count, format and harness, and this
+  experiment moves all of them at once. These are cross-validated numbers on an opened test set and
+  are **not** a performance claim; scorer v1 is unchanged and still the only scorer in the pipeline.
 * **There is nowhere clean to test the fix yet.** TraceElephant, the obvious fresh natural-failure
   benchmark, reuses **135 of its 220 questions verbatim from Who&When**, leaving 41 fresh
   question-answering traces - too few for a pre-registered headline

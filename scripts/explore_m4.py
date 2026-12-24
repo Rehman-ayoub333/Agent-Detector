@@ -20,8 +20,13 @@ What is here, and why each one is worth doing:
   cheapest escalation that reaches it — which bounds how much of the Test A failure is "bad policy"
   versus "no headroom to find".
 * **(d) The full τ sweep on both test sets**, 0.00 to 1.00, with the frozen τ = 0.80 marked, as F1.
+* **(g) Rate-matched random escalation, and AUROC.** Sections (b) and (d) compare policies that
+  escalate different shares of the set, and on Test A the strong arm is 12.5 points better than the
+  cheap one, so escalation rate alone moves accuracy. (g) holds the rate fixed — 04 §3.6's random
+  control, at **every** τ rather than at one — and asks separately whether `p̂` ranks runs at all.
+  **It corrects (b).**
 
-Usage: `uv run python scripts/explore_m4.py --only a` (or b / c / d / all).
+Usage: `uv run python scripts/explore_m4.py --only a` (or b / c / d / f / g / all).
 """
 
 from __future__ import annotations
@@ -624,28 +629,42 @@ def analysis_b() -> None:
 
     lines += [
         "",
+        "> ⚠️ **CORRECTED BY SECTION (g).** An earlier version of this section read the "
+        "9.8-point gap between the no-scorer variant and the frozen policy on Test A as evidence "
+        "that **the scorer signals carry information out of domain**. That inference was "
+        "**confounded by the escalation rate** - the no-scorer variant escalates 20.1% of Test A "
+        "runs and the frozen policy 89.7% - and section (g) measures it: against random "
+        "escalation **at the same rate**, both policies are at or below chance on Test A, and "
+        "+8.7 of those 9.8 points are bought by the rate alone. **The claim is withdrawn.** The "
+        "tables below are unchanged; only the reading of them is.",
+        "",
         "**What it shows, including the part that cuts against our own framing.**",
         "",
         "* **Dropping the scorer does not rescue Test A - it makes accuracy worse.** The no-scorer "
         "variant scores **23.9%** there against the frozen policy's 33.7%, and the "
         "confidence-only variant collapses to always-cheap (its rule selected tau = 0.00 on the "
         "calibration set, so it escalates nothing). The hypothesis that motivated this analysis - "
-        "'the scorer is the problem, remove it' - is **not supported**.",
-        "* **So the scorer signals do carry information on Test A, and this qualifies a sentence "
-        "in the pre-registered report.** section 5.4 says that at a 90% escalation rate the "
-        "frozen policy does not beat a random control, which is true and stands. It would be "
-        "wrong to read that as 'the signals are noise': a policy built from the same cheap-arm "
-        "signals *without* the scorer does 9.8 points worse. The defensible statement is narrower "
-        "- **at the operating point tau = 0.80 selects out of domain, the policy escalates so "
-        "much that its decisions stop discriminating**, not that the underlying signals are "
-        "uninformative.",
+        "'the scorer is the problem, remove it' - is **not supported as a repair**.",
+        "* **But the gap is NOT evidence that the scorer signals work on Test A, and the two "
+        "policies escalate at rates too different to compare.** On Test A the strong arm is 12.5 "
+        "points more accurate than the cheap one, so a policy escalating 89.7% of runs beats one "
+        "escalating 20.1% whether or not a single escalation decision is informative. Section (g) "
+        "holds the rate fixed and finds **both** policies at or below random escalation at their "
+        "own rates, at the frozen tau and at every other tau on the grid; held to the same number "
+        "of escalations the two policies' Test A accuracy is **identical** (+0.0 points "
+        "[-2.2, +2.2]). The pre-registered report's statement in section 5.4 - at a 90% rate the "
+        "policy does not beat a random control - needed **no** qualification, and this section no "
+        "longer offers one.",
         "* **The honest comparison is at equal cost, and there the picture is less flattering to "
         "the frozen policy.** On Test A the no-scorer variant reaches 23.9% for 33.5% of "
         "always-strong cost while the frozen policy reaches 33.7% for 103.1%. Against section "
-        "(c)'s cost oracle - 33.7% for 23.8% - both are far from the frontier.",
-        "* **On Test B the frozen policy wins outright**, 90.0% against 79.2% at a similar "
-        "escalation rate (25% vs 23%), which is the clearest evidence in this file that the "
-        "scorer signals are what make the in-domain result work.",
+        "(c)'s cost oracle - 33.7% for 23.8% - both are far from the frontier, and against "
+        "section (g)'s matched random control at 89.7% (34.6%) the frozen policy is behind.",
+        "* **On Test B the frozen policy wins outright and the win survives rate matching**, "
+        "which is the real evidence that the scorer signals are what make the in-domain result "
+        "work: 90.0% against the no-scorer variant's 79.2% at a similar rate (25% vs 23%), 88.3% "
+        "against 79.2% when both are held to exactly 28 escalations (+9.2 points [+4.2, +14.2], "
+        "section (g)), and +13.3 points over a matched random control.",
         "* The cheap model's **self-reported confidence alone is worth nothing usable** under the "
         "pre-registered selection rule: given only that feature, the rule picks tau = 0.00 and "
         "escalates nothing.",
@@ -1081,6 +1100,488 @@ def analysis_f() -> None:
     write_section("(f) What the filter did to the models: full log against filtered", lines)
 
 
+# ------------------------------------------------- (g) rate-matched random control, and AUROC
+
+#: 04 §3.6's random-escalation control is averaged over this many draws. Same as
+#: `eval.analysis.RANDOM_ROUTER_DRAWS`, so the figures here are comparable with the headline's.
+RANDOM_DRAWS = 1_000
+
+#: Where the every-tenth-τ table samples the 101-point grid. The *full* grid is always swept; this
+#: only decides what gets printed, and the frozen τ is printed whatever it is.
+GRID_SAMPLE = tuple(np.round(np.arange(0.0, 1.01, 0.10), 2))
+
+
+def policy_probability(view: SetView, signals: tuple[str, ...], coefficients: dict[str, float],
+                       intercept: float) -> np.ndarray:
+    """p̂ for one linear policy on one set. No fitting happens here."""
+    matrix = np.array([[view.signals[r][s] for s in signals] for r in view.run_ids], dtype=float)
+    weights = np.array([coefficients[s] for s in signals], dtype=float)
+    return 1.0 / (1.0 + np.exp(-(matrix @ weights + intercept)))
+
+
+def random_draws_at_rate(
+    cheap_correct: np.ndarray,
+    strong_correct: np.ndarray,
+    rate: float,
+    *,
+    draws: int = RANDOM_DRAWS,
+    seed: int = BOOTSTRAP_SEED,
+) -> np.ndarray:
+    """Accuracy of escalating a uniformly random `rate` share of runs, once per draw.
+
+    The same construction as `eval.analysis.random_router`: `k = round(rate · n)` runs chosen
+    without replacement from a fresh `default_rng(seed)` per rate, so a rate's control does not
+    depend on where it sits in the τ grid. Accuracy is computed from the identity
+    `acc = cheap_mean + (1/n) · Σ_{escalated} (strong_i − cheap_i)`, which is exact.
+    """
+    n = int(cheap_correct.size)
+    k = int(round(rate * n))
+    gain = np.asarray(strong_correct, dtype=float) - np.asarray(cheap_correct, dtype=float)
+    base = float(np.mean(cheap_correct))
+    if k == 0:
+        return np.full(draws, base)
+    if k >= n:
+        return np.full(draws, base + float(gain.sum()) / n)
+    rng = np.random.default_rng(seed)
+    out = np.empty(draws, dtype=float)
+    for draw in range(draws):
+        out[draw] = base + float(gain[rng.choice(n, size=k, replace=False)].sum()) / n
+    return out
+
+
+@dataclass(frozen=True)
+class RateMatched:
+    """One (policy, τ) point beside random escalation at that point's own realised rate."""
+
+    tau: float
+    rate: float
+    accuracy: float
+    accuracy_low: float
+    accuracy_high: float
+    random_point: float
+    random_low: float
+    random_high: float
+    delta: float
+    delta_low: float
+    delta_high: float
+    p_value: float
+
+    @property
+    def beats_random(self) -> bool:
+        """04 §3.6's test, as `eval.analysis.beats_random` applies it: point above the control's
+        upper 95% bound. Overlap is reported as no evidence, not as a tie."""
+        return self.accuracy > self.random_high
+
+
+def rate_matched_point(
+    view: SetView, escalate: np.ndarray, *, tau: float, seed: int = BOOTSTRAP_SEED
+) -> RateMatched:
+    """Compare one escalation set with random escalation of the same size on the same runs.
+
+    Two kinds of uncertainty are reported, because they answer different questions. The policy's
+    own interval is a **bootstrap over runs** (the headline convention), i.e. "how precisely do we
+    know this accuracy". The control's interval and the difference's are over the **1,000 draws of
+    chance with the run sample held fixed**, i.e. "could this escalation set have been picked at
+    random" — which is the question a matched control exists to ask, and makes `p_value` an exact
+    one-sided randomisation p-value.
+    """
+    routed = np.where(escalate, view.strong_correct, view.cheap_correct)
+    accuracy, low, high = boot_ci(routed, seed=seed)
+    rate = float(escalate.mean())
+    draws = random_draws_at_rate(view.cheap_correct, view.strong_correct, rate, seed=seed)
+    delta = accuracy - draws
+    return RateMatched(
+        tau=tau,
+        rate=rate,
+        accuracy=accuracy,
+        accuracy_low=low,
+        accuracy_high=high,
+        random_point=float(draws.mean()),
+        random_low=float(np.quantile(draws, 0.025)),
+        random_high=float(np.quantile(draws, 0.975)),
+        delta=float(delta.mean()),
+        delta_low=float(np.quantile(delta, 0.025)),
+        delta_high=float(np.quantile(delta, 0.975)),
+        p_value=float(np.mean(draws >= accuracy)),
+    )
+
+
+def sweep_rate_matched(view: SetView, probability: np.ndarray) -> list[RateMatched]:
+    """Every τ on the pre-registered 101-point grid, each against its own matched control."""
+    return [
+        rate_matched_point(view, probability < tau, tau=float(tau))
+        for tau in np.round(np.arange(0.0, 1.01, 0.01), 2)
+    ]
+
+
+def _auc_rows(scores: np.ndarray, targets: np.ndarray) -> np.ndarray:
+    """AUROC of each row of `scores` against each row of `targets`, ties averaged.
+
+    The Mann-Whitney form, vectorised so a 10,000-resample bootstrap is affordable. Rows whose
+    target is all-0 or all-1 are returned as NaN and dropped by the caller.
+    """
+    from scipy.stats import rankdata
+
+    ranks = rankdata(scores, axis=1)
+    n_pos = targets.sum(axis=1).astype(float)
+    n_neg = float(targets.shape[1]) - n_pos
+    rank_sum = (ranks * targets).sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        auc = (rank_sum - n_pos * (n_pos + 1.0) / 2.0) / (n_pos * n_neg)
+    return np.where((n_pos > 0) & (n_neg > 0), auc, np.nan)
+
+
+def auroc_ci(
+    score: np.ndarray,
+    target: np.ndarray,
+    *,
+    seed: int = BOOTSTRAP_SEED,
+    resamples: int = BOOTSTRAP_RESAMPLES,
+) -> tuple[float, float, float, int, int]:
+    """AUROC with a percentile bootstrap over runs. Returns (point, low, high, n_pos, n_neg).
+
+    The point estimate is cross-checked against `sklearn.metrics.roc_auc_score`, so the fast
+    vectorised bootstrap is only trusted where it agrees with the reference implementation.
+    """
+    from sklearn.metrics import roc_auc_score
+
+    score = np.asarray(score, dtype=float)
+    target = np.asarray(target, dtype=int)
+    n_pos, n_neg = int(target.sum()), int(target.size - target.sum())
+    if n_pos == 0 or n_neg == 0:
+        return float("nan"), float("nan"), float("nan"), n_pos, n_neg
+    point = float(roc_auc_score(target, score))
+    reference = float(_auc_rows(score[None, :], target[None, :])[0])
+    assert abs(point - reference) < 1e-9, f"AUC implementations disagree: {point} vs {reference}"
+    rng = np.random.default_rng(seed)
+    idx = rng.integers(0, target.size, size=(resamples, target.size))
+    aucs = _auc_rows(score[idx], target[idx])
+    aucs = aucs[~np.isnan(aucs)]
+    return point, float(np.quantile(aucs, 0.025)), float(np.quantile(aucs, 0.975)), n_pos, n_neg
+
+
+def _no_scorer_policy(calib: SetView) -> tuple[dict[str, float], float, float]:
+    """Refit section (b)'s no-scorer variant exactly as (b) fits it, so (g) grades the same model.
+
+    Calibration set only, frozen estimator and settings, τ by DEC-082's rule on cross-fitted p̂.
+    No test label is read here.
+    """
+    matrix = matrix_for(calib, NO_SCORER_SIGNALS)
+    target = calib.cheap_correct.astype(int)
+    oof = cross_fitted_probability(matrix, target)
+    tau, _ = sweep_best_tau(
+        oof, calib.cheap_correct, calib.strong_correct, calib.cheap_usd, calib.strong_usd
+    )
+    model = fit_logistic(matrix, target)
+    coefficients = dict(zip(NO_SCORER_SIGNALS, model.coef_[0], strict=True))
+    return coefficients, float(model.intercept_[0]), tau
+
+
+def _matched_row(name: str, point: RateMatched) -> str:
+    verdict = "**yes**" if point.beats_random else "no"
+    return (
+        f"| {name} | {point.tau:.2f} | {pct(point.rate)} | "
+        f"{pct(point.accuracy)} [{pct(point.accuracy_low)}, {pct(point.accuracy_high)}] | "
+        f"{pct(point.random_point)} [{pct(point.random_low)}, {pct(point.random_high)}] | "
+        f"{100 * point.delta:+.1f} [{100 * point.delta_low:+.1f}, {100 * point.delta_high:+.1f}] | "
+        f"{point.p_value:.3f} | {verdict} |"
+    )
+
+
+MATCHED_HEADER = [
+    "| policy | tau | escalation rate | routed accuracy [95% CI over runs] | "
+    "random at the same rate [95% CI over draws] | difference [95% CI over draws] | p | "
+    "beats random? |",
+    "|---|---:|---:|---|---|---|---:|---|",
+]
+
+
+def analysis_g() -> None:
+    """Does the escalation *choice* beat chance at the same escalation rate, and does p̂ rank?"""
+    policy = frozen_policy()
+    calib = load_view(CALIBRATION, seed=HEADLINE_SEED)
+    ns_coefficients, ns_intercept, ns_tau = _no_scorer_policy(calib)
+
+    lines = [
+        "**Question, and why section (b) could not answer it.** Section (b) compared the no-scorer "
+        "policy's **23.9%** on Test A with the frozen policy's **33.7%** and read the 9.8-point "
+        "gap as evidence that the scorer signals carry information out of domain. That reading is "
+        "**confounded by the escalation rate**: the no-scorer policy escalates **20.1%** of Test A "
+        "runs and the frozen policy **89.7%**, and on Test A the strong arm is 12.5 points better "
+        "than the cheap one, so escalating four and a half times as often buys accuracy whether or "
+        "not a single escalation decision is informative. The right control is **random "
+        "escalation at the same rate**, which 04 section 3.6 already specifies and which the "
+        "pre-registered report applies at one point only. Here it is applied at **every** tau.",
+        "",
+        "**Method.** Stored predictions only, **no API call, $0.** For each policy, p̂ is computed "
+        "on each test set from the already-fitted coefficients (the frozen policy's from "
+        "`reports/escalation_thresholds.json`; the no-scorer variant refitted on the calibration "
+        "set exactly as section (b) fits it, with its own selection rule and no test label). At "
+        "each of the 101 pre-registered tau values the policy escalates `p̂ < tau`, and the "
+        "control escalates the **same number of runs chosen uniformly at random**, averaged over "
+        f"**{RANDOM_DRAWS} draws** (04 section 3.6's construction, matched at the rate for the "
+        "reason given in that section). Two intervals are reported because they answer different "
+        "questions: the policy's accuracy carries a **bootstrap over runs** (10,000 resamples, "
+        "seed 42 - the headline convention), and the control and the difference carry an interval "
+        "over the **draws of chance with the run sample held fixed**, which makes `p` an exact "
+        "one-sided randomisation p-value for the null that this escalation set is no better than "
+        "a random set of the same size. `beats random?` applies 04 section 3.6's own test as the "
+        "pre-registered code applies it: the policy's point estimate above the control's upper 95% "
+        "bound.",
+        "",
+    ]
+
+    summary: dict[str, dict[str, object]] = {}
+    for set_name in TEST_SETS:
+        view = load_view(set_name)
+        frozen_p = policy_probability(
+            view, policy.signals, policy.coefficients, policy.intercept
+        )
+        ns_p = policy_probability(view, NO_SCORER_SIGNALS, ns_coefficients, ns_intercept)
+        frozen_sweep = sweep_rate_matched(view, frozen_p)
+        ns_sweep = sweep_rate_matched(view, ns_p)
+        summary[set_name] = {
+            "view": view,
+            "frozen_p": frozen_p,
+            "ns_p": ns_p,
+            "frozen_sweep": frozen_sweep,
+            "ns_sweep": ns_sweep,
+        }
+
+        frozen_at_tau = next(p for p in frozen_sweep if abs(p.tau - policy.tau) < 1e-9)
+        ns_at_tau = next(p for p in ns_sweep if abs(p.tau - ns_tau) < 1e-9)
+        wins = [p for p in frozen_sweep if p.beats_random]
+        ns_wins = [p for p in ns_sweep if p.beats_random]
+
+        lines += [
+            f"### {set_name} (n = {len(view.run_ids)}, cheap arm "
+            f"{pct(float(view.cheap_correct.mean()))}, strong arm "
+            f"{pct(float(view.strong_correct.mean()))})",
+            "",
+            "**The two operating points that are actually claimed anywhere:**",
+            "",
+            *MATCHED_HEADER,
+            _matched_row("AD-cascade (frozen, pre-registered)", frozen_at_tau),
+            _matched_row("no-scorer (section (b)'s variant)", ns_at_tau),
+            "",
+            f"**The whole grid.** Of the 101 pre-registered tau values, the frozen policy's point "
+            f"estimate clears its own matched control's upper 95% bound at "
+            f"**{len(wins)}** of them"
+            + (
+                f" (tau = {', '.join(f'{p.tau:.2f}' for p in wins[:8])}"
+                + ("…" if len(wins) > 8 else "")
+                + ")"
+                if wins
+                else ""
+            )
+            + f", and the no-scorer policy at **{len(ns_wins)}**.",
+            "",
+            "Every tenth tau, frozen policy against its matched control:",
+            "",
+            *MATCHED_HEADER,
+        ]
+        for tau in GRID_SAMPLE:
+            point = next(p for p in frozen_sweep if abs(p.tau - tau) < 1e-9)
+            lines.append(_matched_row("AD-cascade (frozen)", point))
+        lines += ["", "Every tenth tau, no-scorer policy against its matched control:", "",
+                  *MATCHED_HEADER]
+        for tau in GRID_SAMPLE:
+            point = next(p for p in ns_sweep if abs(p.tau - tau) < 1e-9)
+            lines.append(_matched_row("no-scorer", point))
+        lines.append("")
+
+    # --- the equal-rate head-to-head section (b) should have run
+    lines += [
+        "### The comparison section (b) should have made: the two policies at the SAME rate",
+        "",
+        "Section (b)'s 9.8 points compare two policies escalating different shares of the set. "
+        "Here each policy escalates **exactly the same number of runs** - the `k` runs it ranks as "
+        "least likely to be answered correctly by the cheap arm - so only the *choice* of runs "
+        "differs. The rate shown is the no-scorer variant's own realised rate on that set, which "
+        "is the rate its 23.9% was earned at; the frozen policy is held to it instead of to its "
+        "own 89.7%.",
+        "",
+        "| set | escalation rate (k of n) | frozen policy's choice | no-scorer policy's choice | "
+        "random at the same rate | frozen - no-scorer |",
+        "|---|---|---|---|---|---|",
+    ]
+    for set_name in TEST_SETS:
+        bundle = summary[set_name]
+        view: SetView = bundle["view"]  # type: ignore[assignment]
+        n = len(view.run_ids)
+        ns_rate = next(
+            p for p in bundle["ns_sweep"] if abs(p.tau - ns_tau) < 1e-9  # type: ignore[union-attr]
+        ).rate
+        k = int(round(ns_rate * n))
+
+        def lowest_k(probability: np.ndarray, size: int = k) -> np.ndarray:
+            mask = np.zeros(probability.size, dtype=bool)
+            if size:
+                mask[np.argsort(probability, kind="stable")[:size]] = True
+            return mask
+
+        frozen_mask = lowest_k(bundle["frozen_p"])  # type: ignore[arg-type]
+        ns_mask = lowest_k(bundle["ns_p"])  # type: ignore[arg-type]
+        frozen_routed = np.where(frozen_mask, view.strong_correct, view.cheap_correct)
+        ns_routed = np.where(ns_mask, view.strong_correct, view.cheap_correct)
+        f_point, f_low, f_high = boot_ci(frozen_routed)
+        n_point, n_low, n_high = boot_ci(ns_routed)
+        draws = random_draws_at_rate(view.cheap_correct, view.strong_correct, k / n)
+        d_point, d_low, d_high = paired_diff_ci(frozen_routed, ns_routed)
+        lines.append(
+            f"| {set_name} | {pct(k / n)} ({k} of {n}) | "
+            f"{pct(f_point)} [{pct(f_low)}, {pct(f_high)}] | "
+            f"{pct(n_point)} [{pct(n_low)}, {pct(n_high)}] | "
+            f"{pct(float(draws.mean()))} [{pct(float(np.quantile(draws, 0.025)))}, "
+            f"{pct(float(np.quantile(draws, 0.975)))}] | "
+            f"{100 * d_point:+.1f} [{100 * d_low:+.1f}, {100 * d_high:+.1f}] |"
+        )
+
+    # --- AUROC
+    lines += [
+        "",
+        "### Does `p̂` rank runs at all? AUROC on both sets",
+        "",
+        "**Why two targets.** `p̂` is fitted to predict **`cheap answer is step-exact correct`**, "
+        "so that is the target it should rank well, and 0.5 is chance. But the target that "
+        "decides whether escalating is *worth anything* is **`strong right and cheap wrong`** - "
+        "the runs where paying for the strong model changes the answer. Both are reported, with "
+        "the AUROC of `p̂` itself in each case so the orientation is unambiguous:",
+        "",
+        "* For **`cheap correct`** the policy wants **high** `p̂` on positives, so **above 0.5 is "
+        "informative** and below 0.5 means the ordering is inverted.",
+        "* For **`strong right and cheap wrong`** the policy escalates on **low** `p̂`, so "
+        "**below 0.5 is informative** and above 0.5 means it escalates the wrong runs. (Read as "
+        "the escalation score `1 − p̂`, subtract from 1.)",
+        "",
+        "Intervals are a percentile bootstrap over runs, 10,000 resamples, seed 42. The point "
+        "estimate is cross-checked against `sklearn.metrics.roc_auc_score`.",
+        "",
+        "| set | policy | target | positives | AUROC of `p̂` [95% CI] | informative direction | "
+        "informative? |",
+        "|---|---|---|---:|---|---|---|",
+    ]
+    targets = (
+        ("cheap answer is correct", "above 0.5", lambda v: v.cheap_correct.astype(int)),
+        (
+            "strong right and cheap wrong",
+            "below 0.5",
+            lambda v: ((v.strong_correct > 0) & (v.cheap_correct == 0)).astype(int),
+        ),
+    )
+    auroc_store: dict[tuple[str, str, str], tuple[float, float, float]] = {}
+    for set_name in TEST_SETS:
+        bundle = summary[set_name]
+        view = bundle["view"]  # type: ignore[assignment]
+        for policy_name, probability in (
+            ("AD-cascade (frozen)", bundle["frozen_p"]),
+            ("no-scorer", bundle["ns_p"]),
+        ):
+            for target_name, direction, make in targets:
+                target = make(view)
+                point, low, high, n_pos, _ = auroc_ci(probability, target)  # type: ignore[arg-type]
+                auroc_store[(set_name, policy_name, target_name)] = (point, low, high)
+                if direction == "above 0.5":
+                    verdict = "**yes**" if low > 0.5 else ("no" if high < 0.5 else "no evidence")
+                else:
+                    verdict = "**yes**" if high < 0.5 else ("no" if low > 0.5 else "no evidence")
+                lines.append(
+                    f"| {set_name} | {policy_name} | {target_name} | {n_pos} | "
+                    f"{point:.3f} [{low:.3f}, {high:.3f}] | {direction} | {verdict} |"
+                )
+
+    # --- the findings, written from the numbers just computed
+    a_frozen = next(
+        p for p in summary["testA"]["frozen_sweep"] if abs(p.tau - policy.tau) < 1e-9  # type: ignore[union-attr]
+    )
+    b_frozen = next(
+        p for p in summary["testB"]["frozen_sweep"] if abs(p.tau - policy.tau) < 1e-9  # type: ignore[union-attr]
+    )
+    a_ns = next(
+        p for p in summary["testA"]["ns_sweep"] if abs(p.tau - ns_tau) < 1e-9  # type: ignore[union-attr]
+    )
+    a_wins = sum(1 for p in summary["testA"]["frozen_sweep"] if p.beats_random)  # type: ignore[union-attr]
+    b_wins = sum(1 for p in summary["testB"]["frozen_sweep"] if p.beats_random)  # type: ignore[union-attr]
+    a_auc = auroc_store[("testA", "AD-cascade (frozen)", "cheap answer is correct")]
+    b_auc = auroc_store[("testB", "AD-cascade (frozen)", "cheap answer is correct")]
+    a_auc_help = auroc_store[("testA", "AD-cascade (frozen)", "strong right and cheap wrong")]
+    b_auc_help = auroc_store[("testB", "AD-cascade (frozen)", "strong right and cheap wrong")]
+
+    lines += [
+        "",
+        "**What it shows, and it corrects section (b).**",
+        "",
+        f"* **On Test A the frozen policy does not beat random escalation at its own rate, at the "
+        f"frozen tau or at any other tau on the grid.** At tau = 0.80 it scores "
+        f"{pct(a_frozen.accuracy)} against a matched control's {pct(a_frozen.random_point)} "
+        f"[{pct(a_frozen.random_low)}, {pct(a_frozen.random_high)}], a difference of "
+        f"{100 * a_frozen.delta:+.1f} points "
+        f"[{100 * a_frozen.delta_low:+.1f}, {100 * a_frozen.delta_high:+.1f}] with a one-sided "
+        f"randomisation p of {a_frozen.p_value:.3f}. Across the whole 101-point grid it clears "
+        f"its control at **{a_wins} of 101** tau values. On Test B it clears it at **{b_wins} of "
+        f"101**, including the frozen point ({pct(b_frozen.accuracy)} against "
+        f"{pct(b_frozen.random_point)} [{pct(b_frozen.random_low)}, "
+        f"{pct(b_frozen.random_high)}], {100 * b_frozen.delta:+.1f} points, p = "
+        f"{b_frozen.p_value:.3f}).",
+        f"* **The no-scorer policy is at or below random at its own rate on Test A too.** It "
+        f"scores {pct(a_ns.accuracy)} escalating {pct(a_ns.rate)} of runs, against a matched "
+        f"control's {pct(a_ns.random_point)} [{pct(a_ns.random_low)}, {pct(a_ns.random_high)}] - "
+        f"a difference of {100 * a_ns.delta:+.1f} points "
+        f"[{100 * a_ns.delta_low:+.1f}, {100 * a_ns.delta_high:+.1f}], p = {a_ns.p_value:.3f}. So "
+        "**both** policies are indistinguishable from chance out of domain once the rate is held "
+        "fixed, which is the comparison section (b) failed to make.",
+        f"* **Section (b)'s 9.8 points were the escalation rate, not the scorer.** Moving a "
+        f"*random* escalation rule from {pct(a_ns.rate)} to {pct(a_frozen.rate)} on Test A raises "
+        f"its accuracy from {pct(a_ns.random_point)} to {pct(a_frozen.random_point)} - "
+        f"**{100 * (a_frozen.random_point - a_ns.random_point):+.1f} points bought by the rate "
+        f"alone**, against the {100 * (a_frozen.accuracy - a_ns.accuracy):+.1f} points section (b) "
+        "attributed to the scorer signals. Held to the same number of escalations the two "
+        "policies' choices are not separable at all on Test A (the equal-rate table above: "
+        "+0.0 points), and both sit below the random control at that rate.",
+        f"* **AUROC explains WHY, and the two targets disagree in a way that matters.** `p̂` ranks "
+        f"`cheap correct` at **{b_auc[0]:.3f}** [{b_auc[1]:.3f}, {b_auc[2]:.3f}] on Test B and "
+        f"**{a_auc[0]:.3f}** [{a_auc[1]:.3f}, {a_auc[2]:.3f}] on Test A - weak out of domain, but "
+        "with a lower bound above 0.5, so it is **not** literally uninformative about the cheap "
+        "arm's correctness. The decisive number is the other target. Escalating only pays on runs "
+        "where the **strong arm is right and the cheap arm wrong**, and there the informative "
+        f"direction is *below* 0.5: Test B delivers **{b_auc_help[0]:.3f}** "
+        f"[{b_auc_help[1]:.3f}, {b_auc_help[2]:.3f}], while Test A delivers "
+        f"**{a_auc_help[0]:.3f}** [{a_auc_help[1]:.3f}, {a_auc_help[2]:.3f}] - above 0.5, with the "
+        "whole interval above 0.5. **Out of domain `p̂` is inverted on the target that decides "
+        "whether escalating is worth anything**: the runs it is most confident about are "
+        "disproportionately the ones where the strong model would have rescued the answer, so the "
+        "policy spends its escalations on the runs least likely to benefit. That is a mechanism "
+        "for being *below* random rather than merely level with it.",
+        "* **Why 'ranks cheap-correct above chance' and 'no better than random' are both true.** "
+        "They are different questions. Most Test A runs the cheap arm gets wrong are runs the "
+        "strong arm also gets wrong (107 of 184 are wrong under both arms, section (c)), so "
+        "correctly identifying a cheap-arm failure buys nothing unless the strong arm would have "
+        "fixed it. A signal can therefore rank `cheap correct` slightly better than chance and "
+        "still route worse than chance, which is exactly what both halves of this section measure.",
+        "* **What this does and does not establish.** It does not show the scorer features are "
+        "worthless in general - on Test B the same `p̂` ranks `cheap correct` at 0.973, is sharply "
+        "informative on the escalation-relevant target, and the frozen policy beats its matched "
+        "control by 13.3 points. It shows that **out of domain the policy's ordering of runs does "
+        "not convert into any routing advantage at any rate**, and therefore that the sentence "
+        "section (b) wrote - 'the scorer signals do carry information on Test A' - is **not "
+        "supported by the evidence that was offered for it, and is contradicted by the "
+        "rate-matched comparison**. The pre-registered report's narrower statement (section 5.4: "
+        "at a 90% rate the policy does not beat a random control) was right as written, and the "
+        "qualification section (b) added to it is withdrawn.",
+        "* **One arithmetic caveat on '0 of 101'.** Two of the 101 grid points - tau = 0.00 and "
+        "tau = 1.00 - are identical to their own control by construction (escalate nothing, "
+        "escalate everything), so the honest count is 0 of the 99 points where the comparison is "
+        "even meaningful. It does not change the reading.",
+        "* **This is still exploratory**, like everything in this file. It changes no "
+        "pre-registered number: section 5.4's random control at the frozen rate was always part "
+        "of the pre-registered analysis, and this extends it to the rest of the grid and to a "
+        "variant that was never pre-registered at all.",
+    ]
+    # The title stays cp1252-printable: `write_section` prints it, and a Windows console cannot
+    # encode the combining circumflex of "p-hat". The body may use it; the heading may not.
+    write_section("(g) Rate-matched random escalation, and whether p-hat ranks runs at all", lines)
+
+
 # --------------------------------------------------------------------------- entry point
 
 
@@ -1090,6 +1591,7 @@ ANALYSES = {
     "c": analysis_c,
     "d": analysis_d,
     "f": analysis_f,
+    "g": analysis_g,
 }
 
 

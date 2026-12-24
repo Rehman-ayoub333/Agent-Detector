@@ -8,8 +8,13 @@ produces numbers that look like results and are not.
 
 **The question.** v1's recall@3 falls from 96.0% on the calibration set to 35.4% on Test A. Two
 explanations fit that equally well: *natural failures are intrinsically harder to rank than injected
-ones*, or *v1 was trained on the wrong kind of failure*. They imply different next steps, and only a
-scorer fitted on natural failures can tell them apart.
+ones*, or *v1 was trained on the wrong kind of failure*. They imply different next steps, and a
+scorer fitted on natural failures can rule out the first. **It cannot establish the second**, and
+nothing here should be written as though it does: the two corpora differ in the fault's origin
+*and* in log length, agent count, trace format and harness, and refitting on one corpus moves all of
+them at once. Read every figure below as "a scorer fitted inside this corpus ranks its guilty steps
+far better than one fitted outside it" — which is **consistent with** the training source being the
+cause, and is not a demonstration of it.
 
 **The protocol, fixed before anything ran (DEC-089).**
 
@@ -590,13 +595,24 @@ def main(argv: list[str] | None = None) -> int:
     lines += [
         "## What it shows",
         "",
-        "**1. The question this was built for, answered: v1 failed because of its TRAINING "
-        "SOURCE, not because natural failures are unrankable.** Trained on natural failures under "
+        "**1. Half the question this was built for, answered: NATURAL FAILURES ARE RANKABLE.** "
+        "Trained on natural failures under "
         f"cross-validation, the same feature set and the same settings reach "
         f"**{v2_all.mean('all', 'r1'):.1f}% recall@1** and **{v2_all.mean('all', 'r3'):.1f}% "
         f"recall@3**, against v1's **{v1_result.mean('all', 'r1'):.1f}%** and "
-        f"**{v1_result.mean('all', 'r3'):.1f}%**. Natural failures are rankable; v1 was fitted on "
-        "the wrong kind of failure.",
+        f"**{v1_result.mean('all', 'r3'):.1f}%**. So 'natural failures cannot be ranked' is ruled "
+        "out, and the result is **consistent with** v1 having been fitted on the wrong kind of "
+        "failure.",
+        "",
+        "**1a. It does NOT prove the training source is the cause, and must not be written as "
+        "though it does.** Changing which corpus the scorer trains on changes the fault's origin "
+        "(planted against natural) *and* everything that travels with it: log length (median 10 "
+        "steps here against 6 in domain, p90 65 against 11-12), agent count, trace format and the "
+        "harness that wrote it. This experiment moves all of them together, so it cannot attribute "
+        "the gain to any one. **Separating them needs natural and planted failures over logs "
+        "matched on length and format**, which no public dataset we could find provides. The "
+        "defensible statement is 'a scorer fitted inside this corpus ranks its guilty steps far "
+        "better than one fitted outside it', not 'planted training is why v1 failed'.",
         "",
         f"**2. v1 is WORSE THAN CHANCE at recall@1 on this set** — chance is "
         f"**{chance.get('all:r1', float('nan')):.1f}%** and v1 scores "

@@ -161,12 +161,14 @@ For comparison, the **frozen** policy chose tau = 0.80 on 9 signals and scored 8
 | no-scorer (confidence, abstain, n_steps, n_agents) | +4.0965 | +0.5064 | -0.4525 | -0.0997 | -0.4339 |
 | confidence-only | +0.4144 | +0.7698 | — | — | — |
 
+> ⚠️ **CORRECTED BY SECTION (g).** An earlier version of this section read the 9.8-point gap between the no-scorer variant and the frozen policy on Test A as evidence that **the scorer signals carry information out of domain**. That inference was **confounded by the escalation rate** - the no-scorer variant escalates 20.1% of Test A runs and the frozen policy 89.7% - and section (g) measures it: against random escalation **at the same rate**, both policies are at or below chance on Test A, and +8.7 of those 9.8 points are bought by the rate alone. **The claim is withdrawn.** The tables below are unchanged; only the reading of them is.
+
 **What it shows, including the part that cuts against our own framing.**
 
-* **Dropping the scorer does not rescue Test A - it makes accuracy worse.** The no-scorer variant scores **23.9%** there against the frozen policy's 33.7%, and the confidence-only variant collapses to always-cheap (its rule selected tau = 0.00 on the calibration set, so it escalates nothing). The hypothesis that motivated this analysis - 'the scorer is the problem, remove it' - is **not supported**.
-* **So the scorer signals do carry information on Test A, and this qualifies a sentence in the pre-registered report.** section 5.4 says that at a 90% escalation rate the frozen policy does not beat a random control, which is true and stands. It would be wrong to read that as 'the signals are noise': a policy built from the same cheap-arm signals *without* the scorer does 9.8 points worse. The defensible statement is narrower - **at the operating point tau = 0.80 selects out of domain, the policy escalates so much that its decisions stop discriminating**, not that the underlying signals are uninformative.
-* **The honest comparison is at equal cost, and there the picture is less flattering to the frozen policy.** On Test A the no-scorer variant reaches 23.9% for 33.5% of always-strong cost while the frozen policy reaches 33.7% for 103.1%. Against section (c)'s cost oracle - 33.7% for 23.8% - both are far from the frontier.
-* **On Test B the frozen policy wins outright**, 90.0% against 79.2% at a similar escalation rate (25% vs 23%), which is the clearest evidence in this file that the scorer signals are what make the in-domain result work.
+* **Dropping the scorer does not rescue Test A - it makes accuracy worse.** The no-scorer variant scores **23.9%** there against the frozen policy's 33.7%, and the confidence-only variant collapses to always-cheap (its rule selected tau = 0.00 on the calibration set, so it escalates nothing). The hypothesis that motivated this analysis - 'the scorer is the problem, remove it' - is **not supported as a repair**.
+* **But the gap is NOT evidence that the scorer signals work on Test A, and the two policies escalate at rates too different to compare.** On Test A the strong arm is 12.5 points more accurate than the cheap one, so a policy escalating 89.7% of runs beats one escalating 20.1% whether or not a single escalation decision is informative. Section (g) holds the rate fixed and finds **both** policies at or below random escalation at their own rates, at the frozen tau and at every other tau on the grid; held to the same number of escalations the two policies' Test A accuracy is **identical** (+0.0 points [-2.2, +2.2]). The pre-registered report's statement in section 5.4 - at a 90% rate the policy does not beat a random control - needed **no** qualification, and this section no longer offers one.
+* **The honest comparison is at equal cost, and there the picture is less flattering to the frozen policy.** On Test A the no-scorer variant reaches 23.9% for 33.5% of always-strong cost while the frozen policy reaches 33.7% for 103.1%. Against section (c)'s cost oracle - 33.7% for 23.8% - both are far from the frontier, and against section (g)'s matched random control at 89.7% (34.6%) the frozen policy is behind.
+* **On Test B the frozen policy wins outright and the win survives rate matching**, which is the real evidence that the scorer signals are what make the in-domain result work: 90.0% against the no-scorer variant's 79.2% at a similar rate (25% vs 23%), 88.3% against 79.2% when both are held to exactly 28 escalations (+9.2 points [+4.2, +14.2], section (g)), and +13.3 points over a matched random control.
 * The cheap model's **self-reported confidence alone is worth nothing usable** under the pre-registered selection rule: given only that feature, the rule picks tau = 0.00 and escalates nothing.
 
 ## (d) The full tau sweep on both test sets, and the figures
@@ -241,3 +243,135 @@ For comparison, the **frozen** policy chose tau = 0.80 on 9 signals and scored 8
 * **This is a design finding rather than a bug.** The filter is part of the frozen pipeline (DEC-011, DEC-067) and was pre-registered as a cost lever; what was not anticipated is that its recall collapses out of domain, taking both arms down with it. It does not change any pre-registered number and it must not be used to restate one.
 
 **One ledger note, for exactness.** The A3 cost per run divides by the 300 Test A + Test B runs that have an `ok` A3 row at seed 0 rather than 304: four runs were answered from cache without a new priced row. The effect on the mean is below a tenth of a cent and the same convention is used everywhere in this file.
+
+## (g) Rate-matched random escalation, and whether p-hat ranks runs at all
+
+**Question, and why section (b) could not answer it.** Section (b) compared the no-scorer policy's **23.9%** on Test A with the frozen policy's **33.7%** and read the 9.8-point gap as evidence that the scorer signals carry information out of domain. That reading is **confounded by the escalation rate**: the no-scorer policy escalates **20.1%** of Test A runs and the frozen policy **89.7%**, and on Test A the strong arm is 12.5 points better than the cheap one, so escalating four and a half times as often buys accuracy whether or not a single escalation decision is informative. The right control is **random escalation at the same rate**, which 04 section 3.6 already specifies and which the pre-registered report applies at one point only. Here it is applied at **every** tau.
+
+**Method.** Stored predictions only, **no API call, $0.** For each policy, p̂ is computed on each test set from the already-fitted coefficients (the frozen policy's from `reports/escalation_thresholds.json`; the no-scorer variant refitted on the calibration set exactly as section (b) fits it, with its own selection rule and no test label). At each of the 101 pre-registered tau values the policy escalates `p̂ < tau`, and the control escalates the **same number of runs chosen uniformly at random**, averaged over **1000 draws** (04 section 3.6's construction, matched at the rate for the reason given in that section). Two intervals are reported because they answer different questions: the policy's accuracy carries a **bootstrap over runs** (10,000 resamples, seed 42 - the headline convention), and the control and the difference carry an interval over the **draws of chance with the run sample held fixed**, which makes `p` an exact one-sided randomisation p-value for the null that this escalation set is no better than a random set of the same size. `beats random?` applies 04 section 3.6's own test as the pre-registered code applies it: the policy's point estimate above the control's upper 95% bound.
+
+### testA (n = 184, cheap arm 23.4%, strong arm 35.9%)
+
+**The two operating points that are actually claimed anywhere:**
+
+| policy | tau | escalation rate | routed accuracy [95% CI over runs] | random at the same rate [95% CI over draws] | difference [95% CI over draws] | p | beats random? |
+|---|---:|---:|---|---|---|---:|---|
+| AD-cascade (frozen, pre-registered) | 0.80 | 89.7% | 33.7% [27.2%, 40.8%] | 34.6% [32.6%, 37.0%] | -0.9 [-3.3, +1.1] | 0.859 | no |
+| no-scorer (section (b)'s variant) | 0.65 | 20.1% | 23.9% [17.9%, 30.4%] | 25.9% [23.4%, 28.3%] | -2.0 [-4.3, +0.5] | 0.942 | no |
+
+**The whole grid.** Of the 101 pre-registered tau values, the frozen policy's point estimate clears its own matched control's upper 95% bound at **0** of them, and the no-scorer policy at **0**.
+
+Every tenth tau, frozen policy against its matched control:
+
+| policy | tau | escalation rate | routed accuracy [95% CI over runs] | random at the same rate [95% CI over draws] | difference [95% CI over draws] | p | beats random? |
+|---|---:|---:|---|---|---|---:|---|
+| AD-cascade (frozen) | 0.00 | 0.0% | 23.4% [17.4%, 29.9%] | 23.4% [23.4%, 23.4%] | +0.0 [+0.0, +0.0] | 1.000 | no |
+| AD-cascade (frozen) | 0.10 | 16.8% | 23.4% [17.4%, 29.9%] | 25.5% [22.8%, 28.3%] | -2.2 [-4.9, +0.5] | 0.973 | no |
+| AD-cascade (frozen) | 0.20 | 26.1% | 24.5% [18.5%, 31.0%] | 26.6% [23.9%, 29.3%] | -2.1 [-4.9, +0.6] | 0.947 | no |
+| AD-cascade (frozen) | 0.30 | 38.6% | 26.6% [20.1%, 33.2%] | 28.1% [24.5%, 31.5%] | -1.5 [-4.9, +2.2] | 0.827 | no |
+| AD-cascade (frozen) | 0.40 | 52.7% | 26.1% [20.1%, 32.6%] | 30.0% [26.6%, 33.7%] | -3.9 [-7.6, -0.5] | 0.992 | no |
+| AD-cascade (frozen) | 0.50 | 81.5% | 32.1% [25.5%, 39.1%] | 33.6% [31.0%, 35.9%] | -1.6 [-3.8, +1.1] | 0.918 | no |
+| AD-cascade (frozen) | 0.60 | 88.6% | 33.7% [27.2%, 40.8%] | 34.5% [32.1%, 37.0%] | -0.8 [-3.3, +1.6] | 0.829 | no |
+| AD-cascade (frozen) | 0.70 | 88.6% | 33.7% [27.2%, 40.8%] | 34.5% [32.1%, 37.0%] | -0.8 [-3.3, +1.6] | 0.829 | no |
+| AD-cascade (frozen) | 0.80 | 89.7% | 33.7% [27.2%, 40.8%] | 34.6% [32.6%, 37.0%] | -0.9 [-3.3, +1.1] | 0.859 | no |
+| AD-cascade (frozen) | 0.90 | 90.8% | 33.7% [27.2%, 40.8%] | 34.7% [32.6%, 36.4%] | -1.0 [-2.7, +1.1] | 0.915 | no |
+| AD-cascade (frozen) | 1.00 | 100.0% | 35.9% [28.8%, 42.9%] | 35.9% [35.9%, 35.9%] | -0.0 [-0.0, -0.0] | 1.000 | no |
+
+Every tenth tau, no-scorer policy against its matched control:
+
+| policy | tau | escalation rate | routed accuracy [95% CI over runs] | random at the same rate [95% CI over draws] | difference [95% CI over draws] | p | beats random? |
+|---|---:|---:|---|---|---|---:|---|
+| no-scorer | 0.00 | 0.0% | 23.4% [17.4%, 29.9%] | 23.4% [23.4%, 23.4%] | +0.0 [+0.0, +0.0] | 1.000 | no |
+| no-scorer | 0.10 | 11.4% | 23.4% [17.4%, 29.9%] | 24.8% [22.8%, 26.6%] | -1.4 [-3.3, +0.5] | 0.937 | no |
+| no-scorer | 0.20 | 13.6% | 23.4% [17.4%, 29.9%] | 25.1% [22.8%, 27.2%] | -1.7 [-3.8, +0.5] | 0.960 | no |
+| no-scorer | 0.30 | 14.7% | 23.9% [17.9%, 30.4%] | 25.2% [22.8%, 27.7%] | -1.3 [-3.8, +1.1] | 0.895 | no |
+| no-scorer | 0.40 | 16.8% | 23.9% [17.9%, 30.4%] | 25.5% [22.8%, 28.3%] | -1.6 [-4.3, +1.1] | 0.935 | no |
+| no-scorer | 0.50 | 17.4% | 23.9% [17.9%, 30.4%] | 25.6% [22.8%, 28.3%] | -1.7 [-4.3, +1.1] | 0.941 | no |
+| no-scorer | 0.60 | 19.6% | 23.9% [17.9%, 30.4%] | 25.9% [23.4%, 28.8%] | -2.0 [-4.9, +0.5] | 0.945 | no |
+| no-scorer | 0.70 | 21.7% | 23.4% [17.4%, 29.9%] | 26.2% [23.4%, 28.8%] | -2.8 [-5.4, +0.0] | 0.984 | no |
+| no-scorer | 0.80 | 26.6% | 23.9% [17.9%, 30.4%] | 26.7% [23.9%, 29.9%] | -2.8 [-6.0, +0.0] | 0.978 | no |
+| no-scorer | 0.90 | 73.4% | 32.1% [25.5%, 39.1%] | 32.5% [29.3%, 35.3%] | -0.5 [-3.3, +2.7] | 0.695 | no |
+| no-scorer | 1.00 | 100.0% | 35.9% [28.8%, 42.9%] | 35.9% [35.9%, 35.9%] | -0.0 [-0.0, -0.0] | 1.000 | no |
+
+### testB (n = 120, cheap arm 75.8%, strong arm 79.2%)
+
+**The two operating points that are actually claimed anywhere:**
+
+| policy | tau | escalation rate | routed accuracy [95% CI over runs] | random at the same rate [95% CI over draws] | difference [95% CI over draws] | p | beats random? |
+|---|---:|---:|---|---|---|---:|---|
+| AD-cascade (frozen, pre-registered) | 0.80 | 25.0% | 90.0% [84.2%, 95.0%] | 76.7% [72.5%, 80.8%] | +13.3 [+9.2, +17.5] | 0.000 | **yes** |
+| no-scorer (section (b)'s variant) | 0.65 | 23.3% | 79.2% [71.7%, 85.8%] | 76.6% [72.5%, 80.8%] | +2.6 [-1.7, +6.7] | 0.132 | no |
+
+**The whole grid.** Of the 101 pre-registered tau values, the frozen policy's point estimate clears its own matched control's upper 95% bound at **71** of them (tau = 0.21, 0.22, 0.26, 0.27, 0.28, 0.29, 0.30, 0.31…), and the no-scorer policy at **11**.
+
+Every tenth tau, frozen policy against its matched control:
+
+| policy | tau | escalation rate | routed accuracy [95% CI over runs] | random at the same rate [95% CI over draws] | difference [95% CI over draws] | p | beats random? |
+|---|---:|---:|---|---|---|---:|---|
+| AD-cascade (frozen) | 0.00 | 0.0% | 75.8% [68.3%, 83.3%] | 75.8% [75.8%, 75.8%] | +0.0 [+0.0, +0.0] | 1.000 | no |
+| AD-cascade (frozen) | 0.10 | 0.8% | 75.8% [68.3%, 83.3%] | 75.9% [75.0%, 76.7%] | -0.0 [-0.8, +0.8] | 0.893 | no |
+| AD-cascade (frozen) | 0.20 | 3.3% | 77.5% [70.0%, 84.2%] | 76.0% [74.2%, 77.5%] | +1.5 [+0.0, +3.3] | 0.083 | no |
+| AD-cascade (frozen) | 0.30 | 10.0% | 80.8% [73.3%, 87.5%] | 76.2% [73.3%, 79.2%] | +4.7 [+1.7, +7.5] | 0.003 | **yes** |
+| AD-cascade (frozen) | 0.40 | 14.2% | 80.8% [73.3%, 87.5%] | 76.3% [73.3%, 80.0%] | +4.5 [+0.8, +7.5] | 0.008 | **yes** |
+| AD-cascade (frozen) | 0.50 | 23.3% | 88.3% [82.5%, 94.2%] | 76.6% [72.5%, 80.8%] | +11.8 [+7.5, +15.8] | 0.000 | **yes** |
+| AD-cascade (frozen) | 0.60 | 25.0% | 90.0% [84.2%, 95.0%] | 76.7% [72.5%, 80.8%] | +13.3 [+9.2, +17.5] | 0.000 | **yes** |
+| AD-cascade (frozen) | 0.70 | 25.0% | 90.0% [84.2%, 95.0%] | 76.7% [72.5%, 80.8%] | +13.3 [+9.2, +17.5] | 0.000 | **yes** |
+| AD-cascade (frozen) | 0.80 | 25.0% | 90.0% [84.2%, 95.0%] | 76.7% [72.5%, 80.8%] | +13.3 [+9.2, +17.5] | 0.000 | **yes** |
+| AD-cascade (frozen) | 0.90 | 32.5% | 89.2% [83.3%, 94.2%] | 76.9% [72.5%, 81.7%] | +12.2 [+7.5, +16.7] | 0.000 | **yes** |
+| AD-cascade (frozen) | 1.00 | 100.0% | 79.2% [71.7%, 85.8%] | 79.2% [79.2%, 79.2%] | +0.0 [+0.0, +0.0] | 1.000 | no |
+
+Every tenth tau, no-scorer policy against its matched control:
+
+| policy | tau | escalation rate | routed accuracy [95% CI over runs] | random at the same rate [95% CI over draws] | difference [95% CI over draws] | p | beats random? |
+|---|---:|---:|---|---|---|---:|---|
+| no-scorer | 0.00 | 0.0% | 75.8% [68.3%, 83.3%] | 75.8% [75.8%, 75.8%] | +0.0 [+0.0, +0.0] | 1.000 | no |
+| no-scorer | 0.10 | 0.0% | 75.8% [68.3%, 83.3%] | 75.8% [75.8%, 75.8%] | +0.0 [+0.0, +0.0] | 1.000 | no |
+| no-scorer | 0.20 | 0.0% | 75.8% [68.3%, 83.3%] | 75.8% [75.8%, 75.8%] | +0.0 [+0.0, +0.0] | 1.000 | no |
+| no-scorer | 0.30 | 0.8% | 75.8% [68.3%, 83.3%] | 75.9% [75.0%, 76.7%] | -0.0 [-0.8, +0.8] | 0.893 | no |
+| no-scorer | 0.40 | 0.8% | 75.8% [68.3%, 83.3%] | 75.9% [75.0%, 76.7%] | -0.0 [-0.8, +0.8] | 0.893 | no |
+| no-scorer | 0.50 | 5.8% | 75.0% [66.7%, 82.5%] | 76.0% [74.2%, 78.3%] | -1.0 [-3.3, +0.8] | 0.892 | no |
+| no-scorer | 0.60 | 15.0% | 79.2% [71.7%, 85.8%] | 76.4% [73.3%, 80.0%] | +2.7 [-0.8, +5.8] | 0.090 | no |
+| no-scorer | 0.70 | 25.0% | 79.2% [71.7%, 85.8%] | 76.7% [72.5%, 80.8%] | +2.5 [-1.7, +6.7] | 0.172 | no |
+| no-scorer | 0.80 | 52.5% | 85.8% [79.2%, 91.7%] | 77.6% [73.3%, 82.5%] | +8.3 [+3.3, +12.5] | 0.000 | **yes** |
+| no-scorer | 0.90 | 55.0% | 85.8% [79.2%, 91.7%] | 77.7% [73.3%, 82.5%] | +8.2 [+3.3, +12.5] | 0.000 | **yes** |
+| no-scorer | 1.00 | 100.0% | 79.2% [71.7%, 85.8%] | 79.2% [79.2%, 79.2%] | +0.0 [+0.0, +0.0] | 1.000 | no |
+
+### The comparison section (b) should have made: the two policies at the SAME rate
+
+Section (b)'s 9.8 points compare two policies escalating different shares of the set. Here each policy escalates **exactly the same number of runs** - the `k` runs it ranks as least likely to be answered correctly by the cheap arm - so only the *choice* of runs differs. The rate shown is the no-scorer variant's own realised rate on that set, which is the rate its 23.9% was earned at; the frozen policy is held to it instead of to its own 89.7%.
+
+| set | escalation rate (k of n) | frozen policy's choice | no-scorer policy's choice | random at the same rate | frozen - no-scorer |
+|---|---|---|---|---|---|
+| testA | 20.1% (37 of 184) | 23.9% [17.9%, 30.4%] | 23.9% [17.9%, 30.4%] | 25.9% [23.4%, 28.3%] | +0.0 [-2.2, +2.2] |
+| testB | 23.3% (28 of 120) | 88.3% [82.5%, 94.2%] | 79.2% [71.7%, 85.8%] | 76.6% [72.5%, 80.8%] | +9.2 [+4.2, +14.2] |
+
+### Does `p̂` rank runs at all? AUROC on both sets
+
+**Why two targets.** `p̂` is fitted to predict **`cheap answer is step-exact correct`**, so that is the target it should rank well, and 0.5 is chance. But the target that decides whether escalating is *worth anything* is **`strong right and cheap wrong`** - the runs where paying for the strong model changes the answer. Both are reported, with the AUROC of `p̂` itself in each case so the orientation is unambiguous:
+
+* For **`cheap correct`** the policy wants **high** `p̂` on positives, so **above 0.5 is informative** and below 0.5 means the ordering is inverted.
+* For **`strong right and cheap wrong`** the policy escalates on **low** `p̂`, so **below 0.5 is informative** and above 0.5 means it escalates the wrong runs. (Read as the escalation score `1 − p̂`, subtract from 1.)
+
+Intervals are a percentile bootstrap over runs, 10,000 resamples, seed 42. The point estimate is cross-checked against `sklearn.metrics.roc_auc_score`.
+
+| set | policy | target | positives | AUROC of `p̂` [95% CI] | informative direction | informative? |
+|---|---|---|---:|---|---|---|
+| testA | AD-cascade (frozen) | cheap answer is correct | 43 | 0.600 [0.513, 0.682] | above 0.5 | **yes** |
+| testA | AD-cascade (frozen) | strong right and cheap wrong | 34 | 0.624 [0.527, 0.721] | below 0.5 | no |
+| testA | no-scorer | cheap answer is correct | 43 | 0.662 [0.576, 0.745] | above 0.5 | **yes** |
+| testA | no-scorer | strong right and cheap wrong | 34 | 0.609 [0.521, 0.694] | below 0.5 | no |
+| testB | AD-cascade (frozen) | cheap answer is correct | 91 | 0.973 [0.943, 0.995] | above 0.5 | **yes** |
+| testB | AD-cascade (frozen) | strong right and cheap wrong | 19 | 0.091 [0.044, 0.149] | below 0.5 | **yes** |
+| testB | no-scorer | cheap answer is correct | 91 | 0.754 [0.652, 0.849] | above 0.5 | **yes** |
+| testB | no-scorer | strong right and cheap wrong | 19 | 0.342 [0.226, 0.463] | below 0.5 | **yes** |
+
+**What it shows, and it corrects section (b).**
+
+* **On Test A the frozen policy does not beat random escalation at its own rate, at the frozen tau or at any other tau on the grid.** At tau = 0.80 it scores 33.7% against a matched control's 34.6% [32.6%, 37.0%], a difference of -0.9 points [-3.3, +1.1] with a one-sided randomisation p of 0.859. Across the whole 101-point grid it clears its control at **0 of 101** tau values. On Test B it clears it at **71 of 101**, including the frozen point (90.0% against 76.7% [72.5%, 80.8%], +13.3 points, p = 0.000).
+* **The no-scorer policy is at or below random at its own rate on Test A too.** It scores 23.9% escalating 20.1% of runs, against a matched control's 25.9% [23.4%, 28.3%] - a difference of -2.0 points [-4.3, +0.5], p = 0.942. So **both** policies are indistinguishable from chance out of domain once the rate is held fixed, which is the comparison section (b) failed to make.
+* **Section (b)'s 9.8 points were the escalation rate, not the scorer.** Moving a *random* escalation rule from 20.1% to 89.7% on Test A raises its accuracy from 25.9% to 34.6% - **+8.7 points bought by the rate alone**, against the +9.8 points section (b) attributed to the scorer signals. Held to the same number of escalations the two policies' choices are not separable at all on Test A (the equal-rate table above: +0.0 points), and both sit below the random control at that rate.
+* **AUROC explains WHY, and the two targets disagree in a way that matters.** `p̂` ranks `cheap correct` at **0.973** [0.943, 0.995] on Test B and **0.600** [0.513, 0.682] on Test A - weak out of domain, but with a lower bound above 0.5, so it is **not** literally uninformative about the cheap arm's correctness. The decisive number is the other target. Escalating only pays on runs where the **strong arm is right and the cheap arm wrong**, and there the informative direction is *below* 0.5: Test B delivers **0.091** [0.044, 0.149], while Test A delivers **0.624** [0.527, 0.721] - above 0.5, with the whole interval above 0.5. **Out of domain `p̂` is inverted on the target that decides whether escalating is worth anything**: the runs it is most confident about are disproportionately the ones where the strong model would have rescued the answer, so the policy spends its escalations on the runs least likely to benefit. That is a mechanism for being *below* random rather than merely level with it.
+* **Why 'ranks cheap-correct above chance' and 'no better than random' are both true.** They are different questions. Most Test A runs the cheap arm gets wrong are runs the strong arm also gets wrong (107 of 184 are wrong under both arms, section (c)), so correctly identifying a cheap-arm failure buys nothing unless the strong arm would have fixed it. A signal can therefore rank `cheap correct` slightly better than chance and still route worse than chance, which is exactly what both halves of this section measure.
+* **What this does and does not establish.** It does not show the scorer features are worthless in general - on Test B the same `p̂` ranks `cheap correct` at 0.973, is sharply informative on the escalation-relevant target, and the frozen policy beats its matched control by 13.3 points. It shows that **out of domain the policy's ordering of runs does not convert into any routing advantage at any rate**, and therefore that the sentence section (b) wrote - 'the scorer signals do carry information on Test A' - is **not supported by the evidence that was offered for it, and is contradicted by the rate-matched comparison**. The pre-registered report's narrower statement (section 5.4: at a 90% rate the policy does not beat a random control) was right as written, and the qualification section (b) added to it is withdrawn.
+* **One arithmetic caveat on '0 of 101'.** Two of the 101 grid points - tau = 0.00 and tau = 1.00 - are identical to their own control by construction (escalate nothing, escalate everything), so the honest count is 0 of the 99 points where the comparison is even meaningful. It does not change the reading.
+* **This is still exploratory**, like everything in this file. It changes no pre-registered number: section 5.4's random control at the frozen rate was always part of the pre-registered analysis, and this extends it to the rest of the grid and to a variant that was never pre-registered at all.

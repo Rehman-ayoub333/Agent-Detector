@@ -93,6 +93,22 @@ CLAIMS: tuple[Claim, ...] = (
     Claim("§5.7", "full-log strong on hidden runs, Test A", "15.4", EXPLORE),
     Claim("§5.7", "filtered strong on visible runs, Test A", "55.5", EXPLORE),
     Claim("§5.7", "full-log strong on visible runs, Test A", "50.4", EXPLORE),
+    # ---- §5.7 (g): the rate-matched random control and the AUROC of p-hat
+    Claim("Abstract, §5.7, §8", "tau values beating matched random, Test A", "0 of 101", EXPLORE),
+    Claim("Abstract, §5.7, §8", "tau values beating matched random, Test B", "71 of 101", EXPLORE),
+    Claim("§5.7", "matched random control at the no-scorer rate, Test A", "25.9", EXPLORE),
+    Claim("§5.7", "randomisation p at the frozen tau, Test A", "0.859", EXPLORE),
+    Claim("§5.7", "accuracy bought by the escalation rate alone, Test A", "+8.7", EXPLORE),
+    Claim("§5.7", "frozen minus no-scorer at a matched rate, Test B", "+9.2", EXPLORE),
+    Claim("§5.7", "AUROC of p-hat for `cheap correct`, Test B", "0.973", EXPLORE),
+    Claim("§5.7", "AUROC of p-hat for `cheap correct`, Test A", "0.600", EXPLORE),
+    Claim("Abstract, §5.7, §8", "AUROC for `strong right, cheap wrong`, Test B", "0.091", EXPLORE),
+    Claim(
+        "Abstract, §5.7, §7, §8",
+        "AUROC for `strong right, cheap wrong`, Test A (inverted)",
+        "0.624",
+        EXPLORE,
+    ),
     # ---- the calibration set (pre-freeze, §5.3)
     Claim("§5.3, §5.4", "frozen tau", "0.80", THRESHOLDS),
     Claim("§5.3", "A3 on calibration", "75.0", CALIB),

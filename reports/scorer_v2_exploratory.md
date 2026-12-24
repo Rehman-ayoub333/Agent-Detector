@@ -69,7 +69,9 @@ The quantity that matters for the pipeline: under each ranking, how often does t
 
 ## What it shows
 
-**1. The question this was built for, answered: v1 failed because of its TRAINING SOURCE, not because natural failures are unrankable.** Trained on natural failures under cross-validation, the same feature set and the same settings reach **30.7% recall@1** and **63.8% recall@3**, against v1's **5.5%** and **35.4%**. Natural failures are rankable; v1 was fitted on the wrong kind of failure.
+**1. Half the question this was built for, answered: NATURAL FAILURES ARE RANKABLE.** Trained on natural failures under cross-validation, the same feature set and the same settings reach **30.7% recall@1** and **63.8% recall@3**, against v1's **5.5%** and **35.4%**. So 'natural failures cannot be ranked' is ruled out, and the result is **consistent with** v1 having been fitted on the wrong kind of failure.
+
+**1a. It does NOT prove the training source is the cause, and must not be written as though it does.** Changing which corpus the scorer trains on changes the fault's origin (planted against natural) *and* everything that travels with it: log length (median 10 steps here against 6 in domain, p90 65 against 11-12), agent count, trace format and the harness that wrote it. This experiment moves all of them together, so it cannot attribute the gain to any one. **Separating them needs natural and planted failures over logs matched on length and format**, which no public dataset we could find provides. The defensible statement is 'a scorer fitted inside this corpus ranks its guilty steps far better than one fitted outside it', not 'planted training is why v1 failed'.
 
 **2. v1 is WORSE THAN CHANCE at recall@1 on this set** — chance is **9.5%** and v1 scores **5.5%**. It does not merely fail to transfer: its learned ordering is actively misleading here, which is what the near-inversion of label position between the two sources predicts (`reports/m4_exploratory.md` section (a)).
 
