@@ -680,3 +680,106 @@ class TestNoProviderImports:
 
         signature = inspect.signature(run_app)
         assert signature.parameters["client"].default is inspect.Parameter.empty
+
+
+# --------------------------------------------------------------------------- practice pack
+
+
+class TestPracticePack:
+    """The pack must be complete and must not hint. Both halves are enforced here.
+
+    Its whole purpose is that the annotators produce the label. A trace that shipped a guilty step,
+    a diagnosis or a scorer ranking beside it would anchor them, and the agreement figure that
+    bounds the real experiment would then measure agreement with us rather than with each other.
+    """
+
+    def report(self):
+        from agentdoctor.researchdesk.pilot import PilotReport, QuestionOutcome
+
+        trace, _ = scripted_run(answer="wrong")
+        outcome = QuestionOutcome(
+            task_id="t1",
+            question="When was Ada Lovelace born?",
+            reference_answer="1815",
+            type="bridge",
+            level="hard",
+            row={
+                "context": {
+                    "title": ["Ada Lovelace", "Charles Babbage"],
+                    "sentences": [
+                        ["Ada Lovelace was born in 1815."],
+                        ["Babbage was born in 1791."],
+                    ],
+                },
+                "supporting_facts": {"title": ["Ada Lovelace"]},
+            },
+        )
+        from agentdoctor.researchdesk.app import AppResult
+
+        outcome.results = [AppResult(trace=trace, correct=False)]
+        return PilotReport(outcomes=[outcome], usd=0.0, truncations=0, calls=1)
+
+    def test_a_trace_carries_everything_an_annotator_needs(self, tmp_path) -> None:
+        from agentdoctor.researchdesk import practice
+
+        practice.write_pack(self.report(), tmp_path, limit=1)
+        text = (tmp_path / "practice_01.md").read_text(encoding="utf-8")
+        for needed in ("## The question", "The correct answer is", "The app's final answer",
+                       "## The paragraphs", "## The run, all", "## What to write down"):
+            assert needed in text, f"missing {needed!r}"
+        # every step, in full
+        for step in self.report().outcomes[0].results[0].trace.steps:
+            assert f"### Step {step.idx}" in text
+            if step.content:
+                assert step.content in text, "step text must not be shortened"
+        assert "Ada Lovelace was born in 1815." in text, "source paragraphs must be present in full"
+
+    def test_a_trace_leaks_no_label_and_no_hint(self, tmp_path) -> None:
+        from agentdoctor.researchdesk import practice
+
+        practice.write_pack(self.report(), tmp_path, limit=1)
+        text = (tmp_path / "practice_01.md").read_text(encoding="utf-8").lower()
+        for banned in ("guilty", "mistake_step", "diagnos", "scorer", "lightgbm",
+                       "is_gold", "supporting_facts", "p_hat", "top1"):
+            assert banned not in text, f"the pack must not hint: found {banned!r}"
+
+    def test_the_gold_flag_never_reaches_the_file(self, tmp_path) -> None:
+        """`is_gold` marks the two supporting paragraphs. Exporting it would be the answer."""
+        from agentdoctor.researchdesk import practice
+
+        practice.write_pack(self.report(), tmp_path, limit=1)
+        text = (tmp_path / "practice_01.md").read_text(encoding="utf-8")
+        assert "Babbage was born in 1791." in text, "distractors are exported too"
+        assert "gold" not in text.lower()
+
+    def test_the_answer_sheet_is_empty_apart_from_the_filename(self, tmp_path) -> None:
+        import csv
+
+        from agentdoctor.researchdesk import practice
+
+        practice.write_pack(self.report(), tmp_path, limit=1)
+        with (tmp_path / "practice_answers.csv").open(encoding="utf-8") as handle:
+            rows = list(csv.reader(handle))
+        assert rows[0] == list(practice.ANSWER_COLUMNS)
+        assert rows[1][0] == "practice_01.md"
+        assert all(cell == "" for cell in rows[1][1:]), "no cell may be pre-filled"
+
+    def test_a_short_pack_reports_how_many_it_got(self, tmp_path) -> None:
+        """'If fewer than 10 runs fail, export what exists and say how many.'"""
+        from agentdoctor.researchdesk import practice
+
+        result = practice.write_pack(self.report(), tmp_path, limit=10)
+        assert result["written"] == 1
+        assert result["requested"] == 10
+        assert result["short"] == 9
+        assert result["available_failed_runs"] == 1
+
+    def test_the_readme_states_the_four_codes_and_works_an_example(self, tmp_path) -> None:
+        from agentdoctor.researchdesk import practice
+
+        practice.write_pack(self.report(), tmp_path, limit=1)
+        readme = (tmp_path / "README.md").read_text(encoding="utf-8")
+        for code in practice.CODES:
+            assert code in readme
+        assert "worked example" in readme.lower()
+        assert "Work alone" in readme
