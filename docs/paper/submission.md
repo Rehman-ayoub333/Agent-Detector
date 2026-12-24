@@ -647,7 +647,12 @@ this visibility rate as a matter of course, and we did not plan to.**
 
 **2. Injected faults, not natural ones, in the training data.** Nothing trained on
 replayed-and-injected failures is guaranteed to transfer to failures that happen on their own; one
-audit measures exactly this gap at 65.7% against 20.0%.
+audit measures exactly this gap at 65.7% against 20.0%. **We tested the obvious remedy and it did
+not work:** a scorer trained on a published corpus of *natural* failures, selected entirely on that
+corpus and then tested once here, reaches 9.9% recall@1 against a 9.5% uniform ranking (Appendix
+K.2). **So this limitation is real but it is not, on our evidence, the cause of the transfer
+failure** — a scorer fitted inside the target corpus reaches 30.7% whichever origin its faults have,
+which points at the corpus rather than the origin.
 
 **3. A label leak, and what it does and does not do.** It did **not** inflate our scorer's recall
 (§4.2). But **the LLM arms see the marker too**, so a validation-split arm answer on an affected run
@@ -856,8 +861,11 @@ know what changed.
   second benchmark's development split (§2.1).
 - **"20% of out-of-domain prompts are trimmed."** A pre-measurement estimate; the measured figure is
   4.9% (§4.5).
-- **"Scorer v2 shows the training source is the cause."** Softened to "consistent with", because
-  changing the training corpus also changes log length, agent count, format and harness (§5.7).
+- **"Scorer v2 shows the training source is the cause."** First softened to "consistent with",
+  because changing the training corpus also changes log length, agent count, format and harness.
+  **Now withdrawn outright**: a scorer trained on a corpus of *natural* failures reaches 9.9%
+  recall@1 here against a 9.5% uniform ranking, so the fault's origin is not what the transfer
+  failure turns on (Appendix K).
 
 ## B. Scorer configuration, and the two measurements behind the prompt cap
 
@@ -1115,3 +1123,113 @@ and is **consistent with** the training source being the cause, without separati
 surface properties travelling with it. Even so, it would not rescue the pipeline: under the better
 rankings the filtered view would hold the guilty step 73.9% of the time against 65.7%, still leaving
 roughly a quarter of runs unanswerable by either model.
+
+**A later experiment separates the two, and it does not support the training source.** Appendix K
+trains the same feature set on a published corpus whose failures are **natural** rather than
+injected and tests it once here: it reaches 74.7% recall@1 on its own held-out questions and
+**9.9%** on this set, against a uniform ranking's 9.5%. **Changing the fault's origin while leaving
+the corpus foreign bought almost nothing; changing the corpus bought everything.** On that evidence
+the operative variable is the **corpus**, not the fault's origin — so the "consistent with" above
+should be read as superseded rather than merely cautious.
+
+## K. Three exploratory follow-ups: a disagreement gate, a natural-failure scorer, and a label budget
+
+**All three are post-hoc and exploratory. None was part of the pre-specified plan, none moves a
+reported result, and no figure here is this system's performance.** Each rule was written down and
+committed to the project's decision log before its number existed, which is the only reason they are
+reported at all — but that log is ours, not an external registry, and these three were added after
+the main results were known. Two of the three use a scorer
+cross-validated inside a test set that had already been opened; the third trains on an outside
+corpus whose natural labels were produced by an LLM ensemble with no human verification and no
+agreement figure. Those limits are stated in each subsection and are not cosmetic.
+
+### K.1 A gate with nothing to tune: escalate when the cheap answer is not the scorer's top step
+
+The learned nine-signal policy makes the same calls as a one-signal rule (§5.7), so the obvious
+question is what the simplest possible gate does. **Escalate if and only if the cheap model's
+diagnosed step is not the scorer's top-ranked step.** There is no threshold in it, so it cannot be
+tuned after the fact. Using the cross-validated scorer and both models' stored full-log answers,
+over ten cross-validation repeats:
+
+| | in domain | out of domain |
+|---|---:|---:|
+| gate accuracy | **88.3%** [82.5, 94.2] | 38.7% [31.5, 45.9] |
+| rate-matched random control | 77.3% [73.3, 81.3] | 35.7% [32.5, 38.7] |
+| **gate − control** | **+10.9 points** (±0.7) | **+2.3 points** (±1.6) |
+| escalation rate | 26.2% | 74.6% |
+| cost per run | \$0.0024 | \$0.0071 |
+| always-strong, same runs | 79.2% at \$0.0062 | 38.7% at \$0.0081 |
+| oracle | 90.8% | 45.9% |
+
+**In domain the gate is above always-strong at 39% of its cost**, against a 90.8% ceiling. **Out of
+domain it is not a result**: the control's own interval contains the gate's point, and at a 74.6%
+escalation rate it saves 12%.
+
+One number explains both columns. **Once the cheap answer agrees with the scorer's top step it is
+right 95.5% of the time in domain and 54.5% out of it**, against base rates of 76.7% and 27.1%. So
+agreement carries real information on both sets — out of domain it is simply rare, holding on 44 of
+181 runs, so three quarters of the work escalates anyway and the saving nearly disappears.
+
+### K.2 Training on natural failures does not fix transfer
+
+§5.6 and Appendix J leave open whether the transfer failure is caused by the fault's **origin** —
+injected rather than natural — or by everything else that travels with a change of corpus. A
+published corpus of agent trajectories carries both streams under one schema, with an explicit
+planted/natural flag, which makes the comparison possible for the first time in this project.
+
+**Protocol, fixed before training.** Every trajectory whose task text is verbatim-equal or cosine
+≥ 0.90 to any question in either benchmark used here is dropped first — 113 of 1,114, of which 79
+are verbatim reuses — leaving 1,001 (315 natural, 686 injected). Four source mixes × three CPU
+model classes, identical settings, **selected on the outside corpus's own held-out questions and
+never on ours**. Then one test.
+
+| scorer | trained on | recall@1, out of domain |
+|---|---|---:|
+| the frozen scorer | injected faults, a different corpus | 5.5 |
+| **this one** | **natural + injected faults, a different corpus** | **9.9** |
+| the cross-validated scorer | natural faults, **the target corpus itself** | 30.7 |
+| uniform ranking | — | 9.5 |
+
+The selected model reaches **74.7% recall@1 on its own held-out questions** and **9.9% here**, which
+is a uniform ranking. On the in-domain set it reaches 5.8% against a 16.6% uniform ranking — below
+chance. **Adding natural failures to the training source bought almost nothing; moving the training
+source into the target corpus bought everything.** On this evidence the operative variable is the
+**corpus**, not the fault's origin.
+
+The gate of K.1 built on this scorer escalates 91.2% and 96.7% of runs and lands exactly on its own
+random control (37.6% against 37.7%; 79.2% against 79.1%). **A scorer at chance makes a gate at
+chance.**
+
+**Two limits, both load-bearing.** The outside corpus's natural labels were written by an LLM
+proposer-verifier ensemble with no human verification and no reported agreement, which is why it
+trains and never scores. And it differs from ours in log length, agent roles, task mix and harness
+as well as in fault origin, so "corpus" here means all of that at once; what the experiment isolates
+is origin **from** corpus, and only because the origin changed while the corpus stayed foreign in
+both cases.
+
+### K.3 How many labelled natural failures would it take?
+
+Label budgets of 0, 10, 20, 50 and 100 labelled natural failures from the out-of-domain corpus; 50
+repeats; splits and draws grouped by question; **scored on held-out questions only**. Budget 0 is the
+frozen scorer, because with no natural labels that is what a deployment already has.
+
+| labels | recall@1 | gate − control | escalation | cost per run |
+|---:|---:|---:|---:|---:|
+| 0 | 5.7 | **−1.4** (±1.3) | 91.8% | \$0.0085 |
+| 10 | **18.5** ±5.0 | +0.4 (±1.8) | 85.4% | \$0.0080 |
+| 20 | 22.3 ±5.3 | +0.6 (±1.9) | 82.8% | \$0.0078 |
+| 50 | 28.6 ±4.3 | +1.5 (±2.0) | 78.7% | \$0.0075 |
+| 100 | 30.7 ±4.2 | +1.7 (±1.8) | 77.3% | \$0.0074 |
+
+**Ten labels roughly triple the step-ranking**, and by a hundred the curve has flattened where the
+fully cross-validated scorer sits. **The gate does not follow.** `gate − control` never separates
+from zero: its spread across repeats is as large as the effect at every budget. The budget-0 row is
+*worse* than random, which is what an ordering below chance predicts (§5.4).
+
+**So labels fix the ranking and, in this range, do not fix the routing** — the same gap §5.3 reports
+with the scorer frozen, reached here from the opposite direction with the scorer three times better.
+
+**This is not a new question.** Published work already gives a sample-complexity rate for
+calibrating a router threshold, already locates the few-label regime at around twenty labels, and
+already attributes failures with no step-level labels at all. What is measured here is the curve for
+**this** pipeline on **this** corpus, which is the only claim the evidence carries.
