@@ -79,6 +79,8 @@
 - 📏 **Main text 9,534 → 8,482 words over four cutting passes; the target was ~7,000 and I did not reach it.** What came out was repetition: §1 and §1.1's overlap with the abstract, §1.2's duplication of the novelty report, §5.3's overlap with §5.8, §3's echo of §4's captions, and §6's restatement of §5. **What remains is caveats, numbers and qualifications, which the instruction said not to cut.** The honest levers left are named in `AUTHOR_CHECKLIST.md`: move §5.6 and §5.7 to the appendix (~550 words) and compress §2's method detail — each loses something a reviewer may ask for, so it is Rehman's call. Appendix is 2,864 words.
 - ✅ **Both checkers green throughout: 63 of 63 on both papers, consistency clean.** Mechanically verified in the main text: 0 DEC/ADR numbers, 0 arm codes, 0 repository paths, 0 identifying strings, `[AUTHOR TO CONFIRM]` intact. **`AUTHOR_CHECKLIST.md` updated** — a new §5.8 block, and its §1 section had still carried the withdrawn *"nobody has studied cheap-to-strong routing"* claim, now corrected.
 
+- ✅ **End of session: 1,057 tests collected, 12 skipped, 0 failures (exit 0).** `ruff` clean; `agentdoctor freeze` **OK on 8 files**; both paper checkers green. **Spend $7.9054 of $20 — this session $0.0833, all of it the ResearchDesk pilot on Groq, no Anthropic call.** No frozen file, no τ and no `reports/m4_results.md` touched. Clean tree, HEAD matches origin.
+
 ## 3-old. Status as of 24 Dec 2026 (third session)
 
 ### 24 Dec (third session) — A PUBLISHED PAPER DOES WHAT G1 SAID NOBODY HAD DONE. Three novelty claims withdrawn, not softened
