@@ -1,0 +1,246 @@
+# Author reading pack — `submission.md`
+
+**What this is.** One row per section of `docs/paper/submission.md`: the claim that section makes in
+one plain sentence, the numbers to verify and where each comes from, and two questions a reviewer
+would ask. **The answers are deliberately not written.** They are Rehman's to fill in, because the
+point of the exercise is that the author can defend each claim without the drafter's notes beside
+it.
+
+**How to use it.** Work top to bottom. For each section: read the claim sentence, decide whether it
+is what you want the paper to say, then open the named source file and check each number yourself —
+`reports/` is the authority, not the paper. Write your answers to the two questions underneath. If
+you cannot answer one, that is the finding, and it is better found here than in review.
+
+**Two automated checks already run, and they do not replace this.**
+`scripts/check_paper_claims.py` confirms every number appears in the report it is supposed to come
+from (63 of 63). `scripts/check_paper_consistency.py` confirms sections agree with each other and
+that retracted phrasings have not reappeared. **Neither checks whether a claim is a fair reading of
+its number** — that is what this file is for.
+
+**Status key:** fill in `[ ]` → `[x]` when you have checked a row and answered both questions.
+
+---
+
+## Abstract
+
+**Claim in one sentence.** The same frozen escalation policy wins in one distribution and fails in
+another, and we report both equally.
+
+| Check | Number | Source |
+|---|---|---|
+| [ ] | 90.0% in-domain accuracy | `reports/m4_results.md` |
+| [ ] | 79.2% always-strong, in domain | `reports/m4_results.md` |
+| [ ] | 38% of always-strong cost | `reports/m4_results.md` |
+| [ ] | 90% escalation, 103% cost, 2.2 points below, out of domain | `reports/m4_results.md` |
+| [ ] | 0 of 101 and 71 of 101 thresholds beating a rate-matched control | `reports/m4_exploratory.md` §(g) |
+| [ ] | 96% → 35% recall@3 | `reports/m4_results.md` |
+| [ ] | word count ≤ 220 (currently 220, at the cap) | count it again after any edit |
+
+**Reviewer questions**
+
+1. The abstract says the cause is "the escalation signals as a group". What, in one sentence, is
+   the evidence that it is the group rather than the scorer — and where is it in the paper?
+2. "We report both equally" is a claim about presentation. Point to the specific place where the
+   failing result is given the same prominence as the winning one, and say whether you think a
+   skimming reviewer would agree.
+
+---
+
+## 1. The problem · 1.1 What we did and found · 1.2 Contributions
+
+**Claim in one sentence.** Nobody has studied cheap-to-strong routing for failure attribution, our
+pre-specified policy does it, and the honest result is split.
+
+| Check | Number | Source |
+|---|---|---|
+| [ ] | 50–55% best published exact-step accuracy | Appendix F / the literature review |
+| [ ] | 95–100% TF-IDF recovery of the injected step in some frameworks | published audit, quoted not re-run |
+| [ ] | 65.7% injected vs 20.0% natural classifier accuracy | published audit, quoted not re-run |
+| [ ] | the no-scorer figure in §1.1: 23.9% against 25.9% | `reports/m4_exploratory.md` §(g) |
+| [ ] | "five of the nine signals depend on the scorer" | `reports/escalation_thresholds.json` |
+
+**Reviewer questions**
+
+1. Contribution 1 says the question "has not been studied". The search was December 2026 and the
+   field moves weekly — what would you say if a reviewer names a paper from January 2027?
+2. The "pre-specified, not pre-registered" box asks a reader to trust a commit history. What
+   exactly can a reader verify from the repository, and what must they take on trust?
+
+---
+
+## 2. Method (2.1–2.7)
+
+**Claim in one sentence.** A free step scorer feeds a filtered view and a logistic escalation rule,
+all of it frozen on a calibration set before any test label was read.
+
+| Check | Number | Source |
+|---|---|---|
+| [ ] | 184 runs / 4,092 steps; 6,257 runs / 44,212 steps; 0 parse failures | `reports/week1_checks.md` |
+| [ ] | 2,073 multi-agent (33.1%) | `reports/week1_checks.md` |
+| [ ] | 23 runs excluded for question overlap (0 exact, 12 ≥ 0.95, 11 in review band) | `reports/week1_checks.md` §6 |
+| [ ] | 31 of 142 questions / 56 of 184 runs are AssistantBench dev | `reports/fresh_dataset_check.md` §1.6 |
+| [ ] | 44 features; 31 leaves, lr 0.05, min child 30, iteration 178; 24 s CPU | `reports/scorer_v1.md` |
+| [ ] | filter width `k = max(2, ceil(0.10 n))` | `configs/frozen.yaml` |
+| [ ] | 7,500-token cap; 9 of 184 trimmed | `reports/m4_results.md` |
+| [ ] | threshold 0.80, cascade, 100-run calibration set, 5-fold cross-fitting | `reports/escalation_thresholds.json` |
+| [ ] | abstention rate 1.0% against a 5% ceiling | `results/arm_runs.md` |
+
+**Reviewer questions**
+
+1. §2.6 says the operating-point rule was amended before the freeze and sends the reader to
+   Appendix A.1. Is the amendment defensible in your own words, without reading A.1?
+2. The filtered view is frozen into every result but §6 limitation 5 says it is not a cost lever on
+   these benchmarks. Why keep it in the method rather than reporting the full-log arms as the
+   headline?
+
+---
+
+## 3. Experimental setup
+
+**Claim in one sentence.** The metric, the intervals, the statistical test and the success bar were
+fixed in code before the test results existed.
+
+| Check | Number | Source |
+|---|---|---|
+| [ ] | 10,000 bootstrap resamples, seed 42, resampling runs | `src/agentdoctor/eval/metrics.py` |
+| [ ] | −5 point non-inferiority margin at ≤ 50% cost | `docs/08_spec_freeze.md` §1 |
+| [ ] | "only differences of roughly 6–11 points are detectable" at n = 184 | `docs/04_system_spec.md` |
+| [ ] | McNemar exact, Holm correction over a family declared in advance | `src/agentdoctor/eval/analysis.py` |
+
+**Reviewer questions**
+
+1. Was the comparison family really declared in advance, and where can a reader see the date?
+2. At n = 120 and n = 184, is a −5 point margin meaningful, or is the study underpowered for the
+   test it pre-specified? What would you have needed instead?
+
+---
+
+## 4. Results (4.1–4.5)
+
+**Claim in one sentence.** In domain the policy beats always-strong at 38% of its cost; out of
+domain it costs more than always-strong and does not beat chance at its own rate.
+
+| Check | Number | Source |
+|---|---|---|
+| [ ] | every cell of the §4.3 table, both columns | `reports/m4_results.md` |
+| [ ] | McNemar p 0.0010 (Holm 0.0029) in domain; 0.2188 (0.4375) out | `reports/m4_results.md` |
+| [ ] | oracle 91.7% at 24%; 41.8% at 77% | `reports/m4_results.md` |
+| [ ] | scorer recall@1 84.6 / TF-IDF 90.5 (leak-free 86.4 / 90.1) | `reports/rq1_baselines.md` |
+| [ ] | scorer recall@1 5.5% vs always-first 11.0%, out of domain | `reports/m4_results.md` |
+| [ ] | leak: 9.6% train, 8.2% val, 10.8% pool, 0 on every clean split | `reports/rq1_baselines.md` §3 |
+| [ ] | scorer **+1.8** when flagged runs removed; probe **−0.4** | `reports/rq1_baselines.md` §2 |
+| [ ] | 9 trimmed scored 0.0%; 175 untrimmed scored 35.4% | `reports/m4_results.md` |
+
+**Reviewer questions**
+
+1. The in-domain policy beats always-strong outright rather than merely matching it. Is that a real
+   effect or a 120-run artefact — and what in the paper lets a reviewer tell?
+2. §4.2 says the leak touches training and validation only. The models were still *fitted* on
+   marked data. Why is that not enough to discount the in-domain scorer numbers entirely?
+
+---
+
+## 5. Why it failed out of domain (5.1–5.7)
+
+**Claim in one sentence.** Post-hoc, the whole escalation signal set failed to transfer — not just
+the scorer, whose collapse is the one piece we measured.
+
+| Check | Number | Source |
+|---|---|---|
+| [ ] | best threshold out of domain 35.9% (= always-strong) | `reports/m4_exploratory.md` §(d) |
+| [ ] | median confidence 0.925 vs 0.389 | `reports/m4_exploratory.md` §(d) |
+| [ ] | label position: 69.7% last third vs 45.3% first third | `reports/m4_exploratory.md` §(a) |
+| [ ] | every cell of the §5.3 rate-matched table, and p = 0.859 / 0.942 | `reports/m4_exploratory.md` §(g) |
+| [ ] | +8.7 of the 9.8 points bought by the rate alone | `reports/m4_exploratory.md` §(g) |
+| [ ] | equal-rate: 23.9% vs 23.9%, +0.0 [−2.2, +2.2] | `reports/m4_exploratory.md` §(g) |
+| [ ] | AUROC 0.973 / 0.600 and 0.091 / 0.624 | `reports/m4_exploratory.md` §(g) |
+| [ ] | cost oracle 33.7% at 10.3% escalation; 107 of 184 both wrong | `reports/m4_exploratory.md` §(c) |
+| [ ] | visibility 96.9 / 96.0 / 96.7 / 65.7 | `reports/m4_exploratory.md` §(e) |
+| [ ] | full log 38.0% vs filtered 35.9%, paired −2.2 [−7.6, +3.3] | `reports/m4_exploratory.md` §(f) |
+| [ ] | scorer v2 30.7% / 63.8%; chance 9.5%; length-only 20.8% / 48.8% | `reports/scorer_v2_exploratory.md` |
+
+**Reviewer questions**
+
+1. Everything here is post-hoc. What stops a reviewer reading §5 as a search for the most flattering
+   explanation of a null result — and is that protection visible in the paper or only in the repo?
+2. §5.4 says the confidence is *inverted* on the escalation-relevant target (0.624 where below 0.5
+   is useful). Can you explain, without the table, why a signal can rank "cheap correct" above
+   chance and still route worse than chance?
+
+---
+
+## 6. Limitations (1–10)
+
+**Claim in one sentence.** The headline does not transfer, the diagnosis is partial, and nine other
+things constrain what the paper can claim.
+
+| Check | Number | Source |
+|---|---|---|
+| [ ] | 135 of 220 traces reuse a question verbatim | `reports/traceelephant_check.md` |
+| [ ] | 462 fresh trajectories; 31 of 33 dev questions overlapping; 18% final-result labels | `reports/fresh_dataset_check.md` |
+| [ ] | length-only 62.8%, position-only 36.3% | `reports/rq1_baselines.md` |
+| [ ] | free tier 200,000 tokens/day ≈ 40–45 calls; paid tier 250,000 TPM | `configs/models.yaml`, `scripts/groq_tier_probe.py` |
+| [ ] | 2,292 calls finished in one afternoon | `results/arm_runs.md` |
+| [ ] | 16.2% three-expert agreement on the failing step | published benchmark, quoted not re-run |
+
+**Reviewer questions**
+
+1. Limitation 1 now says we cannot say *which part* of the signal set is responsible. Does that
+   weaken contribution 2 — and if not, what exactly does contribution 2 still claim?
+2. Limitation 9 says we cannot separate "fitted on too little data" from "the signal does not
+   transfer". Is there anything in the existing data that could separate them, at zero extra cost?
+
+---
+
+## 7. Conclusion
+
+**Claim in one sentence.** A cost-aware router is as portable as the signals it escalates on, so
+validate it — and price it — on the target distribution.
+
+| Check | Number | Source |
+|---|---|---|
+| [ ] | every number restated here matches §4.3 and §5 | `reports/m4_results.md`, `reports/m4_exploratory.md` |
+| [ ] | the post-hoc label is present on the diagnosis paragraph | read it |
+| [ ] | the three carry-forward findings match §4.1, §4.2 and §4.5 | as above |
+
+**Reviewer questions**
+
+1. The conclusion's practical advice is one sentence. Is it actionable for someone who is not
+   building a router for failure attribution specifically?
+2. Would you still write this paper if the in-domain result had also failed? If yes, what is the
+   contribution; if no, what does that say about contribution 2?
+
+---
+
+## Appendix A — protocol deviations
+
+**Claim in one sentence.** Three things departed from the pre-specified plan and all three are
+disclosed with the objection against them stated.
+
+| Check | Item | Source |
+|---|---|---|
+| [ ] | A.1 selection-rule amendment: τ = 0.00, 73.8% floor, 75.0% cheap arm, −7.0 [−16.0, +2.0] | `reports/escalation_calibration.md` §4.1 |
+| [ ] | A.2 accidental test-set read: 250 and 434 runs, reverted, never committed | `docs/decisions.md` DEC-076 |
+| [ ] | A.3 rate-limiter amendment: 8,000 → 250,000 TPM, prompt cap unmoved | `configs/frozen.yaml` |
+| [ ] | A.5 lists five corrections to our own earlier claims | read it against this session's log |
+
+**Reviewer questions**
+
+1. A.1 concedes that a rule changed after seeing calibration numbers is a weaker pre-specification.
+   Why should a reviewer accept the amended rule rather than treat the whole study as exploratory?
+2. A.2 says no choice was made with the leaked figures in view. What is the strongest piece of
+   evidence for that, and can a reader check it without taking your word for it?
+
+---
+
+## Before you submit
+
+- [ ] Replace `[AUTHOR TO CONFIRM]` in the AI-use note with your confirmed wording. **Do not soften
+      it** — it is on the first page deliberately.
+- [ ] Re-run `scripts/check_paper_claims.py` and `scripts/check_paper_consistency.py`; both must
+      exit zero.
+- [ ] Re-count the abstract. It is at exactly 220 words, so **any** addition breaks the cap.
+- [ ] Confirm the anonymity line: no author, institution, supervisor or repository link anywhere in
+      the main text or the appendix.
+- [ ] Decide whether the main text needs to come down from ~8,250 words. §6, §7 and §1 are where
+      the cut would come from.
