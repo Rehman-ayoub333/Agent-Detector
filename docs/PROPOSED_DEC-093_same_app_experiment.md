@@ -34,16 +34,47 @@ touched.** This is a new measurement on new data, not a revision of an old one.
 
 ---
 
-## 2. What counts as each kind of error
+## 2. What counts as each kind of error, and how the two are matched
 
 | | definition | label |
 |---|---|---|
-| **Planted** | a clean, stable seed run with a fault injected at a known step by the F1–F7 machinery (03 §3.3–3.4) | `step = t` by construction, `agent` = owner of step *t* |
-| **Natural** | **a clean run that ends with a wrong answer** — no injection, no intervention | **must be annotated by hand (§3)** |
+| **Planted** | a **correct** clean run of a question, with a fault injected at a known step by the F1–F7 machinery (03 §3.3–3.4) | `step = t` by construction, `agent` = owner of step *t* |
+| **Natural** | a **wrong** clean run of **the same question** — no injection, no intervention | **must be annotated by hand (§3)** |
 
 The planted side needs no new design: it is the pipeline built under DEC-090, already tested.
 **The natural side is the whole difficulty**, because "the run came out wrong" does not tell you
 *which step went wrong*, and that is exactly the label the experiment needs.
+
+### 2.1 Matching on the question — **this is the change that makes the comparison mean anything**
+
+**The unit of analysis is a question, not a run.** A question enters the experiment only if the
+clean app produced **both a correct and a wrong run** of it. Then:
+
+* the **natural** failure of that question is its wrong clean run;
+* the **planted** failure of that question starts from one of its **correct** clean runs, with a
+  fault injected.
+
+**Why this matters more than the sample size.** An unmatched comparison confounds the fault's
+origin with **question difficulty**, and in the worst possible direction. Natural failures only
+exist on questions the app finds hard; planted failures are made from runs the app got right, which
+are by definition the easier questions. An unpaired planted-vs-natural difference would therefore
+measure *"hard questions are harder"* and report it as *"natural faults are harder to attribute"* —
+a confound of exactly the shape as §(b)'s withdrawn escalation-rate claim, which is the error this
+project has now made twice and should not make a third time.
+
+Pairing removes it by construction: **both arms of a pair are the same question, the same ten
+paragraphs, the same agents and the same tools.** What differs within a pair is only whether the
+failure was injected or occurred on its own.
+
+**Residual difficulty effects this does NOT remove, stated plainly.** Within a pair the two runs
+still differ in *which* run they came from, and a question that fails sometimes is not the same as
+one that fails always. The design therefore also reports, as a secondary stratification, the
+question's clean accuracy (1 of 3 correct versus 2 of 3), so a reader can see whether the effect
+sits in the marginal questions.
+
+**And it has a hard precondition: enough questions must produce both outcomes.** That number was
+unmeasured when this proposal was first written. **DEC-094's pilot measures it**
+(`reports/researchdesk_pilot.md`), and §4.1's sample sizes are expressed against the measured rate.
 
 ---
 
@@ -117,24 +148,98 @@ corrupt the comparison.** So each annotator may return, instead of a step:
 
 ## 4. Sample size, comparison and success rule
 
-### 4.1 Sample
+### 4.1 Sample size — three options, with power and labelling hours
 
-| arm | n | why |
-|---|---:|---|
-| **planted** | **100** (F1–F7, stratified, ≥ 12 per hard type) | matches the RQ3 scale, and 03 §3.6's machinery already targets ≥ 25 per type |
-| **natural** | **100** clean runs that ended wrong | the binding cost is the clean runs needed to harvest them (§5) |
-| **human-labelled subset** | **all 200**, both annotators | the comparison is only as good as its labels |
+**The unit is a PAIR** (§2.1): one question contributing one natural failure and one planted
+failure. Every pair is labelled twice, once per annotator, so **labelling work is 2 × 2 × pairs**
+traces. Power is for the **paired** comparison (exact McNemar / paired bootstrap), at a baseline
+accuracy of 45% — roughly what the cheap filtered arm reached in domain — and an assumed
+within-pair correlation of 0.5, which is the figure a reader should push back on hardest because it
+is an assumption and not a measurement.
 
-**Detectable effect.** At n = 100 per arm, a two-proportion comparison detects a difference of about
-**13–14 points** at 80% power. **That is coarse and is stated as a limitation, not hidden**: this
-experiment can detect a large difference between planted and natural, and cannot detect a small one.
-If the measured difference is small, the honest output is a confidence interval that includes zero,
-not a null dressed as equivalence.
+| option | pairs | traces to label (each annotator) | power at 10 pts | at 15 pts | at 20 pts | smallest effect at 80% power | **hours per person** |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **A, minimum** | 40 | 80 | 0.25 | 0.51 | 0.77 | **22.0 points** | **~5–7 h** |
+| **B, recommended** | 80 | 160 | 0.45 | 0.80 | 0.97 | **15.6 points** | **~10–13 h** |
+| **C, comfortable** | 150 | 300 | 0.71 | 0.97 | 1.00 | **11.4 points** | **~19–25 h** |
 
-### 4.2 Main comparison
+**Where the hours come from.** 4–5 minutes per trace: read the question and reference answer, walk
+a median-11-step trace forwards, apply the decisive-step test, record `(step, agent)` plus a reason
+and a confidence. Practice traces and adjudication are extra — add about **1 hour** for the
+practice pack (`data/exports/practice_pack`, produced by DEC-094's pilot) and **1–3 hours** for
+joint adjudication of the disagreements.
 
-**Step-exact accuracy of the frozen cascade on planted runs against natural runs, paired by nothing
-and compared as two independent proportions**, with:
+**What each option can and cannot show.** **Option A cannot detect anything below about 22 points**,
+which is larger than most plausible effects here, so a null from option A would be
+**uninformative rather than evidence of no difference** — and reporting it as the latter is exactly
+the error §4.3 forbids. **Option B is the smallest that can detect a 15-point effect**, which is
+the size §5.7's story would predict if fault origin mattered at all. **Option C buys 11 points for
+roughly double the human time.** If only one annotator is available (§7), halve the traces and say
+so — do **not** keep the pair count by dropping the second labelling pass, because then the
+agreement figure that bounds the whole exercise does not exist.
+
+### 4.1a ⚠️ The pilot has now measured the pair supply, and it is thin: **4 of 40 (10%)**
+
+DEC-094's pilot ran on 24 December 2026 (40 questions × 3 clean runs, $0.0792,
+`reports/researchdesk_pilot.md`) and **only 4 of 40 questions produced both a correct and a wrong
+run**. The run-level accuracy is 31.7%, and the reason the pair rate is so low is visible in the
+split: **11 questions were correct on all three runs** and **25 were wrong on all three**. The app
+is mostly consistent per question; it is the *questions* that are easy or hard, not the runs.
+
+**What that does to each option.** At a 10% pair rate:
+
+| option | pairs | questions to sample | clean runs | projected clean-run cost |
+|---|---:|---:|---:|---:|
+| **A, minimum** | 40 | **~400** | 1,200 | **~$0.79** |
+| **B, recommended** | 80 | **~800** | 2,400 | **~$1.58** |
+| **C, comfortable** | 150 | **~1,500** | 4,500 | **~$2.97** |
+
+*(From the pilot's measured $0.000660 per clean run. Money is not the obstacle; the budget has
+$12.09 left. Wall-clock and the pair rate are.)*
+
+**And a design question this raises, which Rehman should decide rather than me.** The pilot shows
+**25 natural-only questions and 11 planted-only questions in the same 40** — so an **unpaired**
+design has roughly nine times the material a paired one does. The trade is now explicit:
+
+* **Paired** removes the difficulty confound (§2.1) and needs ~800 questions for option B.
+* **Unpaired** uses ~36 of every 40 questions but **cannot separate fault origin from question
+  difficulty**, which is the confound this project has already published twice and withdrawn twice.
+
+**The recommendation is paired, and sampling more questions.** Money is not the constraint, and an
+unpaired result here would be a third instance of the same error. But if wall-clock forces the
+choice, **an unpaired design reported honestly as confounded is better than a paired one that runs
+out of pairs halfway** — and that is a decision about the project's calendar, not about statistics.
+
+⚠️ **One further caveat the pilot exposed.** The app is **not perfectly reproducible**: re-running
+the same 40 questions gave 30.8% then 31.7% accuracy, because provider 400s and their repair
+retries do not recur identically. The pair *set* was stable at 4 both times, but a question's
+membership of it is not guaranteed across reruns, so **the pair set must be fixed once and stored**,
+not re-derived per analysis.
+
+### 4.2 Main comparison — **paired within the question**
+
+**Step-exact accuracy of the frozen cascade on the planted member of each pair against the natural
+member, paired on the question**, tested with an **exact McNemar** on the discordant pairs and a
+**paired bootstrap over pairs** (10,000 resamples, seed 42) on the difference — the same convention
+as every other interval in this project. The unpaired two-proportion comparison is reported
+**beside** it, so a reader can see how much of any difference the pairing removed; where the two
+disagree, **the paired figure is the result** and the unpaired one is the illustration.
+
+**Both arms are scored twice, against two different label sets, and both are reported.**
+
+| label set | planted arm | natural arm | what it is good for |
+|---|---|---|---|
+| **by construction** | `step = t` from the injector | *(does not exist)* | the planted arm only; exact and free |
+| **human** | the annotators' adjudicated label, **re-derived blind** | the annotators' adjudicated label | **the only label set both arms share**, so it is the one the headline comparison uses |
+
+⚠️ **Scoring the planted arm only against its by-construction label would make the two arms
+incomparable**, because one label is exact and the other is a human judgement with known noise
+(§3.4). The annotators label the planted runs too — blind, shuffled in with the natural ones — and
+**the headline comparison uses the human labels on both sides**. The by-construction label is then
+used for one thing only: measuring how far human labelling falls short of a known answer, which
+bounds what the natural-side labels can be worth.
+
+The comparison also reports:
 
 * 95% bootstrap CI over runs (10,000 resamples, seed 42) on each arm and on the difference;
 * the **escalation rate** on each arm, which §5.8 shows is the quantity that actually moves;
@@ -152,9 +257,11 @@ pass condition would invite exactly the result-shopping DEC-091 exists to preven
 
 | outcome | reading |
 |---|---|
-| **Policy clearly worse on natural** (difference CI excludes zero, natural lower) | The fault's **origin** matters even with corpus, agents, tools and format held fixed. This is the strongest available support for §5.7's "consistent with" and would let that sentence be strengthened — **in a new paper, not retrofitted into this one.** |
-| **No detectable difference** (CI includes zero) | The origin is **not** what our out-of-domain failure was about, and §5.7's explanation is weakened. The more likely cause becomes what travels with the corpus — log length, agent count, format — which §5.2 already measured moving. **This outcome is as publishable as the other and must be reported with equal prominence.** |
-| **Policy clearly worse on planted** | Something is wrong with the injection machinery or the admissibility checks, not with the policy. Investigate before reporting. |
+| **Worse on natural** (paired CI excludes zero, natural lower) | The fault's **origin** matters even with question, corpus, agents, tools and format held fixed. The strongest available support for §5.7's "consistent with", and would let that sentence be strengthened — **in a new paper, not retrofitted into this one.** |
+| **No detectable difference** (paired CI includes zero) | The origin is **not** what our out-of-domain failure was about, and §5.7's explanation is weakened. The likelier cause becomes what travels with the corpus — log length, agent count, format — which §5.2 already measured moving. **As publishable as the other and reported with equal prominence.** |
+| **Worse on planted** | ⚠️ **A possible real result, not automatically a bug.** Check first: do the injected steps pass 03 §3.5's admissibility checks, is the fault actually active on replay, and does the by-construction label agree with the blind human label? **If those checks pass, the honest reading is that our injected faults are genuinely harder to attribute than natural ones** — which would mean injected-fault benchmarks *understate* attribution difficulty, a finding worth reporting in its own right and one that cuts against our own §5.7. Only if a check fails is it a machinery problem. |
+| **Fails on BOTH arms** (both accuracies near the floor) | ⚠️ **The app itself is a distribution shift.** ResearchDesk's traces differ from both training corpora in agents, tools, length and format, so a policy that fails on planted *and* natural here has told us about the **app**, not about fault origin. **The planted-vs-natural question is then unanswered and must be reported as unanswered** — with the comparison against our two test sets' accuracies given, so a reader can see it is a floor effect rather than a null. This is the outcome a reader should suspect first, and the design cannot distinguish it from "origin does not matter" without the floor being visible. |
+| **Works on BOTH arms** (both accuracies high, CI includes zero) | The policy transfers to this app in both conditions. That **weakens** §5.7's shift story and strengthens the reading that the out-of-domain failure was specific to the natural benchmark's length and format rather than to natural faults as such. Equally publishable. |
 | **Natural runs mostly `NO-SINGLE-STEP`** | Partly answers the question on its own: the metric, not the model, is the problem out of domain. Report the category share as the primary finding. |
 | **Annotator agreement below 0.50** | Report the agreement figure and stop. No accuracy number is published. |
 
@@ -215,6 +322,26 @@ must be dry-run against the cap again at the time**, per DEC-004.
 
 ---
 
+## 5.4 Could this go in the current paper?
+
+**Yes, on two conditions, and only together.** Rehman's instruction is that it **may** appear in this
+paper if it is **locked before any run** and **finished by 28 February 2027**.
+
+1. **Locked first.** This file becomes DEC-093 in `docs/decisions.md`, with the approval date, before
+   a single clean run is harvested or a single fault injected. A design finalised after seeing a
+   result is not a design, and the paper's whole argument rests on that distinction being
+   observable in git history.
+2. **Finished by 28 February 2027**, which is the M4 results-freeze date. Working back: labelling is
+   the long pole, so option B's ~10–13 hours per person must be scheduled, not hoped for.
+
+**If either condition slips, it goes in the next paper instead** — not into this one late, and not
+as a partial result. **A half-finished controlled comparison is worse than none**, because the
+temptation to report the half that came out tidily is exactly what pre-specification exists to
+remove.
+
+**If it does go in**, it is a new numbered section reporting a **pre-specified** comparison, and it
+does not touch §5.7's "consistent with" wording unless its own result supports changing it.
+
 ## 6. What this proposal does NOT do
 
 * **It does not touch anything frozen.** τ stays 0.80, the coefficients stay, the prompt stays,
@@ -231,9 +358,13 @@ must be dry-run against the cap again at the time**, per DEC-004.
 
 1. **Run it at all?** The design is sound and the cost is small, but it is M6 work competing with
    the 26 March paper gate.
-2. **Who is the second annotator?** The whole natural side depends on there being two people. If
-   there is only one, the honest options are to report single-annotator labels **as such**, or not
-   to run the natural arm.
+2. **Annotators: Rehman and Umair — Umair to be confirmed.** The whole natural side depends on
+   there being two people. **Umair's confirmation is a precondition, not a detail**: if he is not
+   available, the honest options are to report single-annotator labels **as such** (with no
+   agreement figure, and §3.4's 0.50 bar therefore unenforceable), or not to run the natural arm.
+   Umair has already done error-analysis work on this project (`docs/team/UMAIR_TASKS.md`), so the
+   task is not new to him, but **the blind planted/natural shuffle of §3.1 is**, and he should do
+   the practice pack first.
 3. **One seed or three** for the second cheap model (§5.2).
 4. **Run the early-warning rule live** during the experiment (§5.1)? Recommended — it is the only
    prospective test of §5.8 available.

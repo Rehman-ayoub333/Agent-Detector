@@ -612,17 +612,67 @@ class TestNoProviderImports:
     what production code imports.
     """
 
-    def test_no_module_imports_a_provider_sdk(self) -> None:
+    #: `live.py` is the ONE module allowed to reach a provider, and only through `LlmClient`
+    #: (DEC-094), so every call is ledgered and the budget guard can refuse it. `pilot.py` may
+    #: fetch HotpotQA rows over HTTP, which is a dataset download and not a model call.
+    PROVIDER_SDKS = (
+        "import groq",
+        "from groq",
+        "import anthropic",
+        "from anthropic",
+        "google.genai",
+    )
+    MAY_USE_LLM_CLIENT = {"live.py", "pilot.py"}
+    MAY_USE_HTTP = {"pilot.py"}
+
+    def modules(self) -> list[Path]:
         package = Path(__file__).resolve().parents[1] / "src" / "agentdoctor" / "researchdesk"
-        forbidden = ("import groq", "from groq", "import anthropic", "from anthropic",
-                     "import requests", "import httpx", "urllib.request")
-        offenders = []
-        for module in sorted(package.glob("*.py")):
-            source = module.read_text(encoding="utf-8")
-            for marker in forbidden:
-                if marker in source:
-                    offenders.append(f"{module.name}: {marker}")
-        assert not offenders, f"ResearchDesk must not reach a provider: {offenders}"
+        return sorted(package.glob("*.py"))
+
+    def test_no_module_imports_a_provider_sdk_directly(self) -> None:
+        """Not even `live.py`: it must go through `LlmClient`, or the call escapes the ledger."""
+        offenders = [
+            f"{m.name}: {marker}"
+            for m in self.modules()
+            for marker in self.PROVIDER_SDKS
+            if marker in m.read_text(encoding="utf-8")
+        ]
+        assert not offenders, f"ResearchDesk must reach providers only via LlmClient: {offenders}"
+
+    def test_only_the_named_modules_touch_the_ledgered_client(self) -> None:
+        offenders = [
+            m.name
+            for m in self.modules()
+            if "LlmClient" in m.read_text(encoding="utf-8")
+            and m.name not in self.MAY_USE_LLM_CLIENT
+        ]
+        assert not offenders, (
+            f"{offenders} import LlmClient; only {sorted(self.MAY_USE_LLM_CLIENT)} may, so a "
+            "mocked module cannot quietly become a spending one"
+        )
+
+    def test_only_the_pilot_makes_http_requests(self) -> None:
+        """And its only HTTP is the HotpotQA dataset, never a model endpoint."""
+        offenders = [
+            m.name
+            for m in self.modules()
+            if any(x in m.read_text(encoding="utf-8") for x in ("urllib.request", "httpx"))
+            and m.name not in self.MAY_USE_HTTP
+        ]
+        assert not offenders, f"{offenders} make HTTP requests; only the pilot's dataset fetch may"
+
+    def test_the_pilot_only_fetches_the_dataset(self) -> None:
+        from agentdoctor.researchdesk import pilot
+
+        assert "datasets-server.huggingface.co" in pilot.HOTPOT_ROWS
+        assert "api.groq.com" not in pilot.HOTPOT_ROWS
+
+    def test_the_live_output_ceiling_is_pinned(self) -> None:
+        """Raising it changes the pilot's projected cost, so it must be a deliberate edit."""
+        from agentdoctor.researchdesk.live import MAX_OUTPUT_TOKENS, PURPOSE
+
+        assert MAX_OUTPUT_TOKENS == 800
+        assert PURPOSE == "researchdesk"
 
     def test_run_app_has_no_default_client(self) -> None:
         """A default client is how a build-only module quietly becomes a spending one."""

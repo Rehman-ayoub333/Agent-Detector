@@ -315,6 +315,62 @@ def _cmd_researchdesk_cost(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_researchdesk_pilot(args: argparse.Namespace) -> int:
+    """DEC-094's clean-run pilot. **Dry-runs first and refuses to start over the limit.**"""
+    from agentdoctor.data import db
+    from agentdoctor.llm.pricing import model_for_role, price_for
+    from agentdoctor.paths import REPO_ROOT
+    from agentdoctor.researchdesk import pilot
+    from agentdoctor.researchdesk.live import MAX_OUTPUT_TOKENS
+
+    model, _provider, _params = model_for_role("cheap")
+    price = price_for(model)
+    #: Worst case: every call uses the whole output ceiling. The same convention `dry_run_arm`
+    #: uses, and the reason it is a *guard* rather than an estimate.
+    calls = args.questions * args.runs * pilot.CALLS_PER_RUN_ESTIMATE
+    projected = (
+        calls
+        * (
+            pilot.INPUT_TOKENS_PER_CALL * price.input_per_1m
+            + MAX_OUTPUT_TOKENS * price.output_per_1m
+        )
+        / 1_000_000
+    )
+    print(
+        f"dry run: {args.questions} questions x {args.runs} runs ~= {calls} calls at "
+        f"{pilot.INPUT_TOKENS_PER_CALL} in / {MAX_OUTPUT_TOKENS} out -> ${projected:.4f} "
+        f"worst case (limit ${args.limit_usd:.2f})"
+    )
+    if projected > args.limit_usd:
+        print(
+            f"REFUSED: ${projected:.4f} is over the ${args.limit_usd:.2f} limit. Nothing was run."
+        )
+        return 1
+    if args.dry:
+        print("--dry: nothing was run.")
+        return 0
+
+    with db.open_db() as conn:
+        report = pilot.run_pilot(
+            conn, n_questions=args.questions, runs_per_question=args.runs
+        )
+    out = REPO_ROOT / "reports" / "researchdesk_pilot.md"
+    out.write_text(
+        pilot.render(report, projected_usd=projected, limit_usd=args.limit_usd),
+        encoding="utf-8",
+        newline="\n",
+    )
+    written = pilot.write_practice_pack(report, REPO_ROOT / "data" / "exports" / "practice_pack")
+    summary = report.summary()
+    print(f"wrote {out}; practice pack: {written} traces in data/exports/practice_pack")
+    print(
+        f"accuracy {100 * summary['accuracy']:.1f}%, crashes {summary['crashes']}, "
+        f"BOTH-OUTCOME questions {summary['both_outcomes']}/{summary['questions']}, "
+        f"real cost ${summary['usd']:.4f} of the ${args.limit_usd:.2f} limit"
+    )
+    return 0
+
+
 def _cmd_policy_check(_args: argparse.Namespace) -> int:
     """Print the escalation-policy freeze checklist (DEC-080). Calls nothing, spends nothing."""
     from agentdoctor.policy_freeze import readiness
@@ -584,6 +640,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="where to write the projection (default: reports/m6_cost_projection.md)",
     )
     p.set_defaults(func=_cmd_researchdesk_cost)
+
+    p = researchdesk_sub.add_parser(
+        "pilot",
+        help="DEC-094: clean runs on dev seeds. Dry-runs first and refuses over the limit",
+    )
+    p.add_argument("--questions", type=int, default=40, help="how many questions (default 40)")
+    p.add_argument("--runs", type=int, default=3, help="clean runs per question (default 3)")
+    p.add_argument(
+        "--limit-usd", type=float, default=0.30, help="DEC-094's hard limit (default 0.30)"
+    )
+    p.add_argument("--dry", action="store_true", help="project the cost and make no call")
+    p.set_defaults(func=_cmd_researchdesk_pilot)
 
     return parser
 

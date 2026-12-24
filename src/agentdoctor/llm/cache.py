@@ -79,7 +79,22 @@ class CachedCall:
 
     @property
     def parsed(self) -> Any:
-        return json.loads(self.response_json) if self.response_json else None
+        """The cached reply as JSON, or **None** if it is not JSON.
+
+        `LlmClient.complete` documents its first return value as "parsed JSON or None", and every
+        caller already handles None — for the diagnoser it is DEC-034's invalid-reply path, which
+        logs and retries. This used to `json.loads` unconditionally, which was safe only while
+        every caller asked for a JSON schema. ResearchDesk's agents reply in plain text, so the
+        first cache **hit** on a free-text reply raised `JSONDecodeError` and killed the whole run
+        (found by DEC-094's smoke test). Returning None keeps the documented contract and keeps a
+        non-JSON cache entry visible to the caller instead of fatal to it.
+        """
+        if not self.response_json:
+            return None
+        try:
+            return json.loads(self.response_json)
+        except (json.JSONDecodeError, TypeError):
+            return None
 
 
 def lookup(conn: sqlite3.Connection, key: str) -> CachedCall | None:

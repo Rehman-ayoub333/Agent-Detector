@@ -118,9 +118,29 @@ def is_correct(predicted: str | None, reference: str) -> bool:
 # --------------------------------------------------------------------------- the agents
 
 
+#: The line prefixes an agent uses to ask for a tool, and the argument each one takes.
+#:
+#: **Why prefixes and not JSON, which is what this originally used.** The first live smoke test
+#: (DEC-094, 1 question, $0.0004) failed on every Researcher turn: asking `gpt-oss-20b` to "reply
+#: with one JSON object {"tool": ..., "args": {...}}" makes it emit a **native tool call** -
+#: `browser.search` - which the provider rejects with `400 tool_use_failed: "Tool choice is none,
+#: but model called a tool"`. The word "tool" in a JSON instruction invites the model's own
+#: tool-calling machinery, and no amount of prompt polish around a JSON object avoids that. A bare
+#: line prefix does. The JSON form is still parsed, because it costs nothing to accept and the
+#: offline tests were written against it.
+TOOL_PREFIXES: dict[str, tuple[str, str]] = {
+    "SEARCH:": ("search_paragraphs", "query"),
+    "READ:": ("read_paragraph", "title"),
+    "CALC:": ("calculator", "expr"),
+}
+
+
 def _parse_tool_call(reply: str) -> tuple[str, dict[str, object]] | None:
-    """An agent asks for a tool by emitting one JSON object. Anything else is a message."""
-    reply = reply.strip()
+    """A tool request, as either a `SEARCH:`-style line or a JSON object. Else a plain message."""
+    reply = (reply or "").strip()
+    for prefix, (name, argument) in TOOL_PREFIXES.items():
+        if reply.upper().startswith(prefix):
+            return name, {argument: reply[len(prefix) :].strip()}
     if not reply.startswith("{"):
         return None
     try:
@@ -142,19 +162,30 @@ def _planner_prompt(question: str) -> str:
 
 
 def _researcher_prompt(question: str, plan: str, history: Iterable[str]) -> str:
-    seen = "\n".join(history)
+    seen = "\n".join(history) or "(nothing yet)"
     return (
-        f"You are the {RESEARCHER}. Find evidence for each sub-question using the tools.\n"
-        f"Reply with one JSON object {{\"tool\": ..., \"args\": {{...}}}} to call a tool, or with "
-        f"plain text to hand your findings to the {VERIFIER}.\n"
-        f"Question: {question}\nPlan:\n{plan}\nSo far:\n{seen}"
+        f"You are the {RESEARCHER}. Find evidence for each sub-question using ONLY the local "
+        "paragraphs. **Do not emit JSON and do not call a function.** Reply with ONE plain line, "
+        "in one of these forms.\n"
+        "  SEARCH: <words to look for>\n"
+        "  READ: <exact paragraph title>\n"
+        "  CALC: <arithmetic expression>\n"
+        f"  or, when you have the evidence, a short summary for the {VERIFIER}.\n"
+        "Reply with ONE line only.\n"
+        f"Question: {question}\nPlan:\n{plan}\nFound so far:\n{seen}"
     )
 
 
 def _verifier_prompt(question: str, findings: str) -> str:
+    #: "short answer" is not enough of an instruction: the smoke test produced
+    #: "ANSWER: Sacred Planet was released first" where the reference is "Sacred Planet", and
+    #: HotpotQA's exact match then scores a correct chain of reasoning as wrong. The pilot is
+    #: supposed to measure whether the app reasons correctly, not whether it pads its answers.
     return (
         f"You are the {VERIFIER}. Check the evidence. Reply with 'REWORK: <why>' to send it back "
-        f"once, or with 'ANSWER: <short answer>'.\n"
+        "once, or with 'ANSWER: <answer>'.\n"
+        "The answer must be ONLY the entity, number, date or yes/no that the question asks for - "
+        "no sentence, no explanation, no units unless the question asks for them.\n"
         f"Question: {question}\nFindings:\n{findings}"
     )
 
