@@ -23,8 +23,9 @@ its number** — that is what this file is for.
 
 ## Abstract
 
-**Claim in one sentence.** The same frozen escalation policy wins in one distribution and fails in
-another, and we report both equally.
+**Claim in one sentence.** A cost-aware escalation policy is only as portable as the signals it
+escalates on — the same frozen policy wins in one distribution and fails in another, and both are
+reported equally.
 
 | Check | Number | Source |
 |---|---|---|
@@ -34,7 +35,8 @@ another, and we report both equally.
 | [ ] | 90% escalation, 103% cost, 2.2 points below, out of domain | `reports/m4_results.md` |
 | [ ] | 0 of 101 and 71 of 101 thresholds beating a rate-matched control | `reports/m4_exploratory.md` §(g) |
 | [ ] | 96% → 35% recall@3 | `reports/m4_results.md` |
-| [ ] | word count ≤ 220 (currently 220, at the cap) | count it again after any edit |
+| [ ] | word count ≤ 220 (currently **216**) | count it again after any edit |
+| [ ] | the abstract now **leads** with the transfer finding | read it against the title-page banner |
 
 **Reviewer questions**
 
@@ -46,10 +48,11 @@ another, and we report both equally.
 
 ---
 
-## 1. The problem · 1.1 What we did and found · 1.2 Contributions
+## 1. The problem · 1.1 What we did and what happened · 1.2 Closest prior work · 1.3 Contributions
 
-**Claim in one sentence.** Nobody has studied cheap-to-strong routing for failure attribution, our
-pre-specified policy does it, and the honest result is split.
+**Claim in one sentence.** Cost-aware gating for failure attribution **has** been studied (§1.2);
+what this adds is both models priced and both planted and natural errors, and the honest result is
+split.
 
 | Check | Number | Source |
 |---|---|---|
@@ -61,8 +64,9 @@ pre-specified policy does it, and the honest result is split.
 
 **Reviewer questions**
 
-1. Contribution 1 says the question "has not been studied". The search was December 2026 and the
-   field moves weekly — what would you say if a reviewer names a paper from January 2027?
+1. §1.2 withdraws three novelty claims and §1.3 drops the learned policy as a contribution. **Is
+   what remains enough to carry a paper** — and if a reviewer says "this is a negative replication
+   of arXiv:2612.08485 with prices attached", what is your answer?
 2. The "pre-specified, not pre-registered" box asks a reader to trust a commit history. What
    exactly can a reader verify from the repository, and what must they take on trust?
 
@@ -192,6 +196,28 @@ things constrain what the paper can claim.
 
 ---
 
+## 5.8 The rate-only rule and the one-signal equivalence *(added 24 Dec, third/fourth session)*
+
+**Claim in one sentence.** A rule watching only the escalation rate would have stopped the
+out-of-domain run after ten runs — and the learned nine-signal policy makes the same decisions as a
+one-signal rule.
+
+| Check | Number | Source |
+|---|---|---|
+| [ ] | break-even 87.0% and half-cost 37.0% escalation rates | derived from the two arms' list prices |
+| [ ] | stops 100.0% of 10,000 orders out of domain, at n = 10 median | `reports/m4_exploratory.md` §(h) |
+| [ ] | 0.2% false-alarm rate in domain | `reports/m4_exploratory.md` §(h) |
+| [ ] | same decisions on 120/120 in domain, 180/184 out | `reports/m4_exploratory.md` §(h.5) |
+
+**Reviewer questions**
+
+1. If one binary feature reproduces the in-domain win, what is the nine-signal model for — and is
+   the honest answer "nothing we can demonstrate"?
+2. §5.8 says the rate rule is "not a new idea". Does citing it as standard practice weaken or
+   strengthen the paper, and would you keep it in at all?
+
+---
+
 ## 7. Conclusion
 
 **Claim in one sentence.** A cost-aware router is as portable as the signals it escalates on, so
@@ -242,5 +268,10 @@ disclosed with the objection against them stated.
 - [ ] Re-count the abstract. It is at exactly 220 words, so **any** addition breaks the cap.
 - [ ] Confirm the anonymity line: no author, institution, supervisor or repository link anywhere in
       the main text or the appendix.
-- [ ] Decide whether the main text needs to come down from ~8,250 words. §6, §7 and §1 are where
-      the cut would come from.
+- [ ] The main text is **~8,480 words** after four cutting passes (from 9,534). The repetition is
+      gone; a further cut would remove caveats, numbers or qualifications. **If a hard 7,000 is
+      required, the only honest levers left are: drop §5.7 (the scorer-v2 result, ~300 words) and
+      §5.6 (the filter-visibility result, ~250) into the appendix, and compress §2's method detail
+      — decide which, because each loses something a reviewer may ask for.**
+- [ ] Confirm the title-page banner reads as you want it: it now leads with the transfer finding
+      while naming the in-domain win in the same sentence.

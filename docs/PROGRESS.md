@@ -73,6 +73,12 @@
 - 🎲 **Two outcomes added, and one re-read.** **"Fails on both"** — the app itself is a shift, the planted-vs-natural question is then *unanswered* and must be reported as unanswered with the floor visible. **"Works on both"** — weakens §5.7's shift story and is equally publishable. And **"worse on planted" is now a possible REAL result**, not automatically a bug: if the admissibility checks, the fault-active replay and the blind-vs-construction label agreement all pass, the honest reading is that our injected faults are *harder* to attribute than natural ones — which would mean injected benchmarks understate attribution difficulty, and cuts against our own §5.7.
 - 📊 **Three sample sizes with paired power and labelling hours: 40 pairs (MDE 22.0 pts, ~5–7 h/person), 80 pairs (15.6 pts, ~10–13 h), 150 pairs (11.4 pts, ~19–25 h)** at 4–5 min/trace, two annotators, plus ~1 h practice and 1–3 h adjudication. **At the measured 10% pair rate those need ~400 / ~800 / ~1,500 questions sampled (~$0.79 / $1.58 / $2.97 of clean runs)** — money is not the constraint, wall-clock and pair supply are. The proposal now states the paired-vs-unpaired trade explicitly and leaves the calendar call to Rehman. **Annotators: Rehman and Umair, with Umair's confirmation named as a precondition rather than a detail.** It may go in this paper **only if locked before any run and finished by 28 Feb 2027**; if either slips it goes in the next one, because a half-finished controlled comparison is worse than none.
 
+- 📄 **TASK 4 — the paper now LEADS with the transfer finding, title and RQs unchanged.** A title-page banner states it in one sentence and names the in-domain win in the same breath; the **abstract is rewritten to open with it** (216 words, under the 220 cap); §1.1 and §7 follow the same order. **Both test results stay equally visible** — §4.3's side-by-side table is untouched and the pair, not either half, is named as the headline.
+- ✂️ **"Learned policy" is DROPPED as a contribution, and the one-rule equivalence is stated up front.** §1.3 now says so explicitly and points at §5.8; §1.2's difference (i) is marked "true of the method and nearly empty of the decisions". The remaining contributions are the transfer evidence, both models priced, planted-and-natural errors, the audited scorer, the label leak and the cost accounting.
+- 🐞 **The find-and-replace error is fixed, and the whole class is now blocked.** `submission.md` read *"we write **pre-specified** rather than *pre-specified*"* — my own global `pre-registered → pre-specified` replace had rewritten the sentence whose **subject** was the word being replaced. **Every individual replacement was correct, which is why it survived two checkers and a reading.** A swept check of six prose files found **exactly one** instance. `check_paper_consistency.py` now fails on **a word contrasted with itself** and on **doubled words**, matched over whitespace-**normalised** text — the per-line scan had missed it because these files wrap at 100 characters and the broken phrase straddled a line break, and the paragraph allowance markers are now matched the same way for the same reason.
+- 📏 **Main text 9,534 → 8,482 words over four cutting passes; the target was ~7,000 and I did not reach it.** What came out was repetition: §1 and §1.1's overlap with the abstract, §1.2's duplication of the novelty report, §5.3's overlap with §5.8, §3's echo of §4's captions, and §6's restatement of §5. **What remains is caveats, numbers and qualifications, which the instruction said not to cut.** The honest levers left are named in `AUTHOR_CHECKLIST.md`: move §5.6 and §5.7 to the appendix (~550 words) and compress §2's method detail — each loses something a reviewer may ask for, so it is Rehman's call. Appendix is 2,864 words.
+- ✅ **Both checkers green throughout: 63 of 63 on both papers, consistency clean.** Mechanically verified in the main text: 0 DEC/ADR numbers, 0 arm codes, 0 repository paths, 0 identifying strings, `[AUTHOR TO CONFIRM]` intact. **`AUTHOR_CHECKLIST.md` updated** — a new §5.8 block, and its §1 section had still carried the withdrawn *"nobody has studied cheap-to-strong routing"* claim, now corrected.
+
 ## 3-old. Status as of 24 Dec 2026 (third session)
 
 ### 24 Dec (third session) — A PUBLISHED PAPER DOES WHAT G1 SAID NOBODY HAD DONE. Three novelty claims withdrawn, not softened
@@ -515,7 +521,7 @@
 
 ## 5a. % complete (DEC-059 rule 3)
 
-**Overall: 66.0%** · **Paper track (M1–M5): 91.4%** · *(24 Dec, second session: M6 0% → 20% for the build under DEC-090. The paper track is unmoved — nothing in M1–M5 changed share.)*
+**Overall: 67.0%** · **Paper track (M1–M5): 91.4%** · *(24 Dec, second session: M6 0% → 20% for the build under DEC-090. The paper track is unmoved — nothing in M1–M5 changed share.)*
 
 **24 Dec, third session, moves NOTHING, and that is the correct answer.** Withdrawing three novelty
 claims (TASK 1) is a **correction to M5 deliverables already counted** — on this project's standing
@@ -536,10 +542,12 @@ Overall % = Σ(weight × that milestone's share done). Paper track = M1–M5 out
 | M3 Escalation policy | 15 | **100%** | **15.0** |
 | M4 Final runs + results | 15 | **90%** | **13.5** |
 | M5 Paper draft | 15 | **70%** | **10.5** |
-| M6 RQ3 / ResearchDesk | 10 | **20%** | **2.0** |
+| M6 RQ3 / ResearchDesk | 10 | **30%** | **3.0** |
 | M7 Dashboard | 10 | 0% | 0.0 |
 | M8 Final submission | 10 | 0% | 0.0 |
-| **total** | **100** | | **66.0** |
+| **total** | **100** | | **67.0** |
+
+**24 Dec, FOURTH session, moves one. M6 → 30%**: the app is wired to the ledgered client and DEC-094's clean-run pilot has RUN — 40 questions × 3, dev seeds only, $0.0792 of a $0.30 limit, 0 crashes, and the both-outcomes rate measured at 4 of 40. **The credit is for the wiring and the measurement, not for a result**: there is still no fault injection, no diagnosis and no RQ3 number. **No credit was taken for the four app bugs the smoke tests caught**, nor for the paper work in TASK 4 (a correction and a condensation of counted deliverables), nor for TASK 2's proposal, which Rehman has still not approved. **And none for TASK 1**, which was built and deliberately not run.
 
 **24 Dec, second session, moves one. M6 → 20%**: the ResearchDesk app, fault injection F1–F7, the admissibility checks, replay-with-the-fault-active, the Fixer and the re-run verifier are built and tested under DEC-090, with every model call mocked and **$0 spent**. **The credit is for the code and the contracts, never for a result** — no seed has been sampled, no trace exists and no RQ3 number has been produced, which is why it is 20% and not more. **No credit was taken for the two bugs the tests caught** (the fault-active guard that never fired on a real run, and the over-strict similarity fallback): both were defects in work counted in the same session, and fixing them restores credit rather than adding any — the same convention as 22 Dec's tag-before-commit bug. **No credit was taken for TASK 1 or TASK 2 either**: correcting an overclaim and writing an author checklist are quality work on M5 deliverables already counted.
 

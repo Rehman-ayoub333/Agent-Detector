@@ -105,11 +105,11 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 | M3 | Escalation policy and threshold sweep (RQ2) | 100% |
 | M4 | Final runs and results | 90% |
 | M5 | Paper draft (due 26 March 2027) | 70% |
-| M6 | RQ3 and ResearchDesk | 20% |
+| M6 | RQ3 and ResearchDesk | 30% |
 | M7 | Dashboard | 0% |
 | M8 | Final submission | 0% |
 
-**Overall 66.0%; paper track (M1-M5) 91.4%.** `docs/PROGRESS.md` is the authoritative status file. (DEC-059 rule 3's weights: M1 10, M2-M5 15 each, M6-M8 10 each. M6 moving 0% -> 20% is the whole of the change; the paper track is unmoved.)
+**Overall 67.0%; paper track (M1-M5) 91.4%.** `docs/PROGRESS.md` is the authoritative status file. (DEC-059 rule 3's weights: M1 10, M2-M5 15 each, M6-M8 10 each. M6 moving 0% -> 20% is the whole of the change; the paper track is unmoved.)
 
 What those partial numbers do and do not mean:
 
@@ -120,7 +120,15 @@ What those partial numbers do and do not mean:
   day-at-a-time schedule that put completion at 15 January 2027 ended when the Groq Developer tier
   took effect on 23 December (DEC-086), which raised the pacer from 8,000 to 250,000 tokens a
   minute and turned three weeks of queued calls into one afternoon.
-- **M6 at 20% - the app and the whole RQ3 apparatus are BUILT, and nothing has been run**
+- **M6 at 30% - the app is wired to the ledgered client and the first real runs have happened.**
+  DEC-094's clean-run pilot ran on 24 December: 40 questions x 3 clean runs, dev seeds only,
+  **$0.0792 of its $0.30 limit, 0 crashes, 31.7% accuracy** - and the one number it existed to
+  produce, **4 of 40 questions (10%) give both a correct and a wrong run**, which is what the
+  paired planted-vs-natural design depends on. Four app bugs were caught by smoke tests first
+  (native tool-calling collision, an output ceiling that returned empty replies, a cache that
+  crashed on any non-JSON hit, and a sampler that silently shrank the sample). Still no fault
+  injection, no diagnosis and no RQ3 measurement - those stay behind DEC-091.
+- **M6's earlier 20% - the app and the whole RQ3 apparatus BUILT with every call mocked**
   (DEC-090, 24 December 2026, build only). Three agents, three local tools, fault injection
   F1-F7, 03 §3.5's five admissibility checks, replay with the fault kept active, the Fixer on
   04 §4.2's fixed guard menu and the re-run verifier of 04 §4.3 - **55 tests, every model call
