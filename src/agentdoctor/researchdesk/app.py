@@ -154,16 +154,26 @@ def _planner_prompt(question: str) -> str:
 
 
 def _researcher_prompt(question: str, plan: str, history: Iterable[str]) -> str:
+    """The Researcher's turn. **Every word that primes native tool-calling has been removed.**
+
+    The first pilot logged **618 provider 400s against 493 successful calls** - more failures than
+    successes - all of them `tool_use_failed: "Tool choice is none, but model called a tool"`. We
+    send no `tools` and no `tool_choice` at all, so nothing in the request invites that: the
+    **prompt** did. This version says *tool* nowhere, says *function* nowhere, and - this matters -
+    **no longer says "do not call a function"**, because naming the behaviour is how the earlier
+    version kept suggesting it. The four line forms are now one uniform shape, so there is no
+    obvious gap for the model to fill with a format of its own.
+    """
     seen = "\n".join(history) or "(nothing yet)"
     return (
-        f"You are the {RESEARCHER}. Find evidence for each sub-question using ONLY the local "
-        "paragraphs. **Do not emit JSON and do not call a function.** Reply with ONE plain line, "
-        "in one of these forms.\n"
-        "  SEARCH: <words to look for>\n"
-        "  READ: <exact paragraph title>\n"
-        "  CALC: <arithmetic expression>\n"
-        f"  or, when you have the evidence, a short summary for the {VERIFIER}.\n"
-        "Reply with ONE line only.\n"
+        f"You are the {RESEARCHER}. Work only from the ten paragraphs stored in this document; "
+        "there is no internet and nothing outside them.\n"
+        "Reply with exactly ONE line of plain text, starting with one of these four words:\n"
+        "  SEARCH: <words to look for in the paragraphs>\n"
+        "  READ: <the exact title of one paragraph>\n"
+        "  CALC: <an arithmetic expression>\n"
+        f"  FOUND: <one sentence of evidence for the {VERIFIER}>\n"
+        "One line. No second line, no formatting, no JSON.\n"
         f"Question: {question}\nPlan:\n{plan}\nFound so far:\n{seen}"
     )
 
@@ -254,7 +264,10 @@ def run_app(
             continue
 
         add(RESEARCHER, "message", reply)
-        findings.append(reply)
+        #: `FOUND:` is the fourth line form, not a tool. The prefix is stripped so the Verifier
+        #: reads the evidence rather than the label the Researcher was asked to put in front of it.
+        evidence = reply[len("FOUND:") :].strip() if reply.upper().startswith("FOUND:") else reply
+        findings.append(evidence)
         if len(steps) >= MAX_STEPS:
             break
 

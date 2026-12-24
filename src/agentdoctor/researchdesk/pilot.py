@@ -38,6 +38,16 @@ RUNS_PER_QUESTION = 3
 #: count is whatever the run makes, and the ledger records that.
 CALLS_PER_RUN_ESTIMATE = 5
 
+#: Output tokens per call for the cost guard: the ceiling **plus the DEC-095 retry**. Without the
+#: retry term the guard projected $0.3813 for a run whose true worst case — every call empty once
+#: and retried at 3200 tokens — is $1.11, which is over DEC-095's $0.60 limit. A guard that can be
+#: beaten by the retry it was written alongside is not a guard.
+def output_tokens_per_call() -> int:
+    from agentdoctor.researchdesk.live import MAX_OUTPUT_TOKENS, RETRY_OUTPUT_TOKENS
+
+    return MAX_OUTPUT_TOKENS + RETRY_OUTPUT_TOKENS
+
+
 #: Input tokens per call, for the cost guard only. **Measured**, not guessed: the DEC-094 smoke
 #: tests logged 109, 127, 135 and 252 input tokens, so 350 is a conservative ceiling over the
 #: observed range. An earlier guard used 1200 - a figure copied from the diagnoser's filtered-view
@@ -181,6 +191,8 @@ class PilotReport:
     recovered: int = 0
     unrecovered: int = 0
     provider_failures: int = 0
+    #: Questions never attempted because the spend guard stopped the pilot. Reported, not hidden.
+    stopped_early: int = 0
 
     @property
     def runs(self) -> list[AppResult]:
@@ -238,11 +250,18 @@ def run_pilot(
     n_questions: int = N_QUESTIONS,
     runs_per_question: int = RUNS_PER_QUESTION,
     questions: list[dict[str, Any]] | None = None,
+    limit_usd: float | None = None,
+    usd_per_run: float = 0.0,
 ) -> PilotReport:
     """Run the pilot for real. Every call is ledgered; a budget refusal propagates.
 
     A crash in one run is recorded and the pilot continues — the crash rate is one of the things
     DEC-094 asks for, so an exception must become data rather than end the run.
+
+    `limit_usd` is a **second, tighter guard than the $20 cap**: before each run the real spend so
+    far plus `usd_per_run` is compared against it, and the pilot stops rather than start a run that
+    could breach DEC-095's $0.60. The questions not attempted are reported, never hidden — a pilot
+    that silently covered 31 of 40 questions would make the both-outcomes rate unreadable.
     """
     from agentdoctor.llm.client import LlmClient
     from agentdoctor.researchdesk.live import LedgeredClient
@@ -252,7 +271,11 @@ def run_pilot(
     total_usd, total_calls, total_trunc, total_err = 0.0, 0, 0, 0
     total_empty, total_recovered, total_unrecovered, total_provider = 0, 0, 0, 0
 
-    for row in rows:
+    stopped_early = 0
+    for position, row in enumerate(rows):
+        if limit_usd is not None and total_usd + usd_per_run > limit_usd:
+            stopped_early = len(rows) - position
+            break
         corpus = corpus_of(row)
         outcome = QuestionOutcome(
             task_id=str(row["id"]),
@@ -299,6 +322,7 @@ def run_pilot(
         recovered=total_recovered,
         unrecovered=total_unrecovered,
         provider_failures=total_provider,
+        stopped_early=stopped_early,
     )
 
 
@@ -346,8 +370,18 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
         "",
         "PROPOSED DEC-093's paired design needs exactly these: the natural failure is the wrong "
         "run, and the planted failure starts from a correct run of the **same question**. "
-        f"**{s['both_outcomes']} usable pairs from {s['questions']} questions** is the rate that "
-        "decides how many questions that design must sample.",
+        f"**{s['both_outcomes']} usable "
+        f"{'pair' if s['both_outcomes'] == 1 else 'pairs'} from {s['questions']} questions** is "
+        "the rate that decides how many questions that design must sample.",
+        "",
+        f"⚠️ **{s['stable'] + s['always_wrong']} of the {s['questions']} questions gave the SAME "
+        f"outcome on all {RUNS_PER_QUESTION} runs** ({s['stable']} right every time, "
+        f"{s['always_wrong']} wrong every time). The runs differ only by seed and the temperature "
+        "is 0, so **this app is very nearly deterministic** and the both-outcomes rate is a "
+        "property of that, not of the questions being uniformly easy or hard. A paired design "
+        "cannot be built on run-to-run variation at this setting: it needs either far more "
+        f"questions (at {100 * s['both_outcomes'] / max(1, s['questions']):.1f}% per question) or "
+        "a deliberate source of variation, which is a decision, not a parameter.",
         "",
         "## Accuracy, and what the wrong runs actually are",
         "",
@@ -388,6 +422,7 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
         f"| **real cost (list price)** | **${s['usd']:.4f}** |",
         f"| projected before the run | ${projected_usd:.4f} |",
         f"| limit for this run | ${limit_usd:.2f} |",
+        f"| questions not attempted (spend guard) | **{report.stopped_early}** |",
         "",
         "Sampled stratified by HotpotQA's own `type` and `level`: "
         + ", ".join(f"{k[0]}/{k[1]} {v}" for k, v in sorted(by_cell.items()))

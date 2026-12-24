@@ -325,34 +325,43 @@ def _cmd_researchdesk_pilot(args: argparse.Namespace) -> int:
 
     model, _provider, _params = model_for_role("cheap")
     price = price_for(model)
-    #: Worst case: every call uses the whole output ceiling. The same convention `dry_run_arm`
-    #: uses, and the reason it is a *guard* rather than an estimate.
-    calls = args.questions * args.runs * pilot.CALLS_PER_RUN_ESTIMATE
-    projected = (
-        calls
-        * (
-            pilot.INPUT_TOKENS_PER_CALL * price.input_per_1m
-            + MAX_OUTPUT_TOKENS * price.output_per_1m
-        )
+    #: Worst case: every call uses the whole output ceiling **and is retried at DEC-095's higher
+    #: one**. The same convention `dry_run_arm` uses, and the reason it is a *guard* rather than an
+    #: estimate. Projecting the ceiling alone understated this run by a factor of three.
+    out_tokens = pilot.output_tokens_per_call()
+    usd_per_run = (
+        pilot.CALLS_PER_RUN_ESTIMATE
+        * (pilot.INPUT_TOKENS_PER_CALL * price.input_per_1m + out_tokens * price.output_per_1m)
         / 1_000_000
     )
+    calls = args.questions * args.runs * pilot.CALLS_PER_RUN_ESTIMATE
+    projected = usd_per_run * args.questions * args.runs
     print(
         f"dry run: {args.questions} questions x {args.runs} runs ~= {calls} calls at "
-        f"{pilot.INPUT_TOKENS_PER_CALL} in / {MAX_OUTPUT_TOKENS} out -> ${projected:.4f} "
-        f"worst case (limit ${args.limit_usd:.2f})"
+        f"{pilot.INPUT_TOKENS_PER_CALL} in / {MAX_OUTPUT_TOKENS} out + retry -> "
+        f"${projected:.4f} worst case, ${usd_per_run:.4f} per run "
+        f"(limit ${args.limit_usd:.2f})"
     )
     if projected > args.limit_usd:
+        #: **Not a refusal.** The worst case assumes every one of 600 calls is empty and retried,
+        #: which the measurement behind DEC-095 says is far from what happens. The pilot instead
+        #: carries the limit and stops before the run that would breach it, reporting how many
+        #: questions it did not reach. A refusal here would make the limit unspendable.
         print(
-            f"REFUSED: ${projected:.4f} is over the ${args.limit_usd:.2f} limit. Nothing was run."
+            f"NOTE: the ${projected:.4f} worst case exceeds ${args.limit_usd:.2f}. The pilot will "
+            f"stop before any run that would breach the limit and report what it did not reach."
         )
-        return 1
     if args.dry:
         print("--dry: nothing was run.")
         return 0
 
     with db.open_db() as conn:
         report = pilot.run_pilot(
-            conn, n_questions=args.questions, runs_per_question=args.runs
+            conn,
+            n_questions=args.questions,
+            runs_per_question=args.runs,
+            limit_usd=args.limit_usd,
+            usd_per_run=usd_per_run,
         )
     out = REPO_ROOT / "reports" / "researchdesk_pilot.md"
     out.write_text(
