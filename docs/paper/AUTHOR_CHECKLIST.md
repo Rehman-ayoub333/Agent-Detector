@@ -186,6 +186,7 @@ things constrain what the paper can claim.
 | [ ] | free tier 200,000 tokens/day ≈ 40–45 calls; paid tier 250,000 TPM | `configs/models.yaml`, `scripts/groq_tier_probe.py` |
 | [ ] | 2,292 calls finished in one afternoon | `results/arm_runs.md` |
 | [ ] | 16.2% three-expert agreement on the failing step | published benchmark, quoted not re-run |
+| [ ] | second cheap model: +6.0 / +7.1 / +8.3 points, 34.2% at 112.0%, p = 0.900 | `reports/second_cheap_model.md` |
 
 **Reviewer questions**
 

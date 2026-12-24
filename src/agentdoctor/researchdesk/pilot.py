@@ -129,6 +129,9 @@ class QuestionOutcome:
     level: str
     results: list[AppResult] = field(default_factory=list)
     crashes: list[str] = field(default_factory=list)
+    #: The HotpotQA row this question came from. Kept so the practice-pack exporter can rebuild the
+    #: ten source paragraphs; an annotator cannot judge a step without the text the agents read.
+    row: dict[str, Any] | None = None
 
     @property
     def n_correct(self) -> int:
@@ -159,6 +162,27 @@ class PilotReport:
     def runs(self) -> list[AppResult]:
         return [r for o in self.outcomes for r in o.results]
 
+    @property
+    def near_misses(self) -> int:
+        """Wrong runs whose answer CONTAINS, or is contained by, the reference after normalising.
+
+        Exact match scores "276170" as wrong against "276,170 inhabitants", which is a formatting
+        difference rather than a reasoning failure. Counted and reported so the headline accuracy
+        is read with its own measurement error visible; it is **not** used as the accuracy.
+        """
+        from agentdoctor.researchdesk.app import normalise_answer
+
+        count = 0
+        for outcome in self.outcomes:
+            reference = normalise_answer(outcome.reference_answer)
+            for result in outcome.results:
+                if result.correct:
+                    continue
+                predicted = normalise_answer(result.trace.final_answer or "")
+                if predicted and reference and (predicted in reference or reference in predicted):
+                    count += 1
+        return count
+
     def summary(self) -> dict[str, Any]:
         runs = self.runs
         return {
@@ -174,6 +198,7 @@ class PilotReport:
             "calls": self.calls,
             "truncations": self.truncations,
             "errors": self.errors,
+            "near_miss": self.near_misses,
         }
 
 
@@ -204,6 +229,7 @@ def run_pilot(
             reference_answer=row["answer"],
             type=str(row.get("type", "")),
             level=str(row.get("level", "")),
+            row=row,
         )
         for attempt in range(runs_per_question):
             run_id = f"rd-{row['id']}-{attempt}"
@@ -294,6 +320,7 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
         f"| replies that hit the {MAX_OUTPUT_TOKENS}-token output ceiling | "
         f"**{s['truncations']}** of {s['calls']} |",
         f"| provider 400s (free, but retried) | **{s['errors']}** of {s['calls'] + s['errors']} |",
+        f"| wrong runs that are formatting near-misses | **{s['near_miss']}** |",
         f"| **real cost (list price)** | **${s['usd']:.4f}** |",
         f"| projected before the run | ${projected_usd:.4f} |",
         f"| DEC-094's limit | ${limit_usd:.2f} |",
@@ -303,6 +330,20 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
         + ".",
         "",
     ]
+    wrong = s["runs"] - round(s["accuracy"] * s["runs"])
+    if s["near_miss"]:
+        lenient = (s["accuracy"] * s["runs"] + s["near_miss"]) / max(1, s["runs"])
+        lines += [
+            f"⚠️ **{s['near_miss']} of the {wrong} wrong runs are formatting near-misses**, where "
+            "the app's answer contains the reference or vice versa after normalising - e.g. "
+            "`276170` scored wrong against `276,170 inhabitants`. **Exact match is penalising "
+            f"reasoning that was right.** Strict accuracy is {100 * s['accuracy']:.1f}%; allowing "
+            f"containment it would be {100 * lenient:.1f}%. **The strict figure is the one used "
+            "everywhere above** - this is reported so the measurement error is visible, not to "
+            "replace the metric, and tightening the answer format is cheaper than loosening the "
+            "metric.",
+            "",
+        ]
     if s["truncations"]:
         lines += [
             f"⚠️ **{s['truncations']} of {s['calls']} replies ("

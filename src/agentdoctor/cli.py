@@ -360,9 +360,16 @@ def _cmd_researchdesk_pilot(args: argparse.Namespace) -> int:
         encoding="utf-8",
         newline="\n",
     )
-    written = pilot.write_practice_pack(report, REPO_ROOT / "data" / "exports" / "practice_pack")
+    from agentdoctor.researchdesk import practice
+
+    pack = practice.write_pack(report, REPO_ROOT / "data" / "exports" / "practice_labels")
     summary = report.summary()
-    print(f"wrote {out}; practice pack: {written} traces in data/exports/practice_pack")
+    print(f"wrote {out}")
+    print(
+        f"practice pack: {pack['written']} of {pack['requested']} traces in "
+        f"data/exports/practice_labels ({pack['available_failed_runs']} failed runs available)"
+        + (f" - SHORT BY {pack['short']}" if pack["short"] else "")
+    )
     print(
         f"accuracy {100 * summary['accuracy']:.1f}%, crashes {summary['crashes']}, "
         f"BOTH-OUTCOME questions {summary['both_outcomes']}/{summary['questions']}, "
@@ -493,7 +500,9 @@ def build_parser() -> argparse.ArgumentParser:
     arms = sub.add_parser("arms", help="run the diagnosis arms A1-A4")
     arms_sub = arms.add_subparsers(dest="arms_command", metavar="<subcommand>")
     p = arms_sub.add_parser("run", help="run one arm over one set")
-    p.add_argument("--arm", required=True, choices=["A1", "A2", "A3", "A4"])
+    #: A5 is DEC-093's second cheap model. It is a follow-up arm, not one of the four the
+    #: pre-specified analysis reads (`arms.FROZEN_ARMS`), and nothing downstream picks it up.
+    p.add_argument("--arm", required=True, choices=["A1", "A2", "A3", "A4", "A5"])
     p.add_argument("--set", required=True, dest="set_name")
     p.add_argument("--seeds", default="0")
     p.add_argument("--limit", type=int, default=None, help="use only the first N runs")

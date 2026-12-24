@@ -260,6 +260,15 @@ set as a whole did not transfer**, with the scorer the part of it we can put a n
   reaches **38.0%** there against **35.9%** filtered, a paired **-2.2 [-7.6, +3.3]**. Filtering
   destroys ~10 answerable runs and *gains* ~5 points where the guilty step survives, and the two
   nearly cancel. The benchmark, not the filter, is the binding constraint.
+* **A SECOND CHEAP MODEL DOES NOT RESCUE IT** (`reports/second_cheap_model.md`, DEC-093,
+  post-hoc, $0.5989). Re-running the cheap arm with `openai/gpt-oss-120b` - same frozen prompt,
+  same filtered view, one seed, strong answers reused - makes it a **better diagnoser on its
+  own (+6.0 / +7.1 / +8.3 points** on calibration / Test A / Test B) at about **1.9x the price
+  per run**, and **changes neither verdict**: out of domain the no-fit rule reaches **34.2%
+  [27.7, 41.3] at 112.0% of always-strong and still does not beat a rate-matched random
+  control** (-1.0 points, p = 0.900), while in domain it reaches 90.0% and beats its control by
+  +6.8. ⚠️ Both cheap models are `openai/gpt-oss-*` on one provider, so this answers *does the
+  SIZE matter* and **not** *does the CHOICE matter*.
 * **There is still nowhere clean to test the transfer question, and we checked all three
   candidates** (`reports/fresh_dataset_check.md`, `reports/traceelephant_check.md`; metadata only,
   no model scored, $0). **TraceElephant** has the right labels and reuses **135 of its 220

@@ -4,9 +4,9 @@
 
 ## The number this pilot exists to produce
 
-**4 of 40 questions produced BOTH a correct and a wrong clean run** across 3 runs each.
+**5 of 40 questions produced BOTH a correct and a wrong clean run** across 3 runs each.
 
-PROPOSED DEC-093's paired design needs exactly these: the natural failure is the wrong run, and the planted failure starts from a correct run of the **same question**. **4 usable pairs from 40 questions** is the rate that decides how many questions that design must sample.
+PROPOSED DEC-093's paired design needs exactly these: the natural failure is the wrong run, and the planted failure starts from a correct run of the **same question**. **5 usable pairs from 40 questions** is the rate that decides how many questions that design must sample.
 
 ## Everything else DEC-094 asked for
 
@@ -14,20 +14,23 @@ PROPOSED DEC-093's paired design needs exactly these: the natural failure is the
 |---|---:|
 | questions | 40 |
 | clean runs | 120 |
-| accuracy over runs | **31.7%** |
+| accuracy over runs | **32.5%** |
 | crashes | **0** |
 | median steps per run | 5 |
 | questions correct on all 3 (stable, 03 §3.2) | 11 |
-| questions wrong on all 3 | 25 |
-| **questions with both outcomes** | **4** |
-| model calls | 497 |
-| replies that hit the 800-token output ceiling | **61** of 497 |
-| provider 400s (free, but retried) | **50** of 547 |
-| **real cost (list price)** | **$0.0792** |
+| questions wrong on all 3 | 24 |
+| **questions with both outcomes** | **5** |
+| model calls | 498 |
+| replies that hit the 800-token output ceiling | **62** of 498 |
+| provider 400s (free, but retried) | **47** of 545 |
+| wrong runs that are formatting near-misses | **16** |
+| **real cost (list price)** | **$0.0803** |
 | projected before the run | $0.2085 |
 | DEC-094's limit | $0.30 |
 
 Sampled stratified by HotpotQA's own `type` and `level`: bridge/hard 20, comparison/hard 20.
 
-⚠️ **61 of 497 replies (12.3%) used the whole 800-token output ceiling**, which on this reasoning model usually means the analysis channel consumed the budget and the reply was cut short or came back empty. The ceiling is an app parameter, not a frozen setting, so it can be raised - at a proportional cost. **The accuracy above therefore understates what the app would do with more room, and is reported rather than absorbed.**
+⚠️ **16 of the 81 wrong runs are formatting near-misses**, where the app's answer contains the reference or vice versa after normalising - e.g. `276170` scored wrong against `276,170 inhabitants`. **Exact match is penalising reasoning that was right.** Strict accuracy is 32.5%; allowing containment it would be 45.8%. **The strict figure is the one used everywhere above** - this is reported so the measurement error is visible, not to replace the metric, and tightening the answer format is cheaper than loosening the metric.
+
+⚠️ **62 of 498 replies (12.4%) used the whole 800-token output ceiling**, which on this reasoning model usually means the analysis channel consumed the budget and the reply was cut short or came back empty. The ceiling is an app parameter, not a frozen setting, so it can be raised - at a proportional cost. **The accuracy above therefore understates what the app would do with more room, and is reported rather than absorbed.**
 

@@ -704,10 +704,17 @@ because of any methodological choice, and it is frozen into every result. The **
 limiter was the one frozen value amended mid-study** (Appendix A.3). All cheap-model cost is reported
 at list price regardless of tier.
 
-**8. One cheap model and one strong model.** We cannot distinguish "cheap-to-strong routing works for
-failure attribution" from "this particular pair has this particular gap". A second cheap model is the
-first robustness check a reviewer will ask for; it is built and costed but **was not run**, because
-its projection came in at $1.0076 against a $1.00 spending limit.
+**8. One strong model, and a second cheap model that answers only half the question.** We ran the
+cheap arm again with a larger model of the **same family and provider** (20B → 120B, one seed,
+post-hoc). It is a better diagnoser on its own — **+6.0, +7.1 and +8.3 points** on the calibration
+set and the two test sets — at about **1.9× the price per run**. **It does not change either
+verdict.** Out of domain the same no-fit escalation rule reaches **34.2% [27.7, 41.3] at 112.0% of
+always-strong** and still **does not beat a rate-matched random control** (−1.0 points, p = 0.900),
+against the smaller model's 33.7% at 103.1%; in domain it reaches 90.0% and beats its control by
++6.8. **So a bigger cheap model does not rescue the transfer failure**, which corroborates §5 from a
+direction §5 could not reach. What remains open is the **choice** of cheap model: both are
+`openai/gpt-oss-*` on one provider, so a second *vendor* is still untested, as is a second strong
+model.
 
 **9. Small evaluation sets, and a 100-run calibration set carrying more weight than its size.**
 **Everything frozen rests on 100 calibration runs**: nine coefficients, the selection of a threshold
