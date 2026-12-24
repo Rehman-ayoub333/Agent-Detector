@@ -89,7 +89,7 @@ escalation policy**, which reads the cheap model's own answer before deciding.
 |---|---|---|---|---|
 | Who&When | **Test only.** Never trained on, never tuned against. | 184 runs, 4,092 steps | [Kevin355/Who_and_When](https://huggingface.co/datasets/Kevin355/Who_and_When) | See the dataset card; not independently recorded in this repository |
 | Who&When Pro (text split) | Train, validation, the calibration set (router-fit), prompt development | 6,257 runs, 44,212 steps | [Leoxx/whowhen_pro](https://huggingface.co/datasets/Leoxx/whowhen_pro) | CC BY 4.0 (confirmed on the card, `reports/week1_checks.md` §1.9) |
-| ResearchDesk | The project's own re-runnable app, for RQ3 | **App, injection, Fixer and verifier built 24 Dec 2026 (DEC-090, build only — no run, no paid call).** No traces generated yet | This repository (`src/agentdoctor/researchdesk/`) | MIT, as the code |
+| ResearchDesk | The project's own re-runnable app, for RQ3 | **Built 24 Dec 2026 (DEC-090); the clean-run pilot has run twice (DEC-094, re-run under DEC-095) — 120 dev-seed runs, no fault injection and no diagnosis yet.** | This repository (`src/agentdoctor/researchdesk/`) | MIT, as the code |
 
 Splits are grouped by seed task and stratified by benchmark, so no task appears on both sides of
 a split: `train 4376 · val 915 · test 943 · routerfit 100 · promptdev 30 · testB 120 · testA 184`.
@@ -120,14 +120,19 @@ What those partial numbers do and do not mean:
   day-at-a-time schedule that put completion at 15 January 2027 ended when the Groq Developer tier
   took effect on 23 December (DEC-086), which raised the pacer from 8,000 to 250,000 tokens a
   minute and turned three weeks of queued calls into one afternoon.
-- **M6 at 30% - the app is wired to the ledgered client and the first real runs have happened.**
-  DEC-094's clean-run pilot ran on 24 December: 40 questions x 3 clean runs, dev seeds only,
-  **$0.0792 of its $0.30 limit, 0 crashes, 31.7% accuracy** - and the one number it existed to
-  produce, **4 of 40 questions (10%) give both a correct and a wrong run**, which is what the
-  paired planted-vs-natural design depends on. Four app bugs were caught by smoke tests first
-  (native tool-calling collision, an output ceiling that returned empty replies, a cache that
-  crashed on any non-JSON hit, and a sampler that silently shrank the sample). Still no fault
-  injection, no diagnosis and no RQ3 measurement - those stay behind DEC-091.
+- **M6 at 35% - the pilot has run twice, and the first run measured the harness rather than the
+  app.** The advisor read all ten files of the first practice pack and found that **none was a
+  reasoning error**: seven had an agent returning an empty reply and three were correct answers
+  marked wrong by exact match. Both causes were measured and fixed under **DEC-095** - every one of
+  the 66 empty replies had used the full 800-token output ceiling, and the 618 provider 400s came
+  from the prompt rather than the request. **The re-run: 40 questions x 3 clean runs, dev seeds
+  only, $0.0356 of its $0.60 limit, 0 crashes, 0 technical failures, 0 provider 400s, and 56.7%
+  accuracy against 36.7% under bare exact match on the same runs.** But the number the pilot exists
+  to produce is bad news for the paired planted-vs-natural design: **only 1 of 40 questions gives
+  both a correct and a wrong run**, because 39 of 40 gave the same outcome on all three runs. At
+  temperature 0 the app is very nearly deterministic, so that design cannot rest on run-to-run
+  variation. Still no fault injection, no diagnosis and no RQ3 measurement - those stay behind
+  DEC-091.
 - **M6's earlier 20% - the app and the whole RQ3 apparatus BUILT with every call mocked**
   (DEC-090, 24 December 2026, build only). Three agents, three local tools, fault injection
   F1-F7, 03 §3.5's five admissibility checks, replay with the fault kept active, the Fixer on
