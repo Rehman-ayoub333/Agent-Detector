@@ -144,7 +144,7 @@ domain it costs more than always-strong and does not beat chance at its own rate
 
 ---
 
-## 5. Why it failed out of domain (5.1–5.7)
+## 5. Why it failed out of domain (5.1–5.6)
 
 **Claim in one sentence.** Post-hoc, the whole escalation signal set failed to transfer — not just
 the scorer, whose collapse is the one piece we measured.
@@ -197,7 +197,7 @@ things constrain what the paper can claim.
 
 ---
 
-## 5.8 The rate-only rule and the one-signal equivalence *(added 24 Dec, third/fourth session)*
+## 5.7 The rate-only rule and the one-signal equivalence *(added 24 Dec; was §5.8 until the sixth session moved §5.6 and §5.7 to the appendix)*
 
 **Claim in one sentence.** A rule watching only the escalation rate would have stopped the
 out-of-domain run after ten runs — and the learned nine-signal policy makes the same decisions as a
@@ -214,7 +214,7 @@ one-signal rule.
 
 1. If one binary feature reproduces the in-domain win, what is the nine-signal model for — and is
    the honest answer "nothing we can demonstrate"?
-2. §5.8 says the rate rule is "not a new idea". Does citing it as standard practice weaken or
+2. §5.7 says the rate rule is "not a new idea". Does citing it as standard practice weaken or
    strengthen the paper, and would you keep it in at all?
 
 ---
@@ -269,10 +269,12 @@ disclosed with the objection against them stated.
 - [ ] Re-count the abstract. It is at exactly 220 words, so **any** addition breaks the cap.
 - [ ] Confirm the anonymity line: no author, institution, supervisor or repository link anywhere in
       the main text or the appendix.
-- [ ] The main text is **~8,480 words** after four cutting passes (from 9,534). The repetition is
-      gone; a further cut would remove caveats, numbers or qualifications. **If a hard 7,000 is
-      required, the only honest levers left are: drop §5.7 (the scorer-v2 result, ~300 words) and
-      §5.6 (the filter-visibility result, ~250) into the appendix, and compress §2's method detail
-      — decide which, because each loses something a reviewer may ask for.**
+- [ ] **One of those levers has been pulled.** The filter-visibility result and the scorer-v2
+      result are now **Appendix I and Appendix J**, with a two-sentence summary of each left in a
+      new §5.6 — and the summary keeps both of their load-bearing caveats in the main text (the
+      full-log comparison spans zero; the cross-validated scorer was fitted inside a test set we
+      had already opened and does not isolate injected-versus-natural). **Re-count the main text
+      and decide whether the remaining lever — compressing §2's method detail — is worth it.** The
+      repetition is already gone; anything further removes caveats, numbers or qualifications.
 - [ ] Confirm the title-page banner reads as you want it: it now leads with the transfer finding
       while naming the in-domain win in the same sentence.
