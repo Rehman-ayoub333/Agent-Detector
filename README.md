@@ -90,11 +90,19 @@ escalation policy**, which reads the cheap model's own answer before deciding.
 | Who&When | **Test only.** Never trained on, never tuned against. | 184 runs, 4,092 steps | [Kevin355/Who_and_When](https://huggingface.co/datasets/Kevin355/Who_and_When) | See the dataset card; not independently recorded in this repository |
 | Who&When Pro (text split) | Train, validation, the calibration set (router-fit), prompt development | 6,257 runs, 44,212 steps | [Leoxx/whowhen_pro](https://huggingface.co/datasets/Leoxx/whowhen_pro) | CC BY 4.0 (confirmed on the card, `reports/week1_checks.md` §1.9) |
 | ResearchDesk | The project's own re-runnable app, for RQ3 | **Built 24 Dec 2026 (DEC-090); the clean-run pilot has run twice (DEC-094, re-run under DEC-095) — 120 dev-seed runs, no fault injection and no diagnosis yet.** | This repository (`src/agentdoctor/researchdesk/`) | MIT, as the code |
+| **TrajErrBench (tau2-bench part, English)** | **The third dataset (DEC-099, 25 Dec 2026): real, human-labelled agent failures, used to ask whether the frozen router transfers.** 120 calibration / 280 test. | 400 runs, 11,709 steps | [THU-KEG/TrajDebug](https://github.com/THU-KEG/TrajDebug) @ `5b04f98`, [arXiv:2608.06346](https://arxiv.org/abs/2608.06346) | **Two, recorded separately:** MIT for TRAJDEBUG's code and its *annotations* (our label); the tau2-bench *task text and trajectories* are **not relicensed** and stay under upstream terms. Research reproduction only; nothing is redistributed (`reports/trajerrbench_check.md` §1) |
 
 Splits are grouped by seed task and stratified by benchmark, so no task appears on both sides of
-a split: `train 4376 · val 915 · test 943 · routerfit 100 · promptdev 30 · testB 120 · testA 184`.
+a split: `train 4376 · val 915 · test 943 · routerfit 100 · promptdev 30 · testB 120 · testA 184`,
+plus the third dataset's `third_cal 120 · third_test 280` over 232 task groups.
 Raw data is not committed; `data/raw/MANIFEST.json` records every file's size, SHA-256 and the
-Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with the test benchmark.
+Hugging Face (or git) commit it came from. 23 runs were excluded for GAIA overlap with the test
+benchmark; **the third dataset needed no exclusions — its overlap with both existing datasets is
+zero at every band, maximum cosine 0.61.**
+
+> ⚠️ **One agent, not a team.** Every TrajErrBench run is a single LLM agent with tools talking to
+> a simulated user, so `is_multi_agent` is False on all 400 and the "which agent" half of failure
+> attribution does not exist there. Only step attribution is measured on it.
 
 ## Current status
 
@@ -110,6 +118,14 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 | M8 | Final submission | 0% |
 
 **Overall 67.0%; paper track (M1-M5) 91.4%.** `docs/PROGRESS.md` is the authoritative status file. (DEC-059 rule 3's weights: M1 10, M2-M5 15 each, M6-M8 10 each. **This table is the authority**: two prose bullets below it had drifted to 35% for M6 and 60% for M5 and were corrected to match it on 25 December 2026. Nothing in the 25 December session moved a percentage - a withdrawn claim, a dropped experiment and a shortened paper are corrections to work already counted.)
+
+> 🆕 **A third dataset is in flight (DEC-099, 25 December 2026).** 400 real, human-labelled tau2
+> agent failures, disjoint from both existing datasets, split 120 calibration / 280 test by task
+> group, with the 280 test labels **sealed out of the database** until the Test 3 router is frozen
+> and tagged. All three tests, the choice rule, both tie-breaks, the main measure, the recomputed
+> detectable effect and the stop-if-it-fails clause were **committed before the first paid call**.
+> It does not move a percentage yet: nothing is a deliverable until the test labels are opened and
+> `reports/third_dataset.md` carries a result, good or bad.
 
 What those partial numbers do and do not mean:
 
@@ -481,12 +497,21 @@ The budget is a hard constraint, not an estimate.
 - **List-price accounting.** Reported cost is always the published list price, with dated prices in
   `configs/pricing.yaml` carrying their source URL and check date, so a provider's repricing
   cannot silently rewrite history. Batch-API calls are costed at the batch list price.
-- **Spent so far: $7.8221 of $20** across 3,755 calls, leaving $12.1779. By model:
+- **Spent so far: $8.6678 of $20** across 7,057 calls, leaving $11.3322. By model:
   `claude-sonnet-5-5` $5.5938 (964 calls, at the Batch API's half price, reconciled against the
-  provider's own figures to the cent) and `openai/gpt-oss-20b` $2.1280 (2,760 calls), plus $0.1003
-  on a model retired in December. Per purpose: `test_arms` $5.7796 of its $8.00 cap and
-  `routerfit_arms` $1.6648 of its $3.00. **No per-purpose cap has been breached.** Every one of the
-  2,292 calls that finished the experiment on 23 December was dry-run against its cap first.
+  provider's own figures to the cent), `openai/gpt-oss-20b` $2.3748 and `openai/gpt-oss-120b`
+  $0.5989, plus $0.1003 on a model retired in December. Per purpose: `test_arms` $6.3785 of its
+  $8.00 cap and `routerfit_arms` $1.6648 of its $3.00. **No per-purpose cap has been breached.**
+  Every one of the 2,292 calls that finished the experiment on 23 December was dry-run against its
+  cap first.
+- ⚠️ **The per-purpose caps no longer sum to $20, and that is recorded rather than tidied away.**
+  DEC-004's original six do (and still do); DEC-099 added three more worth $7.19 for the third
+  dataset, so the column totals $27.19. **A per-purpose cap can only ever refuse a call sooner
+  than the global one, never later**, so an over-summing column cannot let money escape — it can
+  only make two groups compete for the same dollar, which the $20 global cap then settles. Three
+  tests pin all of that. The four *finished* purposes are deliberately not shrunk to make the
+  column add up, because a cached replay still projects its worst case before it reaches the
+  cache, and a cap trimmed to exactly what was spent would refuse a $0.0000 re-run of a frozen arm.
 - **The cheap model's $2.1280 was list price on a free tier until 23 December, and is real money
   after it.** Groq's free tier bills $0 and was charged at list price anyway (DEC-014), which is
   conservative in the right direction; the Developer tier that took effect on 23 December (DEC-086)
