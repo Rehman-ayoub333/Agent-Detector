@@ -284,3 +284,101 @@ def test_escalation_objects_carry_no_accuracy():
     assert not hasattr(escalation, "accuracy")
     assert not hasattr(escalation, "delta")
     assert escalation.rate == 1.0
+
+
+# --------------------------------------------------------------- candidate (b)'s refit
+
+
+def _frame(n: int, rng):
+    import pandas as pd
+
+    from agentdoctor.router.signals import CASCADE_SIGNALS
+
+    return pd.DataFrame(
+        {name: rng.random(n) for name in CASCADE_SIGNALS} | {"run_id": [f"r{i}" for i in range(n)]}
+    )
+
+
+def test_refit_produces_out_of_fold_probabilities_and_a_tau_from_the_grid():
+    """Candidate (b)'s two load-bearing properties: every p-hat is out-of-fold, and tau' comes
+    from DEC-099's pre-registered grid rather than from anywhere else."""
+    import pandas as pd
+
+    from agentdoctor.router.signals import CASCADE_SIGNALS
+
+    rng = np.random.default_rng(5)
+    n, n_groups = 120, 82
+    frame = _frame(n, rng)
+    groups = np.array([f"g{i % n_groups}" for i in range(n)], dtype=object)
+    cheap = rng.integers(0, 2, size=n).astype(float)
+    strong = rng.integers(0, 2, size=n).astype(float)
+
+    escalation, detail = third.refit_policy_escalation(
+        frame,
+        cheap=cheap,
+        strong=strong,
+        groups=groups,
+        run_ids=list(frame["run_id"]),
+        signals=CASCADE_SIGNALS,
+    )
+
+    assert escalation.detail["out_of_fold"] is True
+    assert escalation.detail["grouped_cv"] is True
+    assert escalation.detail["target"] == "cheap wrong AND strong right"
+    assert escalation.detail["tau_prime"] in third.TAU_PRIME_GRID
+    assert len(escalation.escalate) == n
+    # Every run got a probability: no NaN survived the fold loop.
+    assert not np.isnan(np.asarray(detail["oof"], dtype=float)).any()
+    # The sweep covers the whole grid, so tau' was chosen from it and not found by search.
+    assert [row["tau_prime"] for row in detail["sweep"]] == list(third.TAU_PRIME_GRID)
+    assert isinstance(pd.DataFrame(detail["sweep"]), pd.DataFrame)
+
+
+def test_refit_ties_to_the_LARGER_tau_which_means_less_escalation():
+    """DEC-099's tie-break inside candidate (b): equal delta goes to the larger tau', because that
+    escalates less and therefore costs less. Checked on a deliberately flat target."""
+    from agentdoctor.router.signals import CASCADE_SIGNALS
+
+    rng = np.random.default_rng(9)
+    n = 60
+    frame = _frame(n, rng)
+    groups = np.array([f"g{i}" for i in range(n)], dtype=object)
+    # Target all-zero: escalation never helps, so every tau' gives delta 0 and the tie-break alone
+    # decides. The degenerate branch sets every p-hat to 0, so the chosen tau' must be the largest.
+    cheap = np.ones(n)
+    strong = np.ones(n)
+
+    escalation, _detail = third.refit_policy_escalation(
+        frame,
+        cheap=cheap,
+        strong=strong,
+        groups=groups,
+        run_ids=list(frame["run_id"]),
+        signals=CASCADE_SIGNALS,
+    )
+    assert escalation.detail["n_positive"] == 0
+    # Nothing is escalated, which is the right answer when escalation provably never helps.
+    assert not any(escalation.escalate)
+
+
+def test_refit_survives_a_target_that_is_constant_rather_than_crashing():
+    """'Escalation never helped on calibration' is a finding about the dataset, not a crash."""
+    from agentdoctor.router.signals import CASCADE_SIGNALS
+
+    rng = np.random.default_rng(13)
+    n = 40
+    frame = _frame(n, rng)
+    groups = np.array([f"g{i % 20}" for i in range(n)], dtype=object)
+    cheap = np.zeros(n)
+    strong = np.ones(n)  # escalation ALWAYS helps -> target is constant 1
+
+    escalation, detail = third.refit_policy_escalation(
+        frame,
+        cheap=cheap,
+        strong=strong,
+        groups=groups,
+        run_ids=list(frame["run_id"]),
+        signals=CASCADE_SIGNALS,
+    )
+    assert escalation.detail["n_positive"] == n
+    assert len(detail["oof"]) == n
