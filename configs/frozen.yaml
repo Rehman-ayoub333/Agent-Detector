@@ -179,3 +179,45 @@ policy:
       sha256: 0761d861f7e8fea3757fdbdb13f692ea78b4f7c5cacdee9118a8fe61cf0fd8e8
       bytes: 5696
       short: 0761d861f7e8
+
+# THE TEST 3 ROUTER (DEC-099). Chosen on the 120 CALIBRATION runs of the third dataset,
+# by a rule and a tie-break written down before any of these numbers existed.
+# Do not edit.
+#
+# What this pins is a CHOICE, not a new model: which of DEC-099's two candidates won, the
+# calibration figures it won on, and - for candidate (b) - the tau' the pre-registered
+# grid selected. The 280 test labels may be opened only once this block exists and the
+# tag third-policy-freeze-v1 names the commit that holds it.
+#
+# DEC-099 is explicit that if Test 3 fails there is no second attempt. That is why this
+# block records the losing candidate's figure too: a later reader can then see that
+# the rule was applied, rather than that the winner was picked.
+third_policy:
+  freeze_id: third-policy-freeze-v1
+  frozen_at: 2026-12-25
+  decision: DEC-099
+  git_tag: third-policy-freeze-v1
+  fitted_on: third_cal
+  chosen: candidate_a
+  why: >-
+    candidate (a) has the larger point estimate, by 3.78 points
+  candidates:
+    candidate_a:
+      name: "Test 3 (a): escalate iff A3 and A6 disagree"
+      escalation_rate: 0.6083
+      delta: 0.055139
+      delta_ci: [0.019838, 0.090279]
+      cost_per_run_usd: 0.00522124
+      accuracy_on_calibration: 0.2667
+    candidate_b:
+      name: "Test 3 (b): policy refitted on calibration (tau' = 0.20)"
+      escalation_rate: 0.5417
+      delta: 0.017361
+      delta_ci: [-0.027810, 0.056594]
+      cost_per_run_usd: 0.00446160
+      accuracy_on_calibration: 0.2167
+  chosen_detail:
+    fitted_parameters: 0
+  # The second cheap model is charged on EVERY run, escalated or not: a disagreement
+  # needs both answers (DEC-099).
+  second_model_usd_per_run: 0.00032304
