@@ -43,6 +43,13 @@ SCORED_SETS: tuple[str, ...] = (
     "promptdev",
     "testB",
     "testA",
+    # DEC-099's third dataset. Both are scored for the same reason `testA` and `testB` are:
+    # `trim.py` reads this table to decide which steps the filtered view keeps, so A3/A4 cannot
+    # run on a set with no ranking. **Scoring `third_test` reads no label** - the features are
+    # built from trace text and shape - which is the distinction DEC-060 drew and the reason this
+    # is allowed on a sealed set. The seal is on the labels, not on the trajectory.
+    "third_cal",
+    "third_test",
 )
 
 
@@ -116,9 +123,15 @@ def score_all_splits(
 
 
 def main_score_splits(
-    *, version: str = "v1", db_path: Path | None = None, splits_dir: Path | None = None
+    *,
+    version: str = "v1",
+    db_path: Path | None = None,
+    splits_dir: Path | None = None,
+    sets: tuple[str, ...] = SCORED_SETS,
 ) -> ScoringRun:
-    result = score_all_splits(version=version, db_path=db_path, splits_dir=splits_dir)
+    result = score_all_splits(
+        version=version, db_path=db_path, splits_dir=splits_dir, sets=sets
+    )
     print(f"\nstep_scores rebuilt with the frozen scorer ({version}), $0.00\n")
     print("| set | runs | step rows |")
     print("|---|---:|---:|")

@@ -87,9 +87,13 @@ def _cmd_baselines(args: argparse.Namespace) -> int:
 
 
 def _cmd_scorer_score(args: argparse.Namespace) -> int:
-    from agentdoctor.scorer.score_splits import main_score_splits
+    from agentdoctor.scorer.score_splits import SCORED_SETS, main_score_splits
 
-    main_score_splits(version=args.version)
+    sets = tuple(args.sets.split(",")) if args.sets else SCORED_SETS
+    unknown = sorted(set(sets) - set(SCORED_SETS))
+    if unknown:
+        raise SystemExit(f"unknown set(s) {unknown}; known: {list(SCORED_SETS)}")
+    main_score_splits(version=args.version, sets=sets)
     return 0
 
 
@@ -504,6 +508,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="repopulate step_scores for every split with the FROZEN scorer (DEC-073); free",
     )
     p.add_argument("--version", default="v1")
+    p.add_argument(
+        "--sets",
+        default="",
+        help=(
+            "comma-separated subset of the scored sets (default: all). Scoring one set leaves "
+            "every other set's rows untouched, which is how DEC-099's two new sets were added "
+            "without rewriting the rows a frozen arm was produced under."
+        ),
+    )
     p.set_defaults(func=_cmd_scorer_score)
 
     p = sub.add_parser(
@@ -523,7 +536,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = arms_sub.add_parser("run", help="run one arm over one set")
     #: A5 is DEC-093's second cheap model. It is a follow-up arm, not one of the four the
     #: pre-specified analysis reads (`arms.FROZEN_ARMS`), and nothing downstream picks it up.
-    p.add_argument("--arm", required=True, choices=["A1", "A2", "A3", "A4", "A5"])
+    # Listed explicitly rather than from `ARMS`, so adding an arm to that dict does not silently
+    # make it runnable from the command line without a decision saying it may be.
+    p.add_argument(
+        "--arm", required=True, choices=["A1", "A2", "A3", "A4", "A5", "A6", "A7"]
+    )
     p.add_argument("--set", required=True, dest="set_name")
     p.add_argument("--seeds", default="0")
     p.add_argument("--limit", type=int, default=None, help="use only the first N runs")

@@ -380,8 +380,14 @@ def build_anthropic_request(
     * **`temperature` is dropped.** `claude-sonnet-5-5` rejects a non-default sampling parameter
       with a 400 (sampling params were removed from Claude 4.7 on). `configs/models.yaml` still
       records `temperature: 0` as the intent; DEC-064 records why it cannot be sent.
-    * Thinking cannot be disabled on this model, so `effort` is the only depth control
-      (DEC-064 picks `low`, the closest setting to DEC-013's "thinking low").
+    * Thinking cannot be disabled on `claude-sonnet-5-5`, so `effort` is the only depth control
+      there (DEC-064 picks `low`, the closest setting to DEC-013's "thinking low").
+    * **`thinking_disabled` is opt-in and absent by default** (DEC-099). A role that does not set
+      it sends **no `thinking` field at all**, which is byte-for-byte the request the frozen arms
+      have always sent — so adding the option cannot change a stored result. `claude-haiku-5-5`
+      sets it True, because its thinking is adaptive but not always-on and it only has to name a
+      step inside a fixed schema. `claude-opus-5-6` sets it False, because its thinking is
+      **always on** and sending `disabled` would be a 400.
     """
     system, chat = split_system(messages)
 
@@ -406,6 +412,10 @@ def build_anthropic_request(
         request["system"] = system
     if output_config:
         request["output_config"] = output_config
+    # Only when a role asks for it. `params.get` with no default keeps the absent case absent,
+    # rather than turning "this role said nothing" into "this role said False".
+    if params.get("thinking_disabled") is True:
+        request["thinking"] = {"type": "disabled"}
     return request
 
 

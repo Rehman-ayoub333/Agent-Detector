@@ -43,6 +43,16 @@ ARMS = {
     # DEC-093: the second cheap model, filtered view, for one follow-up run. NOT a frozen arm and
     # not part of any pre-specified result - A1-A4 are the four the paper reports.
     "A5": ("cheap_120b", "filtered"),
+    # DEC-099, the third dataset. Both use the SAME frozen prompt and the SAME filtered view as
+    # A3/A4, because Test 3's whole question is whether a different MODEL changes the routing -
+    # changing the view as well would answer neither question.
+    #
+    # A6 is Test 3 candidate (a)'s second opinion: a disagreement between A3 and A6 is the
+    # escalation signal, so A6 is called on EVERY run and its cost is charged on every run.
+    "A6": ("cheap_haiku", "filtered"),
+    # A7 is the side comparison. Calibration set only, never in a router, never in the main
+    # result; `analysis --dry` and the policy freeze do not read it, exactly as for A5.
+    "A7": ("side_opus", "filtered"),
 }
 
 #: The four arms the pre-specified analysis reports. A5 is deliberately excluded: `analysis --dry`,
