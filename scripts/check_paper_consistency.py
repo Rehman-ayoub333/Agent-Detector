@@ -199,7 +199,11 @@ DOUBLED_WORD = re.compile(r"\b(\w{4,})\s+\1\b", re.IGNORECASE)
 #: **Only `submission.md`.** `draft.md` is the longer internal version with reading notes and is
 #: deliberately not held to this.
 WORD_BUDGET_FILE = "docs/paper/submission.md"
-WORD_BUDGET = 7000
+#: Raised from 7,000 to 7,500 on 25 Dec 2026 by Rehman, to make room for the third dataset
+#: (DEC-099). The budget is enforced rather than remembered for the same reason it was
+#: introduced: the way a length limit is met is by moving detail to an appendix, never by
+#: dropping a limitation or a negative result.
+WORD_BUDGET = 7500
 WORD_BUDGET_START = "## Abstract"
 WORD_BUDGET_END = "## A. "
 _WORDLIKE = re.compile(r"[A-Za-z0-9]")

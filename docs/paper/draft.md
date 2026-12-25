@@ -358,6 +358,16 @@ contrast. **We claim no priority of any kind**, and we note that it reaches a co
 §5.7's: that the gate's benefit may track **log length** rather than the rule score, and that
 "builders should test a gate on labeled failures first".
 
+**It also reports a gate that did not transfer, and it does so on one of the benchmarks our own
+third dataset is drawn from.** Its nine gating policies help on some distributions and not others:
+on **τ-bench** it states that *"the rules alone reach 73.6% and the judge never exceeds them (68.9%
+to 73.1%, five runs)"*, and its gate on the hand-crafted subset *"lifts hand-crafted runs only from
+19.0% to 24.1%"* against larger gains elsewhere. Its advice to practitioners — *"Builders should
+test a gate on labeled failures first: it may track log length, not the rule score"* — is the
+conclusion §5.8 reaches by a different route and on a different benchmark. **Two studies arriving at
+the same place independently is stronger evidence than either alone**, and we read it that way
+rather than as a question of priority.
+
 ---
 
 ## 3. Method
@@ -1087,6 +1097,86 @@ the circled point is the pre-specified result.
 breaks the scorer, and with it the policy.
 
 ![F2 — the label-position shift](../../reports/figures/f2_label_position.png)
+
+
+### 5.8 A third dataset — the frozen policy again, and whether local tuning repairs it (**pre-specified, DEC-099**)
+
+> **Everything in this subsection was fixed and committed before the first paid call**: the three
+> tests, the two candidate rules, the choice rule between them, both tie-breaks, the main measure,
+> the smallest detectable effect and a stop condition. The 280 held-out labels were **sealed out of
+> the database** behind a published sha256 until the chosen rule had been frozen and tagged, and
+> were opened once, which is recorded in the commit history.
+
+**Dataset.** 400 failed trajectories from a tool-use agent benchmark with human-written step labels,
+disjoint from both earlier datasets (maximum cosine **0.61** against Who&When and against Who&When
+Pro, nothing matching exactly after normalisation, nothing inside our 0.90 review band). Grouped
+into **232 task groups** by near-duplicate task description within a domain and split **120
+calibration / 280 held out** at a fixed seed, whole groups only, with no group on both sides.
+
+**The three tests.** *Test 1:* the frozen policy — `policy-freeze-v1`, cascade, τ = 0.80,
+coefficients and all — applied and never refitted. *Test 2:* the rate-based early-warning rule of
+§5.7 at its two fixed limits. *Test 3:* **one** new rule, chosen on the 120 calibration runs from
+exactly two candidates — (a) escalate when the two cheap models name a different step, zero fitted
+parameters; (b) a policy refitted on calibration with target *"cheap wrong **and** strong right"*,
+grouped 5-fold cross-validation over the calibration task groups, every probability out-of-fold.
+
+**Table 9. The third dataset, 280 held-out runs.** Intervals resample whole task groups.
+
+| | escalation | accuracy | cost/run | Δ vs rate-matched random |
+|---|---:|---:|---:|---:|
+| **Test 1** frozen policy, applied unchanged | 90.0% | 33.9% | $0.006651 | +0.29 [−1.44, +2.06] |
+| **Test 3** chosen rule — the two cheap models disagree | 58.2% | 32.1% | $0.004942 | +2.81 [+0.01, +5.59] |
+| always-cheap | 0% | 21.4% | $0.000896 | — |
+| always-strong | 100% | 35.0% | $0.007291 | — |
+| oracle (not achievable) | — | 41.1% | — | — |
+
+**Test 1 fails, in the same expensive direction as §5.4's out-of-domain result.** 33.9% against
+always-strong's 35.0% at **91% of always-strong's cost** — less accurate and barely cheaper — with
+routing worth **+0.29 points** over escalating the same number of runs at random, interval
+containing zero. **Two benchmarks of natural failures, two failures of the same frozen artefact**,
+which is what moves the claim from "it failed on Who&When" to "it did not transfer".
+
+**Test 2 fires, from the inputs alone.** The frozen policy escalates 90.0% of the held-out runs,
+above both the 37.0% half-cost limit and the **87.0% break-even limit**, so the rule correctly
+flags — *before any label is read* — that this policy costs more than always-strong. All nine
+signals it reads are properties of the input and of the cheap model's own output, which is why it
+can be computed on a sealed test set at all.
+
+**Test 3: chosen by the rule, and not established.** Candidate (a) won on calibration by **3.78
+points** (+5.51 against +1.74), outside the 1.0-point tie-break band, so the tie-break never
+applied. On the held-out set it reaches 32.1% at **68% of always-strong's cost** with **+2.81
+points** of routing value — roughly ten times Test 1's point estimate. **But +2.81 is below the
+3.4-point effect the pre-specified power calculation says 280 runs can detect**, and its lower bound
+of +0.01 is a hair from zero. We report it as **not established**, not as a win, and the plan stops
+here: no third candidate, no re-tuned threshold.
+
+**Why it cannot do much better, in one number.** On **85 of 280 runs (30%) both models blame the
+same wrong step** — they agree, confidently, and are both wrong. Neither a disagreement rule nor a
+confidence threshold on either model has anything to work with on those runs. It is a property of
+the two models rather than of the router, and it bounds any method of this shape.
+
+**Why the fitted rule's accuracy is lower than the frozen policy's while its Δ is higher.** Δ is
+measured against a control escalating at the *same* rate. At 90% escalation the frozen policy is
+nearly always-strong, so its accuracy approaches always-strong's while its choosing is worth
+nothing; at 58% the fitted rule makes real choices and makes slightly better ones than chance.
+Accuracy asks how good the answers are; Δ asks whether the router earned them.
+
+**Verification.** Both headline Δ figures were recomputed by different arithmetic — once in closed
+form, once by drawing the rate-matched control 2,000 times — agreeing to 0.03 points.
+
+**Five limits travel with every number above.** (i) Each run is **one** agent with tools and a
+simulated user, not a multi-agent team, so only step attribution is measured and the "which agent"
+question does not exist. (ii) The labels were produced with **model-assisted pre-annotation** from
+three frontier models, and the authors measure the anchoring on this exact subset: Gemini 76.8%,
+Claude Opus 64.5%, GPT 53.2% exact match with the final human label — **the strongest anchoring is
+toward Gemini, not toward the Claude family our strong arm belongs to**, though 64.5% is far above
+chance and we report the concern either way. (iii) Those pre-annotators saw gold outcomes and
+benchmark failure details our arms never see, so 64.5–76.8% is not a ceiling our arms should be
+expected to approach. (iv) We use the **English** edition; the source states the paper evaluates the
+Chinese one, so no number here is comparable with the source paper's and none is compared. (v) **100
+of the 400 runs exceed our prompt cap and lose context** — and the strong arm says so unprompted,
+abstaining on 11 of 120 calibration runs with explanations naming the missing steps. Both arms see
+the same trimmed view, so the comparison stays like-for-like, but absolute accuracy is bounded by it.
 
 ---
 
