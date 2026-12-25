@@ -65,3 +65,7 @@ escalation-policy freeze gates on. Rows written before the column existed carry 
 | 2026-12-25 09:22 | A3 | third_cal | `71f39b0e3c38` | 5 | 5 | 0 | 0 | 0 | 0 | 0.0040 | 0.0040 | — |
 | 2026-12-25 10:22 | A3 | third_cal | `71f39b0e3c38` | 120 | 120 | 5 | 1 | 0 | 1 | 0.1049 | 0.1049 | — |
 | 2026-12-25 10:32 | A3 | third_test | `71f39b0e3c38` | 280 | 280 | 0 | 0 | 0 | 4 | 0.2483 | 0.2483 | — |
+| 2026-12-25 11:34 | A6 | third_cal | `71f39b0e3c38` | 5 | 5 | 0 | 0 | 0 | 0 | 0.0016 | 0.0016 | `msgbatch_015Vz2eUYwxtVD5JfcntntGt` / 2087 s |
+| 2026-12-25 11:41 | A6 | third_cal | `71f39b0e3c38` | 5 | 5 | 0 | 0 | 0 | 0 | 0.0000 | 0.0000 |  / 0 s |
+| 2026-12-25 11:47 | A6 | third_cal | `71f39b0e3c38` | 120 | 120 | 0 | 1 | 3 | 4 | 0.0372 | 0.0372 | `msgbatch_01G96yt2as7YnhQ5nvQmLwnx` / 371 s |
+| 2026-12-25 11:51 | A6 | third_test | `71f39b0e3c38` | 280 | 280 | 0 | 0 | 6 | 12 | 0.0882 | 0.0882 | `msgbatch_01PgcQdhQVq8MsFwEizrPJb4` / 231 s |

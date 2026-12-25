@@ -1,0 +1,34 @@
+[
+  {
+    "group": "A6 Haiku 5.5 (Test 3 candidate (a))",
+    "cap": 0.44,
+    "smoke_usd": 0.0,
+    "measured_input_per_call": 5722.8,
+    "measured_output_per_call": 137.8,
+    "measured_output_max": 154,
+    "estimated_input_per_call": 3628.3717299578057,
+    "metered_ratio": 1.5892646205572996,
+    "projected_usd": 0.1282328,
+    "worst_case_usd": 0.22966035,
+    "proceeded": true,
+    "stopped_reason": "",
+    "actual_usd": 0.12540010000000001,
+    "n_calls": 395,
+    "members": [
+      {
+        "arm": "A6",
+        "set": "third_cal",
+        "n_calls": 115,
+        "mean_input_tokens": 3695.2,
+        "worst_case_usd": 0.0672
+      },
+      {
+        "arm": "A6",
+        "set": "third_test",
+        "n_calls": 280,
+        "mean_input_tokens": 3600.9,
+        "worst_case_usd": 0.1624
+      }
+    ]
+  }
+]
