@@ -56,6 +56,40 @@ roles:
       max_output_tokens: 1600
       effort: low
 
+  # DEC-099 (25 Dec 2026): two models for the THIRD dataset only. Neither is part of any frozen
+  # result - `configs/frozen.yaml` pins `cheap`, `strong` and `strong_fallback`, and `freeze.py`
+  # iterates over the FROZEN role names, so adding a role here cannot drift a frozen number. The
+  # frozen roles above are untouched.
+
+  # Test 3 candidate (a): a second cheap model whose DISAGREEMENT with `cheap` is the escalation
+  # signal. It is called on EVERY run - a disagreement needs both answers - so its cost is charged
+  # on every run, escalated or not, and DEC-099 says so explicitly.
+  cheap_haiku:
+    provider: anthropic
+    model: claude-haiku-5-5
+    batch: true
+    params:
+      max_output_tokens: 1600
+      effort: low
+      # Thinking on Haiku 5.5 is adaptive but NOT always-on, so it can be turned off. Turned off
+      # here on purpose: this role only has to name a step inside a fixed JSON schema, and
+      # thinking tokens bill as output.
+      thinking_disabled: true
+
+  # The side comparison, calibration set only. NEVER enters a router or the main result (DEC-099).
+  side_opus:
+    provider: anthropic
+    model: claude-opus-5-6
+    batch: true
+    params:
+      max_output_tokens: 1600
+      effort: low
+      # ⚠️ Thinking on Opus 5.6 is ADAPTIVE AND ALWAYS ON - `thinking: {type: "disabled"}` is
+      # rejected - and thinking is billed inside `usage.output_tokens`. This is the one role in
+      # the project whose output side is not bounded by our schema, which is why DEC-099 caps it
+      # separately and why its smoke test decides whether it runs at all.
+      thinking_disabled: false
+
 # Models that must never be called: retired for new users (DEC-046), or dropped by DEC-064.
 forbidden:
   - gemini-2.5-pro
@@ -135,7 +169,26 @@ daily_limits:
   # grinding. Recorded as an assumption rather than left implicit in the code.
   day_boundary: UTC midnight (assumed; not reported by the API)
 
-# Per-experiment caps in USD (06 §7.1). These sum to the $20 total of DEC-004.
+# Per-experiment caps in USD (06 §7.1).
+#
+# ⚠️ THEY NO LONGER SUM TO $20, and that is recorded rather than quietly tidied away. The first
+# six are DEC-004's original split and did sum to $20.00; DEC-099 adds three more worth $7.19, so
+# the column now sums to $27.19.
+#
+# WHAT ACTUALLY BINDS: the **$20 global cap** in `budget.py`, checked against the whole ledger
+# before every single call. A per-purpose cap can only ever refuse a call sooner than the global
+# one, never later, so a cap column that over-sums cannot let money escape - it can only make
+# two groups compete for the same dollar, which the global cap then settles.
+#
+# WHERE DEC-099's $7.19 COMES FROM: $11.34 of the $20 is unspent. Of the committed-but-unspent
+# allocation, `reserve` is $3.50 and four purposes are FINISHED with $4.07 between them
+# (`test_arms` $1.62, `routerfit_arms` $1.34, `promptdev` $0.77, `pilot` $0.38) = $7.57, which
+# covers it.
+#
+# WHY THOSE FOUR ARE NOT SHRUNK to make the column add up again: a cached replay still projects
+# its worst case before it reaches the cache, so a cap trimmed to the exact amount already spent
+# would refuse a re-run that costs $0.0000 - and those four purposes hold every frozen result in
+# the project. A tidy column is not worth making a frozen arm unreplayable.
 caps:
   pilot: 0.50
   promptdev: 1.00
@@ -143,3 +196,11 @@ caps:
   test_arms: 8.00
   researchdesk: 4.00
   reserve: 3.50
+  # --- DEC-099, the third dataset (25 Dec 2026) -------------------------------------------
+  # A3 + A4 together, as Rehman set it: one cap over both arms, not one each.
+  third_main: 4.50
+  # `claude-haiku-5-5` on all 400, for Test 3 candidate (a).
+  third_haiku: 0.44
+  # `claude-opus-5-6` on the 120 calibration runs only. The tightest of the three relative to its
+  # worst case, because this model's thinking cannot be switched off (see `side_opus` above).
+  third_opus: 2.25
