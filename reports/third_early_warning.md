@@ -8,13 +8,25 @@ crucially, answered with the 280 test labels still sealed.**
 | Set | Runs | Frozen policy escalates | half-cost limit 37.0% | break-even limit 87.0% |
 |---|---:|---:|---|---|
 | `third_cal` (calibration) | 120 | **110 = 91.7%** | **FIRES** | **FIRES** |
-| `third_test` (held out) | 280 | **253 = 90.4%** | **FIRES** | **FIRES** |
+| `third_test` (held out) | 280 | **252 = 90.0%** | **FIRES** | **FIRES** |
 
 DEC-093 §(h) fixed both limits before this dataset existed, and neither is re-chosen here. The rule
 is about the escalation **rate** a router implies, not about its accuracy: a rate above 37.0% means
 the router costs more than half of always-strong, and a rate above **87.0% means it costs more than
-always-strong itself**. At 90.4% the frozen policy on this dataset is **more expensive than simply
+always-strong itself**. At 90.0% the frozen policy on this dataset is **more expensive than simply
 sending every run to the strong model**, before any question of whether it is more accurate.
+
+> ⚠️ **CORRECTED, and the correction is worth more than the number.** This table first read
+> **253 = 90.4%** on the test set. That figure does not reproduce: the authoritative path
+> (`eval.m4.load_set`, the same function that produced every Test A and Test B number) gives
+> **252**, and so does a faithful re-run of the ad-hoc script that produced the 253, in two
+> separate processes. **The cause is a knife edge, and it is measured rather than guessed:
+> exactly one of the 280 runs has a `p-hat` sitting 0.000907 away from τ = 0.80.** One run is
+> 0.36 percentage points, so the rate can move between 90.0% and 90.4% under any numerical
+> perturbation at all. **Test 2's verdict is unaffected — both readings are far above 37.0%
+> and far above 87.0%** — but a published figure that does not reproduce is exactly the thing
+> this project corrects rather than leaves standing, and a threshold rule with a run balanced
+> on it to within a thousandth is a fragility a reader should be told about.
 
 ## Why this needed no test label
 
@@ -34,7 +46,7 @@ a test set.**
 **This is the second time the rule has fired on real failures, and the first time on a dataset
 nobody involved had seen before.** On Test A the same rule fired for the cheap arm and for the
 120b arm (88.6%), and Test A's headline was a failure on its own criterion. Here it fires on a
-completely disjoint dataset — maximum cosine 0.61 against Who&When and Who&When Pro — at 90.4%.
+completely disjoint dataset — maximum cosine 0.61 against Who&When and Who&When Pro — at 90.0%.
 
 ⚠️ **What it does NOT say is that the frozen policy is inaccurate here.** The rule is a cost alarm,
 not an accuracy prediction. Whether the policy's accuracy beats a rate-matched random control on
@@ -42,7 +54,7 @@ this dataset is **Test 1**, it needs the strong arm and the sealed labels, and i
 by anything on this page. A reader who takes a fired early-warning as a verdict on accuracy is
 reading more than the rule says.
 
-⚠️ **And one mechanism is worth stating plainly rather than leaving to be inferred.** A 90.4%
+⚠️ **And one mechanism is worth stating plainly rather than leaving to be inferred.** A 90.0%
 escalation rate means the policy almost never trusts the cheap answer. The cheap arm on this
 dataset abstained on 5 of 400 runs and reported confidence 0.9 on essentially all the rest, so the
 signal doing the work is the scorer's ranking and the cheap answer's agreement with it — and on a

@@ -61,12 +61,20 @@ def _groups_for(run_ids: list[str]) -> np.ndarray:
 
 
 def _correct(predictions) -> np.ndarray:
-    """Step-exact correctness, from the loaded predictions. Reads labels."""
-    return np.array([1.0 if p.step_exact else 0.0 for p in predictions], dtype=float)
+    """Step-exact correctness, from the loaded predictions. READS LABELS.
+
+    `step_correct(tolerance=0)` is the project's step-exact metric and is the one every Test A and
+    Test B figure uses, so the third dataset is scored by the same function rather than by a
+    re-implementation. It already returns False for an abstention, an out-of-range answer and a
+    run whose own label never resolved - all three of which exist on this dataset.
+    """
+    return np.array(
+        [1.0 if p.step_correct(tolerance=0) else 0.0 for p in predictions], dtype=float
+    )
 
 
 def _steps(predictions) -> list[int | None]:
-    return [p.step for p in predictions]
+    return [p.pred_step for p in predictions]
 
 
 def _extra_cost_per_run(run_ids: tuple[str, ...]) -> float:
