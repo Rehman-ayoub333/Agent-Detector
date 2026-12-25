@@ -1,0 +1,1121 @@
+{
+  "decision": "DEC-099",
+  "cosine": 0.9,
+  "seed": 42,
+  "n_groups": 232,
+  "size_histogram": {
+    "1": 174,
+    "2": 21,
+    "3": 11,
+    "4": 10,
+    "5": 6,
+    "6": 2,
+    "7": 1,
+    "8": 4,
+    "9": 1,
+    "10": 1,
+    "11": 1
+  },
+  "calibration_groups": [
+    "tau2:airline:0697ec9de84e",
+    "tau2:airline:0c8214661148",
+    "tau2:airline:0cb5cb007bac",
+    "tau2:airline:0cced453f474",
+    "tau2:airline:0cfaa5cc88e3",
+    "tau2:airline:1436327e417a",
+    "tau2:airline:1ac7a7faa9c9",
+    "tau2:airline:277f40e053c7",
+    "tau2:airline:28067384c275",
+    "tau2:airline:2d1ae7c4957d",
+    "tau2:airline:3a296f60b512",
+    "tau2:airline:45fe40c95a31",
+    "tau2:airline:481d7ee6fc14",
+    "tau2:airline:48265f86177e",
+    "tau2:airline:521cb02a896e",
+    "tau2:airline:548984fc7542",
+    "tau2:airline:565335af207d",
+    "tau2:airline:5a2482d5b344",
+    "tau2:airline:5ea59272b612",
+    "tau2:airline:608ae92b4779",
+    "tau2:airline:636a3d59d90b",
+    "tau2:airline:74dfb3f45fac",
+    "tau2:airline:8dda43f666d6",
+    "tau2:airline:8e2c7f644b47",
+    "tau2:airline:95562f233d7e",
+    "tau2:airline:a2879c9336a8",
+    "tau2:airline:afe9e24843d3",
+    "tau2:airline:b1000b50024a",
+    "tau2:airline:bbc58c9a857c",
+    "tau2:airline:bf40a9580e12",
+    "tau2:airline:c333764a2398",
+    "tau2:airline:c875a76712a5",
+    "tau2:airline:cf2799843db9",
+    "tau2:airline:d2c902db4d2d",
+    "tau2:airline:d68b03ee4535",
+    "tau2:airline:ec46f58c31cf",
+    "tau2:airline:fdc5430b23e7",
+    "tau2:airline:ffcebdd6fb46",
+    "tau2:retail:089b2b0350f6",
+    "tau2:retail:0e91e75ef41f",
+    "tau2:retail:0edca9871d6d",
+    "tau2:retail:0fea689feb4a",
+    "tau2:retail:17deb64503a6",
+    "tau2:retail:19bb930aae90",
+    "tau2:retail:1dcbcebccb02",
+    "tau2:retail:243a213c7bb9",
+    "tau2:retail:2638e851a95b",
+    "tau2:retail:2d046f034f4e",
+    "tau2:retail:3439905ee72b",
+    "tau2:retail:38143d5a8e33",
+    "tau2:retail:41e4cb2e326d",
+    "tau2:retail:45efcd35c338",
+    "tau2:retail:52823767e7a3",
+    "tau2:retail:54f49f2f2a95",
+    "tau2:retail:5a2772fedc9d",
+    "tau2:retail:5b57499ddc27",
+    "tau2:retail:5e872e084fc5",
+    "tau2:retail:60dd854e75d9",
+    "tau2:retail:6cf180784765",
+    "tau2:retail:6e1fffa5d03c",
+    "tau2:retail:72d8bb92999d",
+    "tau2:retail:7637c4ee75e7",
+    "tau2:retail:818eae1e87be",
+    "tau2:retail:84458d920aa1",
+    "tau2:retail:8670bc6eb024",
+    "tau2:retail:9a88b1800d1a",
+    "tau2:retail:9ee35b1726a4",
+    "tau2:retail:9fca8ad93fce",
+    "tau2:retail:a1bd123ded3f",
+    "tau2:retail:a86f872fbc6f",
+    "tau2:retail:afdebda92972",
+    "tau2:retail:bb7f4b16a2e1",
+    "tau2:retail:c436295cb590",
+    "tau2:retail:c4e8bf378f5f",
+    "tau2:retail:c609dad10456",
+    "tau2:retail:d9e434ce2875",
+    "tau2:retail:e3c5219d51b1",
+    "tau2:retail:e5468a761bb9",
+    "tau2:retail:e6d94f960c29",
+    "tau2:retail:ec3b59adf75d",
+    "tau2:retail:ed7e38e3f2e2",
+    "tau2:retail:f1a60d365df9"
+  ],
+  "test_groups": [
+    "tau2:airline:0700396a258d",
+    "tau2:airline:0d4e66035fa9",
+    "tau2:airline:0eed920c1a41",
+    "tau2:airline:111540f9ab0f",
+    "tau2:airline:1bd4efdcbaa0",
+    "tau2:airline:2bed0d8f03d5",
+    "tau2:airline:300c5bc16d7c",
+    "tau2:airline:30126dff7636",
+    "tau2:airline:306c529f6ad3",
+    "tau2:airline:31b8311cbcb8",
+    "tau2:airline:38b7d8aef2da",
+    "tau2:airline:3b4717c955bf",
+    "tau2:airline:3cb9edafa63a",
+    "tau2:airline:443348d7eee0",
+    "tau2:airline:4502abe0c05c",
+    "tau2:airline:4571cf2ac710",
+    "tau2:airline:475b1404f2c0",
+    "tau2:airline:499585689fb2",
+    "tau2:airline:4b308c670cea",
+    "tau2:airline:4be09ed94cde",
+    "tau2:airline:4c20d1036884",
+    "tau2:airline:5143ed7e13c8",
+    "tau2:airline:56703de3d397",
+    "tau2:airline:58f1f723b04d",
+    "tau2:airline:59c088113800",
+    "tau2:airline:5b1a5e4c51cd",
+    "tau2:airline:60c927f247b1",
+    "tau2:airline:6ac5cf8f47b2",
+    "tau2:airline:706e19594f8c",
+    "tau2:airline:70f860fb2075",
+    "tau2:airline:72760b5df960",
+    "tau2:airline:7d1d44c0168d",
+    "tau2:airline:7dd3555b3335",
+    "tau2:airline:7f1de7988f15",
+    "tau2:airline:7f703d55f550",
+    "tau2:airline:813f080e4249",
+    "tau2:airline:8550ae9b06d8",
+    "tau2:airline:86c0e08baafc",
+    "tau2:airline:8e810eb3f3ac",
+    "tau2:airline:92ca2f2dccbc",
+    "tau2:airline:9df794c680b8",
+    "tau2:airline:a2f4127b8c9c",
+    "tau2:airline:a310fee1cac9",
+    "tau2:airline:a38d900239f3",
+    "tau2:airline:a5485e856689",
+    "tau2:airline:ab0c53a50567",
+    "tau2:airline:b2529c46f9dc",
+    "tau2:airline:b3c24839f3c2",
+    "tau2:airline:ba24fa949920",
+    "tau2:airline:c364eb672d64",
+    "tau2:airline:c9b7462c272f",
+    "tau2:airline:ccd74d44dfa4",
+    "tau2:airline:d3cf520d8928",
+    "tau2:airline:d56ffbba9fa2",
+    "tau2:airline:d57433aae3a5",
+    "tau2:airline:d90b2af7b578",
+    "tau2:airline:da20f8f2701b",
+    "tau2:airline:da4810b62525",
+    "tau2:airline:dfab816c5e21",
+    "tau2:airline:e26ffbbbe1f9",
+    "tau2:airline:e3bf95b0d75d",
+    "tau2:airline:e58c3e353ff1",
+    "tau2:airline:e5a26c2ff520",
+    "tau2:airline:eb93c80b5d85",
+    "tau2:airline:ed0e821ad420",
+    "tau2:airline:f4f5de14ebbf",
+    "tau2:airline:f8ab8b858447",
+    "tau2:airline:ff84bcdd4611",
+    "tau2:retail:09e7a1c50006",
+    "tau2:retail:0a895f8d8e3e",
+    "tau2:retail:1a888fc9f11d",
+    "tau2:retail:21b5903fa197",
+    "tau2:retail:23197c4cec6b",
+    "tau2:retail:23ffaa52e447",
+    "tau2:retail:25d10b108509",
+    "tau2:retail:2be87d4c1b42",
+    "tau2:retail:2e01cd7d2c32",
+    "tau2:retail:3088348a6ce9",
+    "tau2:retail:36655fdeba3f",
+    "tau2:retail:3ad96de32315",
+    "tau2:retail:3c3e58ff850a",
+    "tau2:retail:3ca1accc2025",
+    "tau2:retail:3eda2d4bdb8a",
+    "tau2:retail:4452cfbc06c9",
+    "tau2:retail:47a3392ca436",
+    "tau2:retail:4c58bde72df5",
+    "tau2:retail:53775cc23ffa",
+    "tau2:retail:5750e2275246",
+    "tau2:retail:5a4f6c582d28",
+    "tau2:retail:62bc7b5e6107",
+    "tau2:retail:64e56f8dcba8",
+    "tau2:retail:656f5760dff6",
+    "tau2:retail:65b1c51577ee",
+    "tau2:retail:69fdf068536c",
+    "tau2:retail:720c84554918",
+    "tau2:retail:7418debb297c",
+    "tau2:retail:7500cbce034d",
+    "tau2:retail:75635694ccfc",
+    "tau2:retail:7744346fdd49",
+    "tau2:retail:7752af8f028d",
+    "tau2:retail:799326ec3169",
+    "tau2:retail:7c969531ea54",
+    "tau2:retail:7cca0d957cc4",
+    "tau2:retail:7ee51d4f98a3",
+    "tau2:retail:7eec9a761d70",
+    "tau2:retail:7f20d9124b83",
+    "tau2:retail:82e54d9f9493",
+    "tau2:retail:832de3d10d28",
+    "tau2:retail:8805370a40ac",
+    "tau2:retail:88ca8b1720a6",
+    "tau2:retail:89f67b0d8de7",
+    "tau2:retail:8bd0216c2638",
+    "tau2:retail:8bd5187253d2",
+    "tau2:retail:8e1a3d49b0d4",
+    "tau2:retail:920e58eb4483",
+    "tau2:retail:962af54d42d7",
+    "tau2:retail:98c4b2875e98",
+    "tau2:retail:9d09239fe788",
+    "tau2:retail:9ed39cc14ca8",
+    "tau2:retail:a207c3a8d35f",
+    "tau2:retail:a3015e42979c",
+    "tau2:retail:a738179d1e7b",
+    "tau2:retail:a8554c9fe1fc",
+    "tau2:retail:a9bb511bf691",
+    "tau2:retail:acf181615f65",
+    "tau2:retail:b1f675f010a8",
+    "tau2:retail:b43890f0d40d",
+    "tau2:retail:b49ec4e8b333",
+    "tau2:retail:b4d4eb2e5043",
+    "tau2:retail:bb70bbe1438e",
+    "tau2:retail:bc0d7745c195",
+    "tau2:retail:c05a74c586ab",
+    "tau2:retail:c20dc9163ee3",
+    "tau2:retail:cc43a1af5cea",
+    "tau2:retail:cdf44a46702c",
+    "tau2:retail:ce184dae0064",
+    "tau2:retail:cff614c34168",
+    "tau2:retail:d8282e30df7d",
+    "tau2:retail:d85bd9a53f43",
+    "tau2:retail:dec25c9113c2",
+    "tau2:retail:e3bcd04eb450",
+    "tau2:retail:e660e4180cf8",
+    "tau2:retail:ea2bd65143c8",
+    "tau2:retail:eaeb90b64d76",
+    "tau2:retail:f6f4ff385485",
+    "tau2:retail:f8604a6475a5",
+    "tau2:retail:f8a5899e14d9",
+    "tau2:retail:fc097d416b1b",
+    "tau2:retail:fe5225609bbb",
+    "tau2:retail:fec0f2663238"
+  ],
+  "groups": {
+    "tau2:airline:0697ec9de84e": [
+      "te_airline_dr_39d147c5",
+      "te_airline_dr_b2fbeef9",
+      "te_airline_dr_feb0e16b",
+      "te_airline_g5_2359221e",
+      "te_airline_g5_4bbd7a35",
+      "te_airline_qm_53920979"
+    ],
+    "tau2:airline:0700396a258d": [
+      "te_airline_dr_c4aa12b2",
+      "te_airline_qm_5ff394bd",
+      "te_airline_qm_d2795798"
+    ],
+    "tau2:airline:0c8214661148": [
+      "te_airline_qm_98ed6a27"
+    ],
+    "tau2:airline:0cb5cb007bac": [
+      "te_airline_g5_34d5e7b9"
+    ],
+    "tau2:airline:0cced453f474": [
+      "te_airline_qm_ac32578e"
+    ],
+    "tau2:airline:0cfaa5cc88e3": [
+      "te_airline_dr_a34cf308"
+    ],
+    "tau2:airline:0d4e66035fa9": [
+      "te_airline_g5_a08b9aee",
+      "te_airline_qm_ae30ba61"
+    ],
+    "tau2:airline:0eed920c1a41": [
+      "te_airline_qm_61aee1e4"
+    ],
+    "tau2:airline:111540f9ab0f": [
+      "te_airline_g5_76889fc3"
+    ],
+    "tau2:airline:1436327e417a": [
+      "te_airline_qm_0c3a3214"
+    ],
+    "tau2:airline:1ac7a7faa9c9": [
+      "te_airline_qm_63c2426a"
+    ],
+    "tau2:airline:1bd4efdcbaa0": [
+      "te_airline_qm_0c185067"
+    ],
+    "tau2:airline:277f40e053c7": [
+      "te_airline_dr_64017ab1",
+      "te_airline_g5_40078a6c",
+      "te_airline_g5_4a726968",
+      "te_airline_g5_fa3b21b7"
+    ],
+    "tau2:airline:28067384c275": [
+      "te_airline_qm_712b14b7"
+    ],
+    "tau2:airline:2bed0d8f03d5": [
+      "te_airline_dr_2f68c793",
+      "te_airline_dr_41c7a6fe",
+      "te_airline_g5_bc371731",
+      "te_airline_g5_c2e88815"
+    ],
+    "tau2:airline:2d1ae7c4957d": [
+      "te_airline_qm_981a4a90"
+    ],
+    "tau2:airline:300c5bc16d7c": [
+      "te_airline_dr_f34be4a4"
+    ],
+    "tau2:airline:30126dff7636": [
+      "te_airline_dr_2afffeed",
+      "te_airline_dr_8c2f34d1",
+      "te_airline_dr_a43d3d4d",
+      "te_airline_g5_7069982c",
+      "te_airline_g5_9f37c7e8"
+    ],
+    "tau2:airline:306c529f6ad3": [
+      "te_airline_g5_516c89e9"
+    ],
+    "tau2:airline:31b8311cbcb8": [
+      "te_airline_g5_b41f5705"
+    ],
+    "tau2:airline:38b7d8aef2da": [
+      "te_airline_g5_be5918e7"
+    ],
+    "tau2:airline:3a296f60b512": [
+      "te_airline_dr_cf7e4d95",
+      "te_airline_g5_2c4479c2"
+    ],
+    "tau2:airline:3b4717c955bf": [
+      "te_airline_qm_8c168e4d"
+    ],
+    "tau2:airline:3cb9edafa63a": [
+      "te_airline_dr_0b9a5832"
+    ],
+    "tau2:airline:443348d7eee0": [
+      "te_airline_qm_55d297e7"
+    ],
+    "tau2:airline:4502abe0c05c": [
+      "te_airline_qm_1e8fb425",
+      "te_airline_qm_94bf7c4a",
+      "te_airline_qm_ab59c075"
+    ],
+    "tau2:airline:4571cf2ac710": [
+      "te_airline_qm_dd3ddc54"
+    ],
+    "tau2:airline:45fe40c95a31": [
+      "te_airline_dr_c32ffe96"
+    ],
+    "tau2:airline:475b1404f2c0": [
+      "te_airline_dr_b664cc9d",
+      "te_airline_g5_07b403a9",
+      "te_airline_g5_6f5b124b",
+      "te_airline_g5_8f1e1d94",
+      "te_airline_g5_e566abfa",
+      "te_airline_qm_303997d3",
+      "te_airline_qm_35567c84",
+      "te_airline_qm_f1265bf3"
+    ],
+    "tau2:airline:481d7ee6fc14": [
+      "te_airline_g5_ad738d57"
+    ],
+    "tau2:airline:48265f86177e": [
+      "te_airline_dr_a5b91e4c"
+    ],
+    "tau2:airline:499585689fb2": [
+      "te_airline_dr_673596d0",
+      "te_airline_dr_67c2d684",
+      "te_airline_g5_186596c6",
+      "te_airline_g5_660458b4",
+      "te_airline_g5_aa54a462",
+      "te_airline_qm_1305c6fb",
+      "te_airline_qm_1675af00",
+      "te_airline_qm_3deee749",
+      "te_airline_qm_9c394ce7"
+    ],
+    "tau2:airline:4b308c670cea": [
+      "te_airline_g5_8368f404"
+    ],
+    "tau2:airline:4be09ed94cde": [
+      "te_airline_qm_715755ce"
+    ],
+    "tau2:airline:4c20d1036884": [
+      "te_airline_dr_445fb4dd",
+      "te_airline_dr_5ddca2a6",
+      "te_airline_dr_6c0c4668",
+      "te_airline_qm_72adf14a"
+    ],
+    "tau2:airline:5143ed7e13c8": [
+      "te_airline_qm_3b2011e4"
+    ],
+    "tau2:airline:521cb02a896e": [
+      "te_airline_dr_cf2f88a1",
+      "te_airline_dr_d29f2dde",
+      "te_airline_qm_389d00a9",
+      "te_airline_qm_f5fac945"
+    ],
+    "tau2:airline:548984fc7542": [
+      "te_airline_qm_d8e89167"
+    ],
+    "tau2:airline:565335af207d": [
+      "te_airline_dr_10a6b268"
+    ],
+    "tau2:airline:56703de3d397": [
+      "te_airline_g5_352793d2"
+    ],
+    "tau2:airline:58f1f723b04d": [
+      "te_airline_qm_8c94941f"
+    ],
+    "tau2:airline:59c088113800": [
+      "te_airline_dr_88655ae3"
+    ],
+    "tau2:airline:5a2482d5b344": [
+      "te_airline_g5_67fa12fe"
+    ],
+    "tau2:airline:5b1a5e4c51cd": [
+      "te_airline_g5_2a2c51c6",
+      "te_airline_qm_992231b0"
+    ],
+    "tau2:airline:5ea59272b612": [
+      "te_airline_g5_ad0870e3"
+    ],
+    "tau2:airline:608ae92b4779": [
+      "te_airline_qm_e210965c"
+    ],
+    "tau2:airline:60c927f247b1": [
+      "te_airline_dr_a65a4631",
+      "te_airline_dr_dccb3634",
+      "te_airline_dr_f352df5e",
+      "te_airline_g5_7d4ae738",
+      "te_airline_g5_ff12b481",
+      "te_airline_qm_0250f877",
+      "te_airline_qm_111fbaee",
+      "te_airline_qm_ba51daa3"
+    ],
+    "tau2:airline:636a3d59d90b": [
+      "te_airline_qm_b9df7c92"
+    ],
+    "tau2:airline:6ac5cf8f47b2": [
+      "te_airline_g5_97d825f7"
+    ],
+    "tau2:airline:706e19594f8c": [
+      "te_airline_dr_9b7f0019",
+      "te_airline_qm_6eeb35b5"
+    ],
+    "tau2:airline:70f860fb2075": [
+      "te_airline_qm_d6ed713c"
+    ],
+    "tau2:airline:72760b5df960": [
+      "te_airline_qm_f181a5ac"
+    ],
+    "tau2:airline:74dfb3f45fac": [
+      "te_airline_qm_40e0fc17"
+    ],
+    "tau2:airline:7d1d44c0168d": [
+      "te_airline_dr_c486d8b2"
+    ],
+    "tau2:airline:7dd3555b3335": [
+      "te_airline_dr_ba7b6abe",
+      "te_airline_g5_b32cbdf9",
+      "te_airline_g5_c3f97d05"
+    ],
+    "tau2:airline:7f1de7988f15": [
+      "te_airline_qm_05c584d5"
+    ],
+    "tau2:airline:7f703d55f550": [
+      "te_airline_g5_3dce6d78",
+      "te_airline_g5_9d204c75",
+      "te_airline_g5_e3d3f6b7",
+      "te_airline_qm_5f199f2b",
+      "te_airline_qm_67c2fb6d"
+    ],
+    "tau2:airline:813f080e4249": [
+      "te_airline_dr_4a0f953e"
+    ],
+    "tau2:airline:8550ae9b06d8": [
+      "te_airline_dr_95910bd5",
+      "te_airline_g5_464c0531"
+    ],
+    "tau2:airline:86c0e08baafc": [
+      "te_airline_dr_7ca424ff",
+      "te_airline_qm_45d348e4",
+      "te_airline_qm_bcf7baa2",
+      "te_airline_qm_ed1430b1"
+    ],
+    "tau2:airline:8dda43f666d6": [
+      "te_airline_qm_7e3748ea"
+    ],
+    "tau2:airline:8e2c7f644b47": [
+      "te_airline_g5_4437db52"
+    ],
+    "tau2:airline:8e810eb3f3ac": [
+      "te_airline_dr_1a51b97c",
+      "te_airline_dr_d4dbb0f5",
+      "te_airline_qm_8c59de1a"
+    ],
+    "tau2:airline:92ca2f2dccbc": [
+      "te_airline_g5_39f0c617"
+    ],
+    "tau2:airline:95562f233d7e": [
+      "te_airline_g5_e347a1cc"
+    ],
+    "tau2:airline:9df794c680b8": [
+      "te_airline_dr_5078cc89",
+      "te_airline_dr_6982a310",
+      "te_airline_g5_1899e7c7",
+      "te_airline_g5_42296a40",
+      "te_airline_g5_90e8d61b",
+      "te_airline_qm_3d878ce6",
+      "te_airline_qm_bdeed571",
+      "te_airline_qm_eb6b8ee1"
+    ],
+    "tau2:airline:a2879c9336a8": [
+      "te_airline_dr_08bd862d",
+      "te_airline_dr_b389ee28",
+      "te_airline_dr_f059c9b9",
+      "te_airline_g5_1be21e96",
+      "te_airline_g5_457d562a",
+      "te_airline_g5_e20016ce",
+      "te_airline_qm_39e43b1f",
+      "te_airline_qm_510baf07",
+      "te_airline_qm_afcb17df",
+      "te_airline_qm_bb92b4fa"
+    ],
+    "tau2:airline:a2f4127b8c9c": [
+      "te_airline_dr_6aa9725c",
+      "te_airline_g5_aa6c2150"
+    ],
+    "tau2:airline:a310fee1cac9": [
+      "te_airline_qm_dce7c44e"
+    ],
+    "tau2:airline:a38d900239f3": [
+      "te_airline_dr_d1dfefae",
+      "te_airline_g5_f2e91809",
+      "te_airline_qm_452b70fd",
+      "te_airline_qm_5a089ec1"
+    ],
+    "tau2:airline:a5485e856689": [
+      "te_airline_qm_dd0373bf"
+    ],
+    "tau2:airline:ab0c53a50567": [
+      "te_airline_g5_81e16023"
+    ],
+    "tau2:airline:afe9e24843d3": [
+      "te_airline_dr_98cb289f"
+    ],
+    "tau2:airline:b1000b50024a": [
+      "te_airline_g5_e77947ce"
+    ],
+    "tau2:airline:b2529c46f9dc": [
+      "te_airline_g5_ce9eab71"
+    ],
+    "tau2:airline:b3c24839f3c2": [
+      "te_airline_dr_104acdf9",
+      "te_airline_dr_50efdd9c",
+      "te_airline_dr_c1cf5f68"
+    ],
+    "tau2:airline:ba24fa949920": [
+      "te_airline_dr_881dcd41",
+      "te_airline_dr_8f3e71f2",
+      "te_airline_qm_836f1050",
+      "te_airline_qm_926caed8",
+      "te_airline_qm_b242cd29",
+      "te_airline_qm_d84301a2"
+    ],
+    "tau2:airline:bbc58c9a857c": [
+      "te_airline_qm_1be915d3"
+    ],
+    "tau2:airline:bf40a9580e12": [
+      "te_airline_g5_940764ae"
+    ],
+    "tau2:airline:c333764a2398": [
+      "te_airline_dr_0ac266c4",
+      "te_airline_dr_c31ad964",
+      "te_airline_dr_f6c82e77"
+    ],
+    "tau2:airline:c364eb672d64": [
+      "te_airline_dr_ab404175"
+    ],
+    "tau2:airline:c875a76712a5": [
+      "te_airline_qm_5f143edb"
+    ],
+    "tau2:airline:c9b7462c272f": [
+      "te_airline_dr_377e1a92"
+    ],
+    "tau2:airline:ccd74d44dfa4": [
+      "te_airline_dr_93517ff6",
+      "te_airline_dr_a1b7c307",
+      "te_airline_g5_4269dfbc",
+      "te_airline_qm_3ac9c722",
+      "te_airline_qm_ae5f84b5"
+    ],
+    "tau2:airline:cf2799843db9": [
+      "te_airline_qm_f1bfcc80"
+    ],
+    "tau2:airline:d2c902db4d2d": [
+      "te_airline_g5_32f2842d"
+    ],
+    "tau2:airline:d3cf520d8928": [
+      "te_airline_qm_859a103a"
+    ],
+    "tau2:airline:d56ffbba9fa2": [
+      "te_airline_g5_d5114820"
+    ],
+    "tau2:airline:d57433aae3a5": [
+      "te_airline_dr_e817a3bc",
+      "te_airline_g5_03d77067",
+      "te_airline_qm_16366e51",
+      "te_airline_qm_c34f78a1"
+    ],
+    "tau2:airline:d68b03ee4535": [
+      "te_airline_g5_b71adf97",
+      "te_airline_g5_d7f817cf",
+      "te_airline_qm_8e826a0f"
+    ],
+    "tau2:airline:d90b2af7b578": [
+      "te_airline_dr_00c9f923",
+      "te_airline_dr_198d0603",
+      "te_airline_dr_82f8a0c3",
+      "te_airline_g5_317e09df",
+      "te_airline_g5_85f6a629"
+    ],
+    "tau2:airline:da20f8f2701b": [
+      "te_airline_g5_38d24360"
+    ],
+    "tau2:airline:da4810b62525": [
+      "te_airline_dr_378cdae7"
+    ],
+    "tau2:airline:dfab816c5e21": [
+      "te_airline_dr_14dc7747"
+    ],
+    "tau2:airline:e26ffbbbe1f9": [
+      "te_airline_g5_f956a4b7"
+    ],
+    "tau2:airline:e3bf95b0d75d": [
+      "te_airline_g5_0305090b"
+    ],
+    "tau2:airline:e58c3e353ff1": [
+      "te_airline_dr_f7219370"
+    ],
+    "tau2:airline:e5a26c2ff520": [
+      "te_airline_dr_cca1bc20",
+      "te_airline_qm_87784ed1"
+    ],
+    "tau2:airline:eb93c80b5d85": [
+      "te_airline_g5_abf9b77b"
+    ],
+    "tau2:airline:ec46f58c31cf": [
+      "te_airline_dr_d17cfcde"
+    ],
+    "tau2:airline:ed0e821ad420": [
+      "te_airline_qm_fc303669"
+    ],
+    "tau2:airline:f4f5de14ebbf": [
+      "te_airline_dr_15556784",
+      "te_airline_dr_157d8030",
+      "te_airline_g5_64228a30",
+      "te_airline_g5_ca9d8b7c",
+      "te_airline_g5_d56c11a2",
+      "te_airline_g5_e74a0ace",
+      "te_airline_qm_0b7e339f",
+      "te_airline_qm_a67c0ac8"
+    ],
+    "tau2:airline:f8ab8b858447": [
+      "te_airline_dr_d5c9bc0f",
+      "te_airline_g5_e5c652d0",
+      "te_airline_qm_4dc0a00d"
+    ],
+    "tau2:airline:fdc5430b23e7": [
+      "te_airline_qm_346dcc8e"
+    ],
+    "tau2:airline:ff84bcdd4611": [
+      "te_airline_dr_51c0835b"
+    ],
+    "tau2:airline:ffcebdd6fb46": [
+      "te_airline_dr_8f1abb26"
+    ],
+    "tau2:retail:089b2b0350f6": [
+      "te_retail_dr_a7e60d08"
+    ],
+    "tau2:retail:09e7a1c50006": [
+      "te_retail_g5_ec69ace6"
+    ],
+    "tau2:retail:0a895f8d8e3e": [
+      "te_retail_g5_8f4a9b83"
+    ],
+    "tau2:retail:0e91e75ef41f": [
+      "te_retail_dr_8d47019c"
+    ],
+    "tau2:retail:0edca9871d6d": [
+      "te_retail_dr_7bf8cbd4"
+    ],
+    "tau2:retail:0fea689feb4a": [
+      "te_retail_g5_e8f6a10f"
+    ],
+    "tau2:retail:17deb64503a6": [
+      "te_retail_g5_76df7756"
+    ],
+    "tau2:retail:19bb930aae90": [
+      "te_retail_dr_955fa4a4"
+    ],
+    "tau2:retail:1a888fc9f11d": [
+      "te_retail_dr_08958635"
+    ],
+    "tau2:retail:1dcbcebccb02": [
+      "te_retail_dr_53f57dc6"
+    ],
+    "tau2:retail:21b5903fa197": [
+      "te_retail_dr_4e150779"
+    ],
+    "tau2:retail:23197c4cec6b": [
+      "te_retail_dr_537bcfdc",
+      "te_retail_dr_c1e358ac"
+    ],
+    "tau2:retail:23ffaa52e447": [
+      "te_retail_g5_3d836ad5",
+      "te_retail_g5_786967cd"
+    ],
+    "tau2:retail:243a213c7bb9": [
+      "te_retail_dr_17b45be1"
+    ],
+    "tau2:retail:25d10b108509": [
+      "te_retail_g5_6a5b5e41"
+    ],
+    "tau2:retail:2638e851a95b": [
+      "te_retail_g5_0e6ddf61"
+    ],
+    "tau2:retail:2be87d4c1b42": [
+      "te_retail_dr_29d60ce1",
+      "te_retail_dr_357747f4"
+    ],
+    "tau2:retail:2d046f034f4e": [
+      "te_retail_dr_6bede429",
+      "te_retail_dr_bbaee1ca",
+      "te_retail_g5_97342164",
+      "te_retail_g5_efe7314b"
+    ],
+    "tau2:retail:2e01cd7d2c32": [
+      "te_retail_g5_12431276"
+    ],
+    "tau2:retail:3088348a6ce9": [
+      "te_retail_dr_72db038b",
+      "te_retail_dr_c511bef5",
+      "te_retail_g5_bf0d63d1"
+    ],
+    "tau2:retail:3439905ee72b": [
+      "te_retail_dr_5ae44638"
+    ],
+    "tau2:retail:36655fdeba3f": [
+      "te_retail_g5_500e80c9"
+    ],
+    "tau2:retail:38143d5a8e33": [
+      "te_retail_dr_8dbc6f1c"
+    ],
+    "tau2:retail:3ad96de32315": [
+      "te_retail_dr_97b4b6e0"
+    ],
+    "tau2:retail:3c3e58ff850a": [
+      "te_retail_dr_67abbdbe"
+    ],
+    "tau2:retail:3ca1accc2025": [
+      "te_retail_dr_63baa0ae",
+      "te_retail_dr_b27b3d9f",
+      "te_retail_g5_a8fc7388"
+    ],
+    "tau2:retail:3eda2d4bdb8a": [
+      "te_retail_g5_1f9a6c6e"
+    ],
+    "tau2:retail:41e4cb2e326d": [
+      "te_retail_dr_baf05bd5"
+    ],
+    "tau2:retail:4452cfbc06c9": [
+      "te_retail_dr_45216a21"
+    ],
+    "tau2:retail:45efcd35c338": [
+      "te_retail_dr_44bbde0d"
+    ],
+    "tau2:retail:47a3392ca436": [
+      "te_retail_g5_a3478d8b"
+    ],
+    "tau2:retail:4c58bde72df5": [
+      "te_retail_dr_3465bff2",
+      "te_retail_dr_77850de2",
+      "te_retail_dr_d514d67b",
+      "te_retail_dr_ecc05e43"
+    ],
+    "tau2:retail:52823767e7a3": [
+      "te_retail_dr_04f38d18"
+    ],
+    "tau2:retail:53775cc23ffa": [
+      "te_retail_dr_adff453e"
+    ],
+    "tau2:retail:54f49f2f2a95": [
+      "te_retail_dr_bbbc635b",
+      "te_retail_g5_14e95dea",
+      "te_retail_g5_598b52eb",
+      "te_retail_g5_dc62f645",
+      "te_retail_g5_ea7eccd1"
+    ],
+    "tau2:retail:5750e2275246": [
+      "te_retail_dr_6fd4fb89"
+    ],
+    "tau2:retail:5a2772fedc9d": [
+      "te_retail_dr_fc67c3f4"
+    ],
+    "tau2:retail:5a4f6c582d28": [
+      "te_retail_dr_6d6f64a4"
+    ],
+    "tau2:retail:5b57499ddc27": [
+      "te_retail_dr_65bbd118"
+    ],
+    "tau2:retail:5e872e084fc5": [
+      "te_retail_g5_05bb39c2"
+    ],
+    "tau2:retail:60dd854e75d9": [
+      "te_retail_dr_5468bd1c"
+    ],
+    "tau2:retail:62bc7b5e6107": [
+      "te_retail_dr_0b2e1ba9"
+    ],
+    "tau2:retail:64e56f8dcba8": [
+      "te_retail_dr_dca5b8f7"
+    ],
+    "tau2:retail:656f5760dff6": [
+      "te_retail_dr_54254ec2"
+    ],
+    "tau2:retail:65b1c51577ee": [
+      "te_retail_g5_a3c17b28"
+    ],
+    "tau2:retail:69fdf068536c": [
+      "te_retail_dr_b3d63b54"
+    ],
+    "tau2:retail:6cf180784765": [
+      "te_retail_g5_28a1bd39"
+    ],
+    "tau2:retail:6e1fffa5d03c": [
+      "te_retail_g5_b6996ac3"
+    ],
+    "tau2:retail:720c84554918": [
+      "te_retail_dr_2ca131a0"
+    ],
+    "tau2:retail:72d8bb92999d": [
+      "te_retail_dr_e8abe935"
+    ],
+    "tau2:retail:7418debb297c": [
+      "te_retail_dr_3e7bba30"
+    ],
+    "tau2:retail:7500cbce034d": [
+      "te_retail_dr_1ae508c9"
+    ],
+    "tau2:retail:75635694ccfc": [
+      "te_retail_dr_90dece86",
+      "te_retail_dr_91280cfa"
+    ],
+    "tau2:retail:7637c4ee75e7": [
+      "te_retail_g5_32069465"
+    ],
+    "tau2:retail:7744346fdd49": [
+      "te_retail_dr_19976b1b"
+    ],
+    "tau2:retail:7752af8f028d": [
+      "te_retail_dr_88e536bc",
+      "te_retail_g5_7c406d0c"
+    ],
+    "tau2:retail:799326ec3169": [
+      "te_retail_g5_99e140da"
+    ],
+    "tau2:retail:7c969531ea54": [
+      "te_retail_dr_de4ee21a"
+    ],
+    "tau2:retail:7cca0d957cc4": [
+      "te_retail_g5_1c46a08e"
+    ],
+    "tau2:retail:7ee51d4f98a3": [
+      "te_retail_dr_de92188f"
+    ],
+    "tau2:retail:7eec9a761d70": [
+      "te_retail_g5_5609b557"
+    ],
+    "tau2:retail:7f20d9124b83": [
+      "te_retail_dr_4be6a8d8"
+    ],
+    "tau2:retail:818eae1e87be": [
+      "te_retail_dr_3132548c"
+    ],
+    "tau2:retail:82e54d9f9493": [
+      "te_retail_dr_16a20200"
+    ],
+    "tau2:retail:832de3d10d28": [
+      "te_retail_g5_cf48796c"
+    ],
+    "tau2:retail:84458d920aa1": [
+      "te_retail_dr_1fe80146"
+    ],
+    "tau2:retail:8670bc6eb024": [
+      "te_retail_g5_6c8923ed"
+    ],
+    "tau2:retail:8805370a40ac": [
+      "te_retail_g5_cc302574"
+    ],
+    "tau2:retail:88ca8b1720a6": [
+      "te_retail_dr_c1453b1f"
+    ],
+    "tau2:retail:89f67b0d8de7": [
+      "te_retail_g5_6f9b80bf"
+    ],
+    "tau2:retail:8bd0216c2638": [
+      "te_retail_g5_ba21e203"
+    ],
+    "tau2:retail:8bd5187253d2": [
+      "te_retail_dr_f1ef4ebf"
+    ],
+    "tau2:retail:8e1a3d49b0d4": [
+      "te_retail_g5_e698f8de"
+    ],
+    "tau2:retail:920e58eb4483": [
+      "te_retail_dr_7b8f7044"
+    ],
+    "tau2:retail:962af54d42d7": [
+      "te_retail_g5_d6b22ac2"
+    ],
+    "tau2:retail:98c4b2875e98": [
+      "te_retail_dr_5079a69b",
+      "te_retail_dr_765a5f45"
+    ],
+    "tau2:retail:9a88b1800d1a": [
+      "te_retail_g5_29051f0d"
+    ],
+    "tau2:retail:9d09239fe788": [
+      "te_retail_dr_33a2f85d"
+    ],
+    "tau2:retail:9ed39cc14ca8": [
+      "te_retail_dr_0498e32d",
+      "te_retail_dr_ce606df3"
+    ],
+    "tau2:retail:9ee35b1726a4": [
+      "te_retail_dr_940607c4"
+    ],
+    "tau2:retail:9fca8ad93fce": [
+      "te_retail_dr_cd8439cc"
+    ],
+    "tau2:retail:a1bd123ded3f": [
+      "te_retail_g5_a3a8c58c"
+    ],
+    "tau2:retail:a207c3a8d35f": [
+      "te_retail_dr_bd23964f"
+    ],
+    "tau2:retail:a3015e42979c": [
+      "te_retail_dr_20e929eb"
+    ],
+    "tau2:retail:a738179d1e7b": [
+      "te_retail_dr_a9f9e61f",
+      "te_retail_dr_cd869bc4"
+    ],
+    "tau2:retail:a8554c9fe1fc": [
+      "te_retail_dr_06f77d1f"
+    ],
+    "tau2:retail:a86f872fbc6f": [
+      "te_retail_g5_e63c979d"
+    ],
+    "tau2:retail:a9bb511bf691": [
+      "te_retail_g5_4b7793ca"
+    ],
+    "tau2:retail:acf181615f65": [
+      "te_retail_dr_21e32d59",
+      "te_retail_dr_d9fa083e"
+    ],
+    "tau2:retail:afdebda92972": [
+      "te_retail_dr_2524ed31"
+    ],
+    "tau2:retail:b1f675f010a8": [
+      "te_retail_dr_31674259"
+    ],
+    "tau2:retail:b43890f0d40d": [
+      "te_retail_dr_11c9cb4f",
+      "te_retail_dr_1c9b0760",
+      "te_retail_dr_1d3e4a5b",
+      "te_retail_dr_613e25a4",
+      "te_retail_dr_78d18460",
+      "te_retail_g5_cd17388a",
+      "te_retail_g5_fd3b1013"
+    ],
+    "tau2:retail:b49ec4e8b333": [
+      "te_retail_dr_16e7fc1c"
+    ],
+    "tau2:retail:b4d4eb2e5043": [
+      "te_retail_g5_1a7f345d"
+    ],
+    "tau2:retail:bb70bbe1438e": [
+      "te_retail_g5_2113ed11",
+      "te_retail_g5_2ab60426"
+    ],
+    "tau2:retail:bb7f4b16a2e1": [
+      "te_retail_dr_bb1e682b",
+      "te_retail_g5_9a55695f",
+      "te_retail_g5_ed655070"
+    ],
+    "tau2:retail:bc0d7745c195": [
+      "te_retail_g5_58d87eec"
+    ],
+    "tau2:retail:c05a74c586ab": [
+      "te_retail_dr_aa7d8315"
+    ],
+    "tau2:retail:c20dc9163ee3": [
+      "te_retail_dr_6694b3b6"
+    ],
+    "tau2:retail:c436295cb590": [
+      "te_retail_g5_5a3a7858"
+    ],
+    "tau2:retail:c4e8bf378f5f": [
+      "te_retail_dr_051aa4f2",
+      "te_retail_dr_8417f19a",
+      "te_retail_dr_9fb4e6c3",
+      "te_retail_g5_2cd663d7"
+    ],
+    "tau2:retail:c609dad10456": [
+      "te_retail_g5_e8770864"
+    ],
+    "tau2:retail:cc43a1af5cea": [
+      "te_retail_g5_09ccaf41",
+      "te_retail_g5_d92cb827"
+    ],
+    "tau2:retail:cdf44a46702c": [
+      "te_retail_g5_0a380332"
+    ],
+    "tau2:retail:ce184dae0064": [
+      "te_retail_g5_f3362419"
+    ],
+    "tau2:retail:cff614c34168": [
+      "te_retail_dr_27461340",
+      "te_retail_dr_8cd84a02",
+      "te_retail_dr_dd79a33c",
+      "te_retail_dr_e516c4f9",
+      "te_retail_dr_eb935e91",
+      "te_retail_g5_1f63bf29",
+      "te_retail_g5_83750e7a",
+      "te_retail_g5_83c19a5e",
+      "te_retail_g5_af2ae61c",
+      "te_retail_g5_b011d4d7",
+      "te_retail_g5_c192036b"
+    ],
+    "tau2:retail:d8282e30df7d": [
+      "te_retail_dr_d069f58e"
+    ],
+    "tau2:retail:d85bd9a53f43": [
+      "te_retail_g5_8f861116"
+    ],
+    "tau2:retail:d9e434ce2875": [
+      "te_retail_g5_33551132"
+    ],
+    "tau2:retail:dec25c9113c2": [
+      "te_retail_dr_39f10308"
+    ],
+    "tau2:retail:e3bcd04eb450": [
+      "te_retail_g5_4e25e836"
+    ],
+    "tau2:retail:e3c5219d51b1": [
+      "te_retail_dr_5688db2f"
+    ],
+    "tau2:retail:e5468a761bb9": [
+      "te_retail_g5_730d130b",
+      "te_retail_g5_efadfc83"
+    ],
+    "tau2:retail:e660e4180cf8": [
+      "te_retail_g5_827d86b9"
+    ],
+    "tau2:retail:e6d94f960c29": [
+      "te_retail_dr_aabdd22b"
+    ],
+    "tau2:retail:ea2bd65143c8": [
+      "te_retail_g5_42fa9fab"
+    ],
+    "tau2:retail:eaeb90b64d76": [
+      "te_retail_g5_0689c94c",
+      "te_retail_g5_bc7009b5"
+    ],
+    "tau2:retail:ec3b59adf75d": [
+      "te_retail_g5_66e829ea"
+    ],
+    "tau2:retail:ed7e38e3f2e2": [
+      "te_retail_g5_c3f37b99"
+    ],
+    "tau2:retail:f1a60d365df9": [
+      "te_retail_g5_4585f035"
+    ],
+    "tau2:retail:f6f4ff385485": [
+      "te_retail_dr_7d857e8b"
+    ],
+    "tau2:retail:f8604a6475a5": [
+      "te_retail_g5_6fa50ed0"
+    ],
+    "tau2:retail:f8a5899e14d9": [
+      "te_retail_g5_fc51b4d5"
+    ],
+    "tau2:retail:fc097d416b1b": [
+      "te_retail_dr_c21d8fcf"
+    ],
+    "tau2:retail:fe5225609bbb": [
+      "te_retail_dr_5439f38c",
+      "te_retail_dr_5b6c2de7",
+      "te_retail_dr_7c79fdda",
+      "te_retail_dr_9a5cea36",
+      "te_retail_dr_a63d0505"
+    ],
+    "tau2:retail:fec0f2663238": [
+      "te_retail_dr_509e63f4",
+      "te_retail_g5_e374c4a1"
+    ]
+  }
+}

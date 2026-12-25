@@ -132,6 +132,9 @@ class BudgetGuard:
         batch: bool = False,
         on: date | str | None = None,
     ) -> Cost:
+        # `prompt_tokens` is the PER-CALL figure, so a prompt-length-tiered model (DEC-099) is
+        # costed on how long one request is rather than on how many tokens the whole group adds up
+        # to. Without it a 400-call projection would read as a single 2.4M-token prompt.
         return cost_of(
             model,
             input_tokens=round(n_calls * input_tokens_per_call),
@@ -140,6 +143,7 @@ class BudgetGuard:
             on=on,
             free_tier=free_tier,
             batch=batch,
+            prompt_tokens=round(input_tokens_per_call),
         )
 
     # ---------------------------------------------------------------- enforcement

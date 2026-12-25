@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-11T06:37:53Z",
+  "generated_at": "2026-12-25T08:41:39Z",
   "datasets": {
     "who_when": {
       "repo_id": "Kevin355/Who_and_When",
@@ -984,6 +984,2041 @@
           "path": "taxonomy.yaml",
           "bytes": 7890,
           "sha256": "f5d77edee84622e025519c31404a5b741ff4e008171392e35df0cceebd41d140"
+        }
+      ]
+    },
+    "trajerrbench": {
+      "repo_id": "THU-KEG/TrajDebug",
+      "repo_type": "github",
+      "git_commit_sha": "5b04f98b1995ec758d9aba70940d17bb7d2d169b",
+      "arxiv": "2608.06346",
+      "url": "https://github.com/THU-KEG/TrajDebug",
+      "subset": "data/trajerrbench/en/tau2bench",
+      "allow_patterns": [
+        "data/trajerrbench/en/tau2bench/*.json"
+      ],
+      "note": "TrajErrBench, tau2-bench part, ENGLISH edition. The source repository's data/README.md states that the paper evaluates the CHINESE edition, so our numbers are not comparable with the paper's. Hashes cover the 400 subset files only; the clone also contains other datasets and the authors' own detection outputs, which we do not read. 16 files under outputs/ could not be checked out on Windows (path longer than the OS limit); none of them is under data/, so the subset is complete.",
+      "downloaded_at": "2026-12-25T08:41:39Z",
+      "local_dir": "data/raw/trajdebug",
+      "n_files": 400,
+      "total_bytes": 12012958,
+      "licences": {
+        "annotations": {
+          "licence": "MIT",
+          "holder": "Copyright (c) 2026 TRAJDEBUG contributors",
+          "file": "LICENSE",
+          "covers": "TRAJDEBUG code and its original annotations - i.e. the `metadata.annotation` block (`critical_error_step`, `critical_error_type`) that this project treats as the label.",
+          "quote": "The repository's MIT license applies to TRAJDEBUG code and original annotations."
+        },
+        "task_text": {
+          "licence": "upstream tau2-bench terms; NOT relicensed by TRAJDEBUG",
+          "holder": "tau2-bench authors",
+          "file": "data/README.md",
+          "covers": "The task text, trajectories and environment - i.e. `task_description` and every message in `messages[]`, which is what both LLM arms are shown.",
+          "quote": "It does not relicense task text, trajectories, environments, repositories, or other material originating from the upstream benchmarks. Those components remain subject to their respective licenses and terms: tau^2-Bench [...]. Before redistributing or using the data beyond research reproduction, review the current upstream terms.",
+          "our_use": "Research reproduction only. Nothing from this dataset is redistributed: data/raw/ is git-ignored, no trajectory text is committed, and the paper quotes no task text."
+        }
+      },
+      "files": [
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_00c9f923-b838-4189-816b-45ddeb40f8ad.json",
+          "bytes": 27556,
+          "sha256": "d502118b9ae6d0b90be7f2044175bdcdd8ff18b3b5f3936321c8b0d9ee4c3ded"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_08bd862d-9ba4-4448-acbf-48d49283182a.json",
+          "bytes": 27258,
+          "sha256": "07b7a4d00b76a4279a120e5a32f3e647129049e0bed2af9853060204ace62a4c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_0ac266c4-484c-45ea-ab07-3f867151c191.json",
+          "bytes": 24582,
+          "sha256": "49a094dcd5173de6978f4176b2bd4fba12bb4370c5f9f7f8c57884d30fd1ad69"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_0b9a5832-53f7-4440-85ae-051f2467e3f4.json",
+          "bytes": 42534,
+          "sha256": "cb76557a893a26f0e1aaac3516510e5985db35389af57dd2502a66439099e844"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_104acdf9-aa76-4783-b135-cf63b0120729.json",
+          "bytes": 24531,
+          "sha256": "bee8c773a37bf5c5c61ab9fab3cc4c25ebba600e05565fd84176368697036952"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_10a6b268-2715-48f4-be34-02ce90c233da.json",
+          "bytes": 49210,
+          "sha256": "46a2ed5c010787801ff560e155f50c93bc919687204cd9d777ed060b46576bbc"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_14dc7747-c72b-4fb2-bbb3-d2acb90e1145.json",
+          "bytes": 25501,
+          "sha256": "717d4c0d501e79d4675db47befc0bd5900c4a09cfd805962630e447f5b96f8e6"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_15556784-2d4a-46a1-83dc-0d981849d4f7.json",
+          "bytes": 39243,
+          "sha256": "2110295fdd2946ce6ee96b7ba6984e18d7d3d46bfb6c89e971894c1ec40d7c22"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_157d8030-0cdc-4b09-bf07-d58ac7f45782.json",
+          "bytes": 35776,
+          "sha256": "f9ccaa31722c9d4492ab99541cab70c3ec7e8961fe6329fc612bfe177d14612d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_198d0603-3021-4c3a-bece-79c49191696d.json",
+          "bytes": 26694,
+          "sha256": "808380453c88e083a215cf365cc7978d5f5f9fe7b709e2258287f529d457b502"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_1a51b97c-320f-4849-8f27-105efe437a95.json",
+          "bytes": 24553,
+          "sha256": "3f88c1ea906428ce37647a54ced006d55b03a2e8ee8d1aac64099a5cd261af63"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_2afffeed-c799-40ea-8120-c57ac58eac1b.json",
+          "bytes": 27865,
+          "sha256": "0dc829d893481d05831368829edc7e67a3d70cac1769ac185eccafe2a90d765b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_2f68c793-eb12-496d-83d9-81acf15e29e0.json",
+          "bytes": 34113,
+          "sha256": "d8e5f811999e633bce421c5657f107a33df63f389cd3860b080e28903742b50d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_377e1a92-aab0-4d14-bdd4-128730d10202.json",
+          "bytes": 33148,
+          "sha256": "5e2031b7a77bfbba384e0e68d58e4041a898379609fcc527230dfc78a0ddeafb"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_378cdae7-08e2-4975-9265-fa9f2e1e952b.json",
+          "bytes": 30526,
+          "sha256": "3a13a4f0bea1381a926c6405e5c3e318c42e2d0462d63201b8e319614624943c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_39d147c5-63d7-443b-8534-f71562660d29.json",
+          "bytes": 34148,
+          "sha256": "302a7bc9c2fe095ea2dd98df63c268fd3e2709c8afa7a29c6dad1e0538a87140"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_41c7a6fe-998c-4e04-9f0b-6bf019b67f2d.json",
+          "bytes": 39931,
+          "sha256": "e399af577f325bb0671b11889fcda720df72432d37c261ac9d2cb828393bd9bf"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_445fb4dd-fca7-47e7-b1e8-b7d21abe4d04.json",
+          "bytes": 42209,
+          "sha256": "6eec8927f48ec97d01432dbe1135e88fd106382c2bb282a6284b17b048dd4132"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_4a0f953e-7ca8-4596-88e2-04dc7d4f079d.json",
+          "bytes": 31120,
+          "sha256": "55aa8bfd8fc1d3969e5d4a27cd934b8e17eb961d34979626a8a2df25a1e7fde6"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_5078cc89-58aa-4fc4-9b69-cb5d649ebf0c.json",
+          "bytes": 20161,
+          "sha256": "6d5ab83bf6badc52ee62e9851f064c3acb43765c425fab3fc943b6372bab86eb"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_50efdd9c-2f1f-43cb-98bf-be6213403865.json",
+          "bytes": 24333,
+          "sha256": "df0170cf782fa7284f6bdade1e7b2382c1a10ab510fa5676e3c04c8ffd9fdab1"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_51c0835b-4435-4a6a-aa1e-61b39dd57029.json",
+          "bytes": 24312,
+          "sha256": "37382eab56db06d9389341bc96e5dcd9341e92c6db587dce280197745cded263"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_5ddca2a6-0c3e-43d6-919b-dbd8478a0144.json",
+          "bytes": 38862,
+          "sha256": "c0ec0339ff6fae065b2628c17714ec1423e472cc29f527116509ac0de4a93d17"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_64017ab1-4dc1-4b2b-bc5a-61bb689b9e35.json",
+          "bytes": 22078,
+          "sha256": "f01a1dc054bf8b63f4268dbb818d01b0aa3d2fcd1e604117b282ada17994aee0"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_673596d0-0159-4124-a9e5-0a2c6d38f734.json",
+          "bytes": 26022,
+          "sha256": "2922bfe9201a73559761db541f02e050c6918ece04df0b3031b2d2b1e83b9461"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_67c2d684-2c97-49e4-b48d-44f5d46cfe45.json",
+          "bytes": 27328,
+          "sha256": "7747d0489ff253ce931bdc262194d479bb49ceada6adc2b35aa5dfdbda81cc03"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_6982a310-53a9-40b7-9615-8a232037f4b1.json",
+          "bytes": 33480,
+          "sha256": "44711fed030829e6d6b97dfc71e23a3820d36976c5d6fa3a091055f5a2f18b6d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_6aa9725c-efc2-42e5-bde2-5bc371acc6c5.json",
+          "bytes": 24057,
+          "sha256": "8e108ec6e73d69186d07b88f557977f9efdb5307e2917108bb30c8cdac701162"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_6c0c4668-0681-4ba1-aacb-b437522e2338.json",
+          "bytes": 41128,
+          "sha256": "1261a465b93b9eb5b987c6bd0dac1a122fb3de1ef9c22b860bd515a2afb6667a"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_7ca424ff-9793-4505-a941-118738a6a01d.json",
+          "bytes": 28916,
+          "sha256": "475544401def88decccc5e6ff45f251b2d01111cea3e216c0c00203f87b2b999"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_82f8a0c3-de24-408b-a329-9a5be781746f.json",
+          "bytes": 25906,
+          "sha256": "ff669e3fdf12382310254d0f07d8cfaae8ae63f6deb511959c9863b0b2f2c815"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_881dcd41-966f-41d2-804f-cb430837a233.json",
+          "bytes": 43553,
+          "sha256": "5e2eafd9c19e541e72038b7b54dd5f82c14a66568ecafd61ff780da74a53a7fb"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_88655ae3-4730-4830-89d6-c6775b37c78f.json",
+          "bytes": 23840,
+          "sha256": "b3a1a6f1fda42b4d644b93472223903802021cb076223668f4915b40a3b37b85"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_8c2f34d1-1fa1-41df-88a9-d57ed7dcb085.json",
+          "bytes": 25800,
+          "sha256": "bbaac23255c9473a0bf80905f40440c82251c2e05da6d542360b3a638048e9fa"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_8f1abb26-544d-4c44-b741-1acc2e114d66.json",
+          "bytes": 26035,
+          "sha256": "1803f0c63bda497e84284352693d38d89d6d7759803dbf41ae60b001ada0220e"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_8f3e71f2-1eb3-452f-90db-44af5f6bbb8f.json",
+          "bytes": 27983,
+          "sha256": "dc424aa2d512f98e323c4b1ff6f3488031d4e5841a24dc402a0385e655c58969"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_93517ff6-49f3-4bc4-943a-4c03f9a57a5d.json",
+          "bytes": 29538,
+          "sha256": "c56f3589974331d12f04453d8f6bc93d380d559ad8c7c6b06051aadba019181c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_95910bd5-196f-455d-8198-0114aa5f74eb.json",
+          "bytes": 21612,
+          "sha256": "7836094af40809461e62b7b83996e94f97bb16d89add01816e8e81f52d6c4ef9"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_98cb289f-000d-437f-898f-0aa6286b302e.json",
+          "bytes": 33119,
+          "sha256": "760e30173cff03368181d5256dbadedfa20f7eb8392f72e57fed843349bf3ce4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_9b7f0019-9e0c-4612-8fc7-8bcf8140ffe6.json",
+          "bytes": 21207,
+          "sha256": "8fa73c0f845956cfb7fcc00439fc99a052a78d646072e213a484e29b480de5ab"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_a1b7c307-2d9a-4e29-bb88-6250d666725f.json",
+          "bytes": 29213,
+          "sha256": "8e684eb65fe1f2c60a61f745360f0938c1ea391d65f719db2b6ba2324b7a92d3"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_a34cf308-9ed5-4ab4-b13d-874816a3bc0f.json",
+          "bytes": 27879,
+          "sha256": "35368b3c5012539ef326f9f994c53a9c62af4b15459cc5774d5b8afd4411135d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_a43d3d4d-a4e2-4b78-8911-ebf25b3b09fb.json",
+          "bytes": 40269,
+          "sha256": "8abab8829c138f64548b3cd500f83d6dc696d56420e8736f9eaaf7188180f259"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_a5b91e4c-6535-4457-9d1c-4c811547a9a7.json",
+          "bytes": 29230,
+          "sha256": "f9b599b3b103fd2e9bc0ef6883fed55949b16a8fd4bd84473e44b7ec39d16687"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_a65a4631-b2a2-4977-a5af-3fa2ccde8b6c.json",
+          "bytes": 39909,
+          "sha256": "298d9901a3023fe249e2a0a55f6d6bf0a6b7eced3e6b21640ad508d071ce33ff"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_ab404175-2271-4e38-9555-e90f66e2d512.json",
+          "bytes": 28334,
+          "sha256": "24923b15c192fe4a675a566b8f6046210de12d8dfa6f203325bc328de43058f3"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_b2fbeef9-4134-462d-82c3-c1a191cfc747.json",
+          "bytes": 30164,
+          "sha256": "8599dfc246040282d338232da52e41086801b30833ee701707f0af4a970cf6de"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_b389ee28-72c8-4c62-a06e-07814c1928a1.json",
+          "bytes": 26230,
+          "sha256": "eb16b1411e38b56852e3c7e57ba32cf11802e88ab08e6e71be3c20fd4117aed9"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_b664cc9d-aea7-4c65-99fc-4de0da02b0f7.json",
+          "bytes": 17000,
+          "sha256": "5242dfee34364f9fa7689d1ac20562eba8a022d05702f3409f51baef2fa451ea"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_ba7b6abe-4857-442c-a293-4719fe69cdec.json",
+          "bytes": 27966,
+          "sha256": "55a1a23b863350409dbc221370722a82cf6aad2424fbdfa86904cc0d0224a6fa"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_c1cf5f68-9619-4a8c-b00d-eb492d199b27.json",
+          "bytes": 27026,
+          "sha256": "562bfb976bf0a75c6e2ceaa9a9e5bb51fcf200a923b54c09ec91f4d79778325b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_c31ad964-0346-4541-9943-a3862d3e80d4.json",
+          "bytes": 24494,
+          "sha256": "1537ab293e0823c6880ef38a245b375a6a309a62f34a7c768d4eb7551d5bf86f"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_c32ffe96-af2d-40cf-a3d2-148da51c9581.json",
+          "bytes": 30941,
+          "sha256": "e3f7215f8c4fb52f5cfbd0d0aa9ef6e40e6576904422bff3996133305af42a4b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_c486d8b2-c99d-4096-913f-944cf36ed629.json",
+          "bytes": 21265,
+          "sha256": "02971108a1bf996e44c8d6ec5ac81d012ecdb50f0967982ddb4039622f938c93"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_c4aa12b2-4591-4957-8a22-0b3ce0054857.json",
+          "bytes": 24159,
+          "sha256": "57af45ac67431138cb01ad4c649b8916a0b6fa8d3542ab79f1dacbaa1b8b4dde"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_cca1bc20-47f4-4b45-9ad6-7fb43ed64dbc.json",
+          "bytes": 29471,
+          "sha256": "183541cad07ba86031ccebc1966b722a603f6b8166214208d261ce557614c576"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_cf2f88a1-8afd-4564-b6a5-1bb9266c24c0.json",
+          "bytes": 22287,
+          "sha256": "bf192980346f4d155e88fe99b35ff2f0aa4b7cda6f6c63cdf1a0b3e5f396d692"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_cf7e4d95-51ae-49f6-9eec-6016011b061e.json",
+          "bytes": 23384,
+          "sha256": "b505458128e5846dae1abf29f6f736f757a4760c5ed8d52e151d68d4816540f8"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_d17cfcde-0b95-4292-bd01-d7185ad5b09a.json",
+          "bytes": 29864,
+          "sha256": "1070551e8c390f39d5538345a194e82d6ab89752eb33acadc9f0b31fba62d462"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_d1dfefae-abe0-4c67-8a05-1614c08bd59e.json",
+          "bytes": 31288,
+          "sha256": "a4a8a446b1c3b336119fceeb11fb964bfc63f898f7885975ec106dd421caf890"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_d29f2dde-631b-41a8-82cf-d22936f575f1.json",
+          "bytes": 21514,
+          "sha256": "f1a23a2dafd523f34a58e91f8ab0eda314c61290809413377bc61d8fc1bef05f"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_d4dbb0f5-643d-490d-8c11-3d7a1efea10f.json",
+          "bytes": 27134,
+          "sha256": "4ee355032ba8a075937e6ae543e08d04265a5f8b46096dc12cf0cdbdd9e7dd12"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_d5c9bc0f-003d-46d7-a74c-fb0268f9caaf.json",
+          "bytes": 28789,
+          "sha256": "d9fb654bbdc994f0da67c565af6aa528ca64705aa608a5cb0dcd0ac8390911af"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_dccb3634-066d-4319-bfd4-44422d58508e.json",
+          "bytes": 33676,
+          "sha256": "69c598ffa1ba2f97f1c27b5e9acb279a1cbe006bae8aeb36475876a2827cdf31"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_e817a3bc-a164-42e6-849f-417eed64699d.json",
+          "bytes": 30872,
+          "sha256": "3072ff2ff1c66f3b4d1ba4faf223ae4e4e9cce421868acc34b97b0dfc3eb98f4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_f059c9b9-6405-4eb4-acd1-2a23a76ee230.json",
+          "bytes": 30703,
+          "sha256": "0770cddcf3c647376c6b73efe0fe1f8d9ab1ba49e8d11cf43dd1268d097af250"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_f34be4a4-bf8c-4104-89e1-51f767fabc8f.json",
+          "bytes": 28623,
+          "sha256": "c413af303fec0f97b7dcf574bf593fd808119b4fc75dfd1e4ce3acb4b808d788"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_f352df5e-072e-47b2-841e-6192d02d1f65.json",
+          "bytes": 31250,
+          "sha256": "146f9ef1e8189a6c6671582e8676e0cdbef1e5dd04f6c6663184a501647893b3"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_f6c82e77-797e-43e2-8898-ae7d93012f55.json",
+          "bytes": 25653,
+          "sha256": "7afb913611d0e3cb3f37150b4ba2fa9caa57c64df9f52cf5609ba4901562dfd7"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_f7219370-4bf2-4c7a-b156-be4e8c4e0f68.json",
+          "bytes": 33114,
+          "sha256": "c0d580002d26dc0259d0dc09f6c717321a736716c269db51696d18f624b673df"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_deepseek-reasoner_feb0e16b-c8d3-4389-a939-283ca669453d.json",
+          "bytes": 34979,
+          "sha256": "d59a0506e09c74f98d6a77af286858cddcb3e9ebb387a3ebecd7097d6eae4005"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_0305090b-d2f4-465b-a307-2cc33c875d8d.json",
+          "bytes": 44494,
+          "sha256": "77dded774567c85aea12613282e311b2b565faf0a80ca994e686dd43b3dac48a"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_03d77067-3cad-4355-9a89-e1a2a834c8a2.json",
+          "bytes": 16516,
+          "sha256": "c858dd52cfd605693d559ec73117cc38620735d457c310e3e4f877c245e0fd03"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_07b403a9-a60f-48c9-925c-1df59b767f88.json",
+          "bytes": 15549,
+          "sha256": "cfc88efb1436a1a5c5e1f002444f69925cd781ba2c4bc8c5925fafce55b13a20"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_186596c6-6a53-4fcc-8127-18de990815fa.json",
+          "bytes": 34485,
+          "sha256": "a3cf779efae34b2f0bd8496afee56bd7d7894a41f31e384fc2a4f0e8dccd7831"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_1899e7c7-a0d1-4c22-af94-8632c30ca1cb.json",
+          "bytes": 38963,
+          "sha256": "3254d745f9cecc8c5c4c6e9e3dfeaa60cd0009724a5302842a5409a7628117e5"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_1be21e96-5603-41d8-a3eb-3144cb0c6f1f.json",
+          "bytes": 28806,
+          "sha256": "f305371cf7fd0ef7bd4ffa74e499bd18d925227d915d9c0b0603f2220cade7f3"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_2359221e-80ce-4360-a6e5-eb20768dea9e.json",
+          "bytes": 42341,
+          "sha256": "5904ab186a68884486a013b802aa0ea1705b596d2f70397d4c623bbb0fed0131"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_2a2c51c6-01b1-45a1-a8a1-1f32a5763e64.json",
+          "bytes": 33309,
+          "sha256": "4c1adc687d68e359faf0a672810176645fbdfc94e5466741dd4d286b4346df45"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_2c4479c2-8301-4800-b4fc-03f5fb706a04.json",
+          "bytes": 29215,
+          "sha256": "41774a33958410b9f23f333de0a17d9e5887b1f76dab89f48267b89564bb943e"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_317e09df-ed94-4802-8723-7ef6de57c4c6.json",
+          "bytes": 28738,
+          "sha256": "f13aae134bc731d2b5be0e5cff56f73684dddf97d7e6a91d4d8a482bb3763340"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_32f2842d-6890-4cd0-b6fa-eb1abaa6260c.json",
+          "bytes": 34918,
+          "sha256": "628cac2c1f02d42c0a385a5e731f21b2ed7a41be4e654a8e83bbbb4709db85d4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_34d5e7b9-ec13-4a27-8fed-57d10c158e18.json",
+          "bytes": 31683,
+          "sha256": "1ae60b3d3b1e6a110e80a3d59d8d5f4ae9d8a8612f64cb4eba93892095a278bd"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_352793d2-0b13-4ffc-9122-8989e93b2d7e.json",
+          "bytes": 34797,
+          "sha256": "0a44ed6f60665ea259bdf4dcd6a3d3917650c093c36bfaa30f26b491d472dca8"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_38d24360-1b00-40ef-a7b1-fe3ffdd0c626.json",
+          "bytes": 23951,
+          "sha256": "21aedca48d9f6ff5f03fc19c22c9c1792219c593e2613f36cbad64f6928ce579"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_39f0c617-0303-4863-bf61-ce8a942fd7ef.json",
+          "bytes": 40457,
+          "sha256": "dd65993a1a97a19628bd550ec91d1d035ebc9345d8e19237df15c965bf0bc899"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_3dce6d78-f4ce-4bbf-9c71-aa725752b501.json",
+          "bytes": 26223,
+          "sha256": "e94ce8938a8692161549408ff852f0aff7d1f505f4be3aa8545f7a28f6743b23"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_40078a6c-3ee3-4429-b9a7-a01ec50312ef.json",
+          "bytes": 26224,
+          "sha256": "f54eb62b9ffb39d7bc3d4845aa23eb05e91235d3482f53f650622f5cc2804630"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_42296a40-4e75-4b10-ac78-bda6e9cf2224.json",
+          "bytes": 33660,
+          "sha256": "be96a390cfc8cdb45b45d6fec1f9ea51558f60e73bb580f8f9a76fe3bef73827"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_4269dfbc-8cb1-44e4-b4ef-893325bfd24e.json",
+          "bytes": 31063,
+          "sha256": "fcec39e80be290ec60819abee03720212914e063a2b0c93c9c15bc93d9c8e836"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_4437db52-c1dd-4c93-be86-ba9b22738b08.json",
+          "bytes": 77928,
+          "sha256": "6c5f5902facb1cc335a808cdd3e1e294145d82d8985afc43aae719edcdf2b983"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_457d562a-822a-4f08-aee9-a83d86054a12.json",
+          "bytes": 38400,
+          "sha256": "c0330af3b1b4095392f0303852f96a3909835d34f241d3f7d4012b53f8da24ff"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_464c0531-e16e-41db-83da-ed390aa9988e.json",
+          "bytes": 17369,
+          "sha256": "fa5ca4fbec6c38563adf510e0b65b9b0095c22bb09ffb667e692259edf984b8b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_4a726968-988e-4b66-a63f-cada1c0d2061.json",
+          "bytes": 23476,
+          "sha256": "b44a0377945a8f4782fbd7f6049c1522affbb2fed16a4860cce5ca98f8891eef"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_4bbd7a35-8ad7-4ddc-a948-cb0b776b48cb.json",
+          "bytes": 50100,
+          "sha256": "a07b47d78c4f0e415dfb1090bd50dff9527381ed6adc436f647b7f5cb4c23784"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_516c89e9-bf46-4242-8d2a-119d0e25af3a.json",
+          "bytes": 29303,
+          "sha256": "5937a589889b4808399937405644fd2999d8f1e1582efdf87aecfc1067bef482"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_64228a30-91f4-492b-898e-578b698a5dbc.json",
+          "bytes": 34331,
+          "sha256": "b3fe0ab3c842b2b22d9ac170e6a43dbbd9f88110d3dddff5537300a84f9c752d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_660458b4-d90b-4b15-ad3b-8e399659cb38.json",
+          "bytes": 31218,
+          "sha256": "8201a62c1ed36464cd2238e27135c4f32ede751f67ccbc11ef17f137475d0de3"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_67fa12fe-8031-4393-8c41-4755d4a40a73.json",
+          "bytes": 18433,
+          "sha256": "b454b6d5e03c7aa36f69f27a7c3a2135a0f3c738fb446c25b6a817630d864c0d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_6f5b124b-aebc-41dd-b05d-dba61ca76ff7.json",
+          "bytes": 18714,
+          "sha256": "6e1a5f0299e7c8b273c204e56dc526081b2ba1ab6c86099905743dddedc97638"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_7069982c-6946-4ad6-9a7b-2a62371a6e60.json",
+          "bytes": 40390,
+          "sha256": "aa4264ddb77c059f14c3bbca41711be3a506eeb569d1e0cf86914f1f5a32aed7"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_76889fc3-a099-4337-bcc2-1d0af11f6a1c.json",
+          "bytes": 26196,
+          "sha256": "7d5ee6f5c6f5220312706ab316ff20079a28741333957c9f8f49af3edcd399fa"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_7d4ae738-45aa-4745-8cf1-f2c81c08a77c.json",
+          "bytes": 40746,
+          "sha256": "1b86b8e6c1ff2ac194b69818994f8cc9826f5377f9885eb9ebb5cd1f4a7d9bae"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_81e16023-c0f6-4720-a527-acebcf029a67.json",
+          "bytes": 24739,
+          "sha256": "e7bb347b1ac97554172abee4e2c8d97b82a26699be0233333b61dcf0c7e7ab76"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_8368f404-a415-45fd-afbd-d8343ac35543.json",
+          "bytes": 29346,
+          "sha256": "7caeb4dd3d6e4b3e4d042f2f3c97189f80065a5632f4fbd7caefecb6880d052a"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_85f6a629-a90b-4e99-b42d-3b1d24fde1f5.json",
+          "bytes": 16804,
+          "sha256": "7b83a9a217cc9681ee150946d1d78ed93cab09d7f356691eea48a3d14c89b01b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_8f1e1d94-0505-4724-a3bf-96626ad5605c.json",
+          "bytes": 15726,
+          "sha256": "415c15d159b1ef589e0eb8dabc706b592e51f35f1dd68409c608a055b96dd3c2"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_90e8d61b-9d31-4a75-b88e-e0266ae78923.json",
+          "bytes": 30066,
+          "sha256": "94a92ac6d645187c03726aa16c303ab6f9f5f26976a27569f8d7c074c2069ff5"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_940764ae-f374-404d-a81b-e9dc95f05073.json",
+          "bytes": 44396,
+          "sha256": "551b846a51a9fad777ae9833f5d2ad41ed3b87b1b6c954f0ca7d21e543e5f2d7"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_97d825f7-334b-44e2-80d4-f6258cbe7a9d.json",
+          "bytes": 25720,
+          "sha256": "eb6bff2a91237eb0ee168f257f5bbacfa2394d5f36342358731ad13d972f5cd6"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_9d204c75-8c50-4618-8391-59ec92b9b818.json",
+          "bytes": 26614,
+          "sha256": "aa1a03716375cb58f8e398a89b9c6548a4e65e477b59bdf2c0d7653d13b43989"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_9f37c7e8-8f89-4d58-acd1-ef6c62efe1b0.json",
+          "bytes": 43410,
+          "sha256": "bb4215aa681d8ba4e1fcd9629ff87ced88e6a87b9bd417c50a81104fd1bee431"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_a08b9aee-7fea-4b54-8f6a-4a44df79c5cf.json",
+          "bytes": 16497,
+          "sha256": "50e9945ba425802faf96724c19c6b1fa79f2c64389c58437865fc3985225aeae"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_aa54a462-9588-4ffc-ae1a-ef957d5ece32.json",
+          "bytes": 36835,
+          "sha256": "081c32802aa5d125ca68ade6f0ba66fdd12d5e8e416c91378acfe29d91cb1c4d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_aa6c2150-ebb5-4067-850b-a6b4c5082436.json",
+          "bytes": 27967,
+          "sha256": "d44e931620786de2cb8cb4e5f9fd12cb6c6e46647b208895a7ed0574210ed8e6"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_abf9b77b-8e65-4a67-ac24-04ebbadc1f74.json",
+          "bytes": 24171,
+          "sha256": "b48883ee380733126832369439c1dc2a9b33fa0ec77f66da25d9086ce8ded1f2"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_ad0870e3-7335-4406-ae2e-970c630d2409.json",
+          "bytes": 42495,
+          "sha256": "72bfe3eb784de59e2cb957eb2833d6d7f35a56f0f0a8eec68216328435a3bf16"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_ad738d57-8a05-4680-84f6-0f12ff2d70ab.json",
+          "bytes": 43853,
+          "sha256": "c91fcb8db02186ca514de28c13c2525cdbbf59c7d36af75bffa8015bb929945f"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_b32cbdf9-073b-471b-8358-bf4e53becf9b.json",
+          "bytes": 26173,
+          "sha256": "8b7465d3874d0b80a5765509c59a0435b147fcfbac85991f73738e731e50c476"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_b41f5705-6a97-4e0c-b83b-e2b6fd8c7c92.json",
+          "bytes": 17043,
+          "sha256": "9c0adb901a0eb18bb93ef125f20aae216a0e8b15f2ee8abe6ad5adabdf44f130"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_b71adf97-298f-4380-a9bb-bb79e5c52427.json",
+          "bytes": 42147,
+          "sha256": "18ed4c0d46fd90d6382932cc64436fb97d3abde1c6f0be5e2b3871c706695901"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_bc371731-b11d-4331-b33f-b7d558fe0544.json",
+          "bytes": 28136,
+          "sha256": "ce7badabc6d3a2132be9df2c21804b76481b1a4221f133cee042112dc8a58704"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_be5918e7-9ad3-408c-b2e8-71be98b57f3b.json",
+          "bytes": 25097,
+          "sha256": "b0b34e77f98ed5b42e78d8a86949f17853146c82e567cfeae44cd5bc04384b30"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_c2e88815-a914-4278-8d57-42c2e4a3328e.json",
+          "bytes": 29749,
+          "sha256": "e49ff74711023c77f6fe329c86d308b54ee13cd663d3df0fc37c6cd4a087fd57"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_c3f97d05-ff2a-4e40-9911-88322d9ef6ee.json",
+          "bytes": 29607,
+          "sha256": "b2f7bc9f5c0917dd116c8108504c1f863a003062bab06c9c8b2dde29d30faf60"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_ca9d8b7c-e0f9-4fdc-9032-78687b0442fc.json",
+          "bytes": 36076,
+          "sha256": "449cfef642aa22d35c369e7035680283419602417837d9b3214e32fe66ebdc89"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_ce9eab71-85e5-48f7-aafc-c08e270125d5.json",
+          "bytes": 18473,
+          "sha256": "5bbb2718f9e325cd0163cfe1c6a0b87a658816176b0fbe015151144142d3e2d8"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_d5114820-efd6-4f17-9da7-b7334ea8a933.json",
+          "bytes": 23361,
+          "sha256": "6f7c200e135800f33bc03e9ef19947a503c7fd654e1a63718e117f5435ad4dd0"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_d56c11a2-64cd-443a-999c-d9680f3dfa47.json",
+          "bytes": 31135,
+          "sha256": "fd8e0267fd8bc4cc548cd4966abdfcfbedead97d7c55f806f50e4b8d1b106119"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_d7f817cf-1ef2-4b9c-9e11-80951ccbbaa8.json",
+          "bytes": 53139,
+          "sha256": "d5bded5ae6f02fa0bac015ada48bf3ceb7e78d8c12d83bd48bf0d5aade8420e1"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_e20016ce-c4e3-4a3b-82a8-6591490cd372.json",
+          "bytes": 29295,
+          "sha256": "f5d3a819174a53eaaed7a2f05af156219d5f5099a640a452ff82a3318831bbba"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_e347a1cc-cade-4c2e-88c8-5965a1561a95.json",
+          "bytes": 36799,
+          "sha256": "15389861dde59d5aad594785fba099033595c980258419e5436f2d6d92d3b988"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_e3d3f6b7-9ee9-4330-b66e-5421b8342d69.json",
+          "bytes": 25517,
+          "sha256": "8a9785699e5e478444d9526f5001b90ca9a26c935d9e6a26157704b2d5f5275b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_e566abfa-16b2-464c-b35b-6acdbbc0d161.json",
+          "bytes": 14980,
+          "sha256": "41e8f986d6f940daa709812000253f823c040a408c6ce63e8c4503e4df968c84"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_e5c652d0-f6ab-4d40-8745-37e5a201a1fe.json",
+          "bytes": 26044,
+          "sha256": "56fcbaef7a9aa3ad64fa45c9affdf3be0949cf6d55ddf247875dd9cf8bf53b9f"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_e74a0ace-5c28-4131-983e-4f4baac562eb.json",
+          "bytes": 32964,
+          "sha256": "d863026852356842ac8bd120eef48bc882284a5dabd40cfd326cf2226a60c493"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_e77947ce-dd8a-43c3-b15c-877e26a72c71.json",
+          "bytes": 52649,
+          "sha256": "496d66ae0f5cfab503da72d47004b3b33c19b217618bf4d7fd5e05d461961bbb"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_f2e91809-da46-4cfd-bf75-9115f5fe73e3.json",
+          "bytes": 29039,
+          "sha256": "e4295ec874212be7d4310ec55c22c566aa47a375227a9c565933de026269cf4f"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_f956a4b7-2a4a-4928-b6eb-7560bc0e9641.json",
+          "bytes": 24263,
+          "sha256": "f4484c7121e786308801aefe3dbec1c2bb7542c3113da59cdcd055c75238679e"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_fa3b21b7-b936-45b7-bc6e-e625511ed8a7.json",
+          "bytes": 24138,
+          "sha256": "50c8e9bb44ca298a687bc28700568f2621e47f815761a1c4220ed6431ea6ae6b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_gpt-5_ff12b481-c2de-464c-ab1b-8b44a2d1caf9.json",
+          "bytes": 21013,
+          "sha256": "d15d1035eb16b6325de2d5ef80c41d2e5c3d1a417b30e6e0b31e2dd16d296e45"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_0250f877-f44b-4ceb-990a-f284cc9c6433.json",
+          "bytes": 12422,
+          "sha256": "e1ad688acc896b8d49e878c567a79ace01b09b479fc5e914da1e6105395b637b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_05c584d5-4253-4c8b-af19-0db2076deda4.json",
+          "bytes": 30886,
+          "sha256": "3a47029f2cf6bc1a876671e19bda9d445b1c27165bb4e9c4df0953b6bbb618d3"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_0b7e339f-de96-43b5-b829-20aa48863c22.json",
+          "bytes": 39287,
+          "sha256": "c49a5269c270861dfa5b286010007051139d55356201e57d919b925e4735f753"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_0c185067-6414-4f75-87fb-bac05bc133a0.json",
+          "bytes": 21914,
+          "sha256": "352bd91519bdec79b1ae70cead81700174aa2530a6f9d6eaca5cf832e6b7fae6"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_0c3a3214-5d15-4c2e-b69d-d26a5a6b5565.json",
+          "bytes": 37159,
+          "sha256": "978129f36a751ffdc757f6fc06f80e119490ed26834c695cf3bcd7c62848becd"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_111fbaee-542b-4a2b-a6d9-c5b9473dbf96.json",
+          "bytes": 33037,
+          "sha256": "85d4b01962a2316a945ffd15bbd7a01bc412d7448b018d25ce7d263c5904b6d2"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_1305c6fb-20e5-44a1-aee6-4c1e306845c2.json",
+          "bytes": 30237,
+          "sha256": "f83110ccc533ee54630c4ff8184b2674af6b85276107a9bdc79059cd3798c395"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_16366e51-7286-4f86-9cf7-f83f6fc2e21e.json",
+          "bytes": 16150,
+          "sha256": "81654a57b1c551de2d98e3bef10ada6bb6325b6f6e22409b7be335dae9b93e2d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_1675af00-7b0c-47f1-96c1-b633be102654.json",
+          "bytes": 38827,
+          "sha256": "24532402b7a6b0123c44f554b1a23d1b3fb19a0575a8bcb2a0544aaef6cdf476"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_1be915d3-902e-4ae7-8abe-1ec4ae53493a.json",
+          "bytes": 31368,
+          "sha256": "74abf355e093b867fa2dc37907ba0140a211f9de4f3740e7dd20dfa94566c78b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_1e8fb425-e44a-49b7-9984-76c8440f69b9.json",
+          "bytes": 29382,
+          "sha256": "1cdac2a1babef35d232d3a760e5b520ea86bb79d889f75b2495786938025b409"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_303997d3-6427-41a9-8ef8-33b0093e6628.json",
+          "bytes": 16195,
+          "sha256": "6eb3678c80982fd89c242f0cf1cb90fe4c128616d6d9c7c968e9b08aff23de7a"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_346dcc8e-87b9-4fb3-9f20-bd6b35a1bf5b.json",
+          "bytes": 35508,
+          "sha256": "89b263026b71d3408ebbc27ca4c3793747022fc494b9f386017c280f09a19cf4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_35567c84-0cdf-4c60-92d8-a89959e9c312.json",
+          "bytes": 16343,
+          "sha256": "6ce27ec6b0d39895e9ef84ecb69aef0781017a5fd23f0ff4d2df484108e66634"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_389d00a9-c5a9-415d-a262-90274970a52f.json",
+          "bytes": 26794,
+          "sha256": "0a2c4a29a41b1a6801c7635d08c9dc7c1d224f14218d63bdee0928854d139d4b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_39e43b1f-22a2-46ea-ac04-f0cafa709ae0.json",
+          "bytes": 24651,
+          "sha256": "1dfbf1328f0e5417c6fa0cca95f28710ce8a1c03a7907afd8178d1040b605f5d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_3ac9c722-3acf-45eb-95ac-ba9f83665df7.json",
+          "bytes": 26799,
+          "sha256": "4acfa41b8bc3c4d1ed326ba2e0a86dd40502e19e96d9f097c4edbc2da7f0910b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_3b2011e4-a57d-497f-aa94-e0adeed633f8.json",
+          "bytes": 67851,
+          "sha256": "fdc17dc74b46b643a48f9d4022cb142965404e32cdf06231c70b87bea4b7a7ca"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_3d878ce6-3893-4849-ac5d-7e2d8fad1bcb.json",
+          "bytes": 33369,
+          "sha256": "a8a31f98e62f068989a9c526eb9745e4e90f2e150536b5d39b680be584597261"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_3deee749-81bc-4bd8-a262-a0aa32faeff0.json",
+          "bytes": 36419,
+          "sha256": "1b64e7325645e8011b7c4d310debb1e9ffb81c2983f840ba33b7de37f663e6b6"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_40e0fc17-a7e8-4866-bb17-9ba7fc4762e7.json",
+          "bytes": 34169,
+          "sha256": "ab20204c8f693896aa6de5611ed6917ad9258b61abe8cf8fb6b0c206af3e7dab"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_452b70fd-96c2-40dd-b43b-6f79ea88d6c5.json",
+          "bytes": 25924,
+          "sha256": "625589250f6912ef8966e45a8eeb72f2729912fcca98a1b7d2000aedfcec6803"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_45d348e4-fb24-42fd-b40f-0d6cfe88c385.json",
+          "bytes": 25957,
+          "sha256": "4185e4827ec19cb788cd0fdbf479e9d715d1e2f3c9a7bd5d032e42ad0bb06702"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_4dc0a00d-fadc-4971-a283-9d11693f8301.json",
+          "bytes": 23825,
+          "sha256": "327dc070867922ede9ecc61bc93e4e3b043cd22e89f244d0f6dd62fc15a2faa3"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_510baf07-bb73-4384-b943-e13542ce63ac.json",
+          "bytes": 20734,
+          "sha256": "a0bbc0146b678054b42e6f80e3bf627d426fa1a3661bf10915c8ecf429ff9193"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_53920979-bfa9-4f19-b0ca-1714c23c8a50.json",
+          "bytes": 31679,
+          "sha256": "37fb23df4be2ee3c338ee86a7a432bebe86b167653c3f4107133160f89e5a614"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_55d297e7-6a27-4ac4-9525-d831eae331ad.json",
+          "bytes": 26315,
+          "sha256": "85e8f049907d03d7a29cb02f98d0a0b8b4639c3c35ec1df1a57c4fe66503c348"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_5a089ec1-3d1d-4328-a481-944f36c3df48.json",
+          "bytes": 34024,
+          "sha256": "0e864e74b9d6e24568340937de9077000fc8384ee94f1c769e131a53b7c5d5a4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_5f143edb-87c9-43d8-a68d-29610bfb8d10.json",
+          "bytes": 29594,
+          "sha256": "ffc0804544ee25315dab62e2ef086ab5b78056d524371a3f618991b1233ded36"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_5f199f2b-4a82-4779-89cb-b33432e6e3db.json",
+          "bytes": 27799,
+          "sha256": "8027d0d3de3a4592ed58ce9a7ff0e2bad574705653ad491644cb1d2a74f5ebe3"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_5ff394bd-6ba0-4196-9224-58fd945a4ef0.json",
+          "bytes": 22063,
+          "sha256": "6e8d58d67983ad0e207e95fcce016ae3ee5f799c5ebe84b09aa674d821578316"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_61aee1e4-2504-42be-ab80-359ed1eec282.json",
+          "bytes": 30056,
+          "sha256": "5e71bf7d00632394b403f1399a6ea7f2ff021196427f183420a0f1177880c987"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_63c2426a-596b-4937-af4c-64a735d9bc64.json",
+          "bytes": 28820,
+          "sha256": "f0ecc993a8028883e160a88d002e5549a0212709740b290641450e681d686e5c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_67c2fb6d-396a-4599-94d6-d3f8dc6f453b.json",
+          "bytes": 26846,
+          "sha256": "f0f753a0ec4bab29dc49ec9f944ffcfbd5239e25d41ef28d77196e0a9527c0cb"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_6eeb35b5-4087-42b6-8429-8784caea13b4.json",
+          "bytes": 33731,
+          "sha256": "c5a49c883a484c0e53d671240446f6b9a3476aa8ab19eeb85603cdafd7aadaea"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_712b14b7-7851-48c7-9be8-84306a4a5d00.json",
+          "bytes": 26339,
+          "sha256": "22545716f06ecf78c80142916a8c8a8770fc8c98f4c4cd57d18ebdc63a147def"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_715755ce-1642-46ed-b8cc-aa2ee1234808.json",
+          "bytes": 63374,
+          "sha256": "1cf909339909717e8cad4bb5d0228e46723d19aa3051cb508f816c87733cfadb"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_72adf14a-1010-44dd-b3c0-b59d2cc2e1cd.json",
+          "bytes": 42025,
+          "sha256": "8c2b38ac925549cec3335ef931073994f2e57751bcaea439138d66168697d8cc"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_7e3748ea-0027-4a61-8691-09dd71b67ecb.json",
+          "bytes": 50721,
+          "sha256": "3ddf3d9d06dd5ae0f37366a6d37dba372fab714e347da3bfda9510faed1c0ffd"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_836f1050-6ed1-4d2f-9abe-0be47432a751.json",
+          "bytes": 22343,
+          "sha256": "4b73596884ff9dc1037911dc39873dd0a6dfe05252f052fdd7a38a8adf9d73c2"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_859a103a-d49a-47cb-8f88-ee56885405d8.json",
+          "bytes": 33723,
+          "sha256": "808375a4b4f1b59393634f9795a6a7bd38723a92033249f7c424bc9e33b652aa"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_87784ed1-34fa-4147-9263-c7d5396cdd12.json",
+          "bytes": 28884,
+          "sha256": "867f61f4414d22a967d3c2e8f61a89fde49e858d45c50608aee48bfd48d81ef4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_8c168e4d-f33e-4b6d-a273-de7bc9615846.json",
+          "bytes": 23758,
+          "sha256": "4476cd0d422664b9fbed3dfe94e097b0f58363e582cff82312ea86a42c025da1"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_8c59de1a-02c7-45fa-9097-46d675ce5cb0.json",
+          "bytes": 20720,
+          "sha256": "194bfe69f09c52acac06758f435127cfa9fd868da0ea0f961b50c20b8bc4b3f3"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_8c94941f-d0ac-49fd-8537-d60e06c2d90e.json",
+          "bytes": 24596,
+          "sha256": "37d8f3bf963a7f55300fe27f7375c15ae064204cc9cf3881f04133867e5eed00"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_8e826a0f-6d2e-4fab-875a-89641fcc817f.json",
+          "bytes": 35844,
+          "sha256": "0572b4466a1b56c82f1f10ecae707186fd02f7a71c81a5e99a4aef9adaf50c3d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_926caed8-7b46-4fb7-b4d8-3918a2da3b9d.json",
+          "bytes": 23890,
+          "sha256": "f9bb2b381a404b34669c227b08dd396e7fe3c2d65affbacb248c277281ceaa6f"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_94bf7c4a-70e2-4b67-a62a-63301f7efbc3.json",
+          "bytes": 27210,
+          "sha256": "d850caf05e6582fc92b34adfd4fc4376c0e5ebde05e8e4373802b59932b7e34b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_981a4a90-94b1-4990-b327-6388f4e42fee.json",
+          "bytes": 15965,
+          "sha256": "e045a39589fa86a2c0e79b85de2b884a9d7de5f750097c4245351d7375a76d55"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_98ed6a27-4bc6-4805-98ed-97a890a85e3e.json",
+          "bytes": 24720,
+          "sha256": "8a5881d545c5d67939dd201208cf064b64d5786a995ff97bb67f9aaeffe62b78"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_992231b0-98fd-427e-a955-f7d25f5f3a7c.json",
+          "bytes": 26234,
+          "sha256": "8dda89f72710c375c0ea1884a696f5129b522fe770da3062f9439e6e60775703"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_9c394ce7-95f2-4696-9030-be1bdf0b7e04.json",
+          "bytes": 48746,
+          "sha256": "63096a447a2af1326187bac611a50633ffd19ebb991b42754f70afe283c84edf"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_a67c0ac8-0f88-4213-8468-de477ed2659f.json",
+          "bytes": 36205,
+          "sha256": "aca3abf2ae434cf7c2499a77c6d60a7b2faeb521e50ab060449f66c068f7d8e5"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_ab59c075-10dc-4e54-b57c-24b052188c00.json",
+          "bytes": 27983,
+          "sha256": "0def27a2f533074f344cc5dd19db04d98a9e8f5b4b6489705116d68bf1f729dd"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_ac32578e-0150-4198-b4df-f3c2c12c699c.json",
+          "bytes": 21202,
+          "sha256": "9ac55c8de13f69e8582220636f32452f7ccad0b8f19a2d1d8a4f9a51086a144b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_ae30ba61-2e7a-4b58-9ff9-fc216facadb8.json",
+          "bytes": 15648,
+          "sha256": "473c2bda9960ed209c3d12f61e49360f1a30c1c3aba15027af6662e71f29ca22"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_ae5f84b5-a520-4c0d-bc25-d72fc2e490b5.json",
+          "bytes": 27515,
+          "sha256": "7e1a272700c0be78b5ae326d0407b80800d64444b133edd5439a132b1c178c67"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_afcb17df-f533-493b-81f7-2d632ab8baed.json",
+          "bytes": 21461,
+          "sha256": "633da19a1e2a2b527acad6bb2a92b3d2134c370a13501deb943d19f3a818344b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_b242cd29-6dc8-40dc-bf0c-815e75da0438.json",
+          "bytes": 30759,
+          "sha256": "09200733eb96c1734a53dc0cb67cabcdbaf968707de85bc0a839d0e9ffe59f5b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_b9df7c92-3c73-4513-9e04-2028887c19ca.json",
+          "bytes": 43999,
+          "sha256": "7078954bb415ba2a9330eeb0bba8d000711aa61fe5bca675468bb50179bad7bf"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_ba51daa3-9da2-410e-a220-56f9df7b874b.json",
+          "bytes": 31096,
+          "sha256": "7d7773bd20e872a74d9d7108dbbc635c73a47b7141c8eeaa6aa54875e420f6c6"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_bb92b4fa-3533-4eb8-acd4-35fe8ab518c2.json",
+          "bytes": 26316,
+          "sha256": "2a5a0666a65f407618ba70907210035551eb19cdfcaa8eaaec04957fc344b776"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_bcf7baa2-8593-47ff-8f9f-38a82b06bd3f.json",
+          "bytes": 24511,
+          "sha256": "28df2412ab62787c4187aae45425e82e8586a8ba329e6729dbe20da03c8ed2a9"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_bdeed571-0720-46f1-9c67-3e84149c6373.json",
+          "bytes": 34509,
+          "sha256": "bf1ae2abf4d3b35c14c08cce414d2bdfdfded2a7ef97432c8075f817d291c919"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_c34f78a1-fb7e-4d0f-8f50-f56e6ac04241.json",
+          "bytes": 15421,
+          "sha256": "bf70ce674fd3f7d04d495acd5ebe9057956687e1d6f541cf87e2bd90d4920797"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_d2795798-bdcf-4a48-8582-fc287a5fe96e.json",
+          "bytes": 21309,
+          "sha256": "96422ac4e2f51ad0df7ac6a1fb97a688629acfe8f737d03e4f5aecee87ebe8cf"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_d6ed713c-c0ad-47e8-830f-a3ec2455f388.json",
+          "bytes": 30271,
+          "sha256": "aad3304aa0fd6a823af811cd69391d98c758975b51954480041e4aabcf474242"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_d84301a2-b638-4549-93f6-62b9cdc68b83.json",
+          "bytes": 30827,
+          "sha256": "a7e8454869d799fe39db5d16c591c4e56881b11bfdb21bdc3c8c5892e64a626c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_d8e89167-2a38-4817-ad61-660b8b3b86fe.json",
+          "bytes": 16722,
+          "sha256": "9145acc9b2b7b22d1cbee7a14a2c12efb7fab9324e4e57b7e9a29126285866f2"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_dce7c44e-04aa-4300-b476-5a12b156a3dd.json",
+          "bytes": 23860,
+          "sha256": "1c595b7f03faa3c2f34dd27f2b05dcc74d1f042b9b9d85285f1a970ae062eee4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_dd0373bf-521d-4894-9898-3eac1ac97b2b.json",
+          "bytes": 22881,
+          "sha256": "bb196e4314b130ac5aa4e4974a6b714d3245a702271ee8a61ad491a1d9bd1420"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_dd3ddc54-3e75-4003-b99c-db1677948e80.json",
+          "bytes": 23144,
+          "sha256": "ac32b5e9793ec76a68be759098397c3f1c587899895beb1bda9f540e5f32a417"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_e210965c-f877-44a3-86a6-e788147812ff.json",
+          "bytes": 23023,
+          "sha256": "3da7fd357eb39a23eccf12e615dbe8de4ff3aae871d8320fd9297d61672ad069"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_eb6b8ee1-4718-445a-94db-fd26ddce89ea.json",
+          "bytes": 34159,
+          "sha256": "3df77db662da9e6342dfc6a4476e9b3dff57ac1f04d1e57177969d7a77ad55ab"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_ed1430b1-fe3b-479f-a69d-803f2b68eb58.json",
+          "bytes": 24989,
+          "sha256": "fd62383b9ea1b814081c4acca7e808f21dbe08550d92f23c9efab0a9f23797ae"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_f1265bf3-bc84-4d3b-9c7e-0a7b6aefa997.json",
+          "bytes": 16490,
+          "sha256": "6e18eb3fb9756481845095fe5fed0cd6503fc094e6d1075bbf236262567731e4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_f181a5ac-b61d-4036-95dd-c74ba00ca3f4.json",
+          "bytes": 16418,
+          "sha256": "3ca5ef1bbc0954c952d026313872c0d8250811315e5eb875ee92d26198cc18f6"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_f1bfcc80-ac6e-4c3a-9812-b663bc7dbdcb.json",
+          "bytes": 23116,
+          "sha256": "0aa843c14f2666d0ab19994199031f1f073f378df85544be8bbfed0178ef2d10"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_f5fac945-854a-42e9-9ccd-bf8c2fef60f8.json",
+          "bytes": 20985,
+          "sha256": "b599be0e841b76be6edd56b27f92b3db8fe0d19a707a5bb399f049446cb59203"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/airline_failed_qwen3-max_fc303669-8e44-4f84-8021-5b94fae1fdf6.json",
+          "bytes": 25779,
+          "sha256": "9a866ff62bac249a5ed3dc6d756385c2bf4aad938886a589c2b6a13ec558e154"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_0498e32d-ea9e-4799-b8f2-89644f3ae1a0.json",
+          "bytes": 29338,
+          "sha256": "d015cb30f8cfa31dc465567355cab2b7d17b897e19446a4e7eea10cc00b8b064"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_04f38d18-e4e6-40ed-aa0d-abd62be31a69.json",
+          "bytes": 30033,
+          "sha256": "261af447330125becb80f94d4e2a6471e6af5d405d13033cf5a875ce8fc64152"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_051aa4f2-a922-4f28-ae4c-79094de87dbb.json",
+          "bytes": 24247,
+          "sha256": "dc8d4ab4bb148716e53e6060316f164d71c883bdc4e50a9bff8be1de77f9d55c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_06f77d1f-8895-44be-a647-c9746458acb0.json",
+          "bytes": 36352,
+          "sha256": "6f352fdfe7695abdfae7fe8c55b29edf4bf800bc8777072b24e44605ca7fec18"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_08958635-d381-43a2-8c05-00cee3b94ff0.json",
+          "bytes": 34381,
+          "sha256": "d4d5913183f21533d1f2087fc3e79d0f3df12196d4abb91ebf1bc266dc873ff4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_0b2e1ba9-7751-4577-a4bb-8f50c27a3e74.json",
+          "bytes": 59069,
+          "sha256": "0dc286fbadc5cbecd7b2c9d161604b8849d497640cd6e1af892fc3b754ce8b36"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_11c9cb4f-e05e-4bbc-a156-147bd710936e.json",
+          "bytes": 26240,
+          "sha256": "ebff61db1fd0700fa1b43bc234835ec7ddd9bc44ed77c77765f5f6b9a4ba684e"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_16a20200-caa4-44b6-afdf-8ba445e87e8c.json",
+          "bytes": 38405,
+          "sha256": "201c6811f21f511eec920653e737cf9968ff08ca1b84c89cf37e3705f74b8fcf"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_16e7fc1c-ad74-4f88-9738-3adbbe0bc839.json",
+          "bytes": 25474,
+          "sha256": "cd876b03c5fbc01e4aeb4b3d9fa8c90343867c43a9c832e0977e3112982699bb"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_17b45be1-5df4-457e-88c5-499e938edf3d.json",
+          "bytes": 26426,
+          "sha256": "70b1f9e74f7d633524587a0168d8df205772428d7b7bb0fc783a215e5e35ad1a"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_19976b1b-4563-4677-8905-ad494d6f8b0f.json",
+          "bytes": 25186,
+          "sha256": "92a5f0128d0dd5573b37a60d8ca48996c181b153bf32d465e774c18873589529"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_1ae508c9-ed12-4ef2-b77f-0042b0f960eb.json",
+          "bytes": 27992,
+          "sha256": "d2687ca8c8732f31b5de2005a995f66dc4704d9396a245b56cd6536032ed9678"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_1c9b0760-cad0-4be1-8e60-b9284c9b2032.json",
+          "bytes": 28711,
+          "sha256": "ca2e735ec9125d5f5d782d3a771479825b94f0feb205b2cb08206c24013684ca"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_1d3e4a5b-9618-40f9-8bc3-87752471ddca.json",
+          "bytes": 27979,
+          "sha256": "0109daf4f773516bfaeec6058d68695905c7f7ad5ea936da75cf37e4eb55673b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_1fe80146-944d-4d92-ace8-840965ec373a.json",
+          "bytes": 29742,
+          "sha256": "c6a4fbeef82b55f9066ad9296b512461cab08941541a3bcb33f7783c457ec51c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_20e929eb-a586-4df8-b84a-f32bb1b41fa8.json",
+          "bytes": 25362,
+          "sha256": "e5731c65666306cbbbc403ad2f51007ba66c525a6b376579bb9bfa8c9c8d5930"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_21e32d59-6107-41a9-acfd-0e39d39c4a25.json",
+          "bytes": 31095,
+          "sha256": "f868596e19b3abe74a621a74f5b5d42b687492ad9e0b57d554403e762a874fe2"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_2524ed31-49a4-4e63-bf1d-e67d1966c2d1.json",
+          "bytes": 32526,
+          "sha256": "4ecf6cc4ed2ca1d7b9c9f3e0c5d69f117469a332ca397ecab4a70c3f27db1dce"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_27461340-f14e-4d46-a265-1bc2275293e7.json",
+          "bytes": 25943,
+          "sha256": "1bb501fbd4b2a17f7d2f467a2fb04e6028e6a44ba5639af3e67448e139d806cf"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_29d60ce1-0b71-4aae-9c1e-6e4c1c8f0998.json",
+          "bytes": 21554,
+          "sha256": "42ae4aa311323b889a187fb2161052bd90ed638ea45fce15a42382c9c89215e8"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_2ca131a0-c68a-486a-ab87-50ccb1ceb1bd.json",
+          "bytes": 61850,
+          "sha256": "9c4d8c50bf518477f0d665213a1dab0748d30e9c70c22ea8c33d0edfa3c413ef"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_3132548c-6f87-4922-ab58-87b300a5a21b.json",
+          "bytes": 28354,
+          "sha256": "bcc429234bb19d306821ab7e44fbc5c904cddeee92f9a5dd01b0ef480d8b9724"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_31674259-8d5b-4a9b-88df-bf4591e14187.json",
+          "bytes": 28461,
+          "sha256": "2c1b6719566eeae9398b6a74d4bc7cf3e185bb9c33351744b2d1d0e60c3c8465"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_33a2f85d-f634-4d17-b792-1f5694ac1634.json",
+          "bytes": 28273,
+          "sha256": "a5e4e2750b87d9dbdec1f4fc1911ed2cd720e1016b9ac1e0a3b5345b52023879"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_3465bff2-2ccb-4edc-886f-08f6feaa0065.json",
+          "bytes": 32587,
+          "sha256": "32eef3c8d9c84517daa38f72af15ef1f7867f3cc35fc68620c7773c8f6cfbb96"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_357747f4-77c6-41fe-9e85-9c919ffb7875.json",
+          "bytes": 28018,
+          "sha256": "cf29bae2a9e99878a5ab6ce37e9356b5cdceab81fc3e57231fc3a8ef4ad5c082"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_39f10308-d45a-4ef1-9ebf-5a100ba8b114.json",
+          "bytes": 27054,
+          "sha256": "50506a835625568aa8d1b4ebd5a89fc45dad9346a8661305edac2eca4411e2ee"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_3e7bba30-ef3e-4865-b82b-5821c88c4000.json",
+          "bytes": 37898,
+          "sha256": "88b3cc610cb32022943a4403b437065565d1dbb9973f8c1343ed213e6ef35158"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_44bbde0d-23f3-4b30-a971-2576f0a4457d.json",
+          "bytes": 26293,
+          "sha256": "4fdeffbb50f1ddf38f11a1f8e8794745f268b920e2297fd12ed94615af590763"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_45216a21-af15-4b83-86c9-593a119ec5c3.json",
+          "bytes": 53988,
+          "sha256": "9b55de2eee81605f5ef13ce0384875f23de28ed22314c634356be3315cf26f92"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_4be6a8d8-d272-4303-83cc-129d9a06ca0a.json",
+          "bytes": 29622,
+          "sha256": "e8f429077d701570f468d16f6ed12eb8ed996b0fce3a8a35facd3a076c8483b4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_4e150779-122e-49b3-ac31-4cf3c02a8476.json",
+          "bytes": 23174,
+          "sha256": "cc60d064651be064f8cc7957e5e3e6ac1495710eea74cb91983de9e9660c379c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_5079a69b-a059-41da-af79-51a0015b76d0.json",
+          "bytes": 30762,
+          "sha256": "d05a1c26f2554d0c923e46e68528f9e2cbf2886d0e76c978081a2d85965c2892"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_509e63f4-6e68-4181-818d-149e0e42fe32.json",
+          "bytes": 31258,
+          "sha256": "fab6f858fcb5e6795ccb1fb588fcedcedb20a8e5b2e3ffc34acf9057e816057a"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_537bcfdc-7f20-4620-87ae-33d5b9004771.json",
+          "bytes": 19127,
+          "sha256": "d5aa66748596bec135be24746dfea28a726dd786e46527abd4247e8c8311d63c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_53f57dc6-4185-40be-bf38-d9bb127d2bcf.json",
+          "bytes": 23959,
+          "sha256": "aa6e7eb69ff6505fd7f928a65ab0046348bc812c85f5b6faaf73867b8426cc63"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_54254ec2-ab84-400c-ac44-323ec71671ec.json",
+          "bytes": 25758,
+          "sha256": "9a0526cab9166c026e8749ad45c297e6681e034c5f50b40b640dde9cc9f9354e"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_5439f38c-9ce5-4a8d-8010-1ead6d2d634e.json",
+          "bytes": 34773,
+          "sha256": "15fcc250d21862d6abc05045bc4f83738285b1bc7a46fe96b61a5e1c390e27a5"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_5468bd1c-055a-47f9-a9ce-07bb10a917bf.json",
+          "bytes": 31091,
+          "sha256": "b7f73ea9cdf8fbe060b1cd0913db69b9fba8009fd567179ad857eedcd9fbb548"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_5688db2f-16ee-47f2-b656-9d8b244a7c94.json",
+          "bytes": 38157,
+          "sha256": "01205b117a0389b95d53a07d0b67d8080bfc413e787d9fed21622f06d48fd18f"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_5ae44638-29d7-46e3-997e-04029947718b.json",
+          "bytes": 64890,
+          "sha256": "a96f3496384709de67e770da4e6168a30a7056c8c32e607df7bb117f839eb43d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_5b6c2de7-42b1-409f-a6dc-cc5c5c8421aa.json",
+          "bytes": 31692,
+          "sha256": "e346bf2acad5345147849be1fb10b56ceace9df64dac4b79d1964509a058ddc6"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_613e25a4-3c1e-4adf-b888-0c892bcd3937.json",
+          "bytes": 26633,
+          "sha256": "25c6087d87ec771e6669b730c87c9fa8c6b3ba02a8a0c4421d9b62f97a74711a"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_63baa0ae-f928-46a3-8522-986b8631d22c.json",
+          "bytes": 31890,
+          "sha256": "e208b193016f37af3ac09e797ccbf98ea1795ae91753f3248e2eacc7ba4f8bed"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_65bbd118-c8fa-4dd9-bb89-9664ec86b0a6.json",
+          "bytes": 32523,
+          "sha256": "71ecefc3b78358829f936b04a45c962be7714a9b5bb6fd9ddaa111cc15363616"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_6694b3b6-4a14-405f-a488-1203fbf1abfb.json",
+          "bytes": 31065,
+          "sha256": "4ee1aa6bebdbde5b8a78055ae34333b3f21235e5d0a69d5cb33cef0ddec74897"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_67abbdbe-7a88-4f90-9cec-9f1264cbcb69.json",
+          "bytes": 35436,
+          "sha256": "b03a98fecf6186578401051d0f8677e1b8d87800dec9ab951dd2d6d3cd6d4967"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_6bede429-9da6-498a-8a00-c4f350edcd42.json",
+          "bytes": 25092,
+          "sha256": "1b40010d63b7f57ee52055552f7efb971529e7f5050ddd513b5f748a8ce57add"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_6d6f64a4-52b6-4e5b-9ba6-06b71dc876b6.json",
+          "bytes": 26698,
+          "sha256": "0161bac38f5b35b607b504878b0a9218217072118aac21266eb797f83ea8dd61"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_6fd4fb89-4b2d-495f-afb9-0c49e32a7a5a.json",
+          "bytes": 24129,
+          "sha256": "0d832e88fac8bc023cd7b58ce1b12373deb375304f838fc9751bb59498f162ff"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_72db038b-4205-4333-aa52-075fff2173a4.json",
+          "bytes": 34813,
+          "sha256": "b92e21cb1cc49678678f8b76b0aace6245ba667c75e290a4451188c885e9029d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_765a5f45-857a-4ef6-8254-c8bd73810f7d.json",
+          "bytes": 27005,
+          "sha256": "f692f13bbe58a33c605e1f365f243c59f13f106a6f8c9c5e9bb872bef72bdf54"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_77850de2-ccb1-4fe6-86d3-ed5a116d4f6e.json",
+          "bytes": 24961,
+          "sha256": "d6b97785729e2a73ba7d2c81478f69b1b82d71877332f0f98e12eabded15684e"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_78d18460-4ab9-4e61-9bdc-768d53b271b4.json",
+          "bytes": 24780,
+          "sha256": "e91987dfedbdd875479fbec798963a992a0cb89f11f45d664b32debe9993adbc"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_7b8f7044-f24c-4bfc-9d08-15f292459400.json",
+          "bytes": 21971,
+          "sha256": "db6fc02dc1e9617dab198a81c069d3c1640b7878b4e7a719018b892885420c8f"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_7bf8cbd4-d023-4913-ae6f-de9805179cfc.json",
+          "bytes": 29910,
+          "sha256": "7e8f9493dbe7e966b617bb115d93fef380be16425a1ee9a1a392f41d105f9edd"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_7c79fdda-5de5-4826-a5e9-492dc613b0a7.json",
+          "bytes": 32150,
+          "sha256": "b5ccfa86930c9dd956c3b664970b9d06a35ee0eae21a14b9a465e8c519788c11"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_7d857e8b-90a5-4b0a-b431-45fc828359c0.json",
+          "bytes": 23790,
+          "sha256": "4ceec8cb80ed8bd6d042f5839a58f7bf06e46a1c388ea44f8e6ad00e1de372b5"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_8417f19a-7189-4621-97c4-7dc503b81164.json",
+          "bytes": 24444,
+          "sha256": "9bf26631bdee9a3e8b0577e6969d366d3db2a1de0f849814e57f1dc11e791a14"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_88e536bc-02f7-441f-9807-a7ad3f68ead0.json",
+          "bytes": 44284,
+          "sha256": "88388b5046196f292f3715b69e7989e626262f5670b066d00e9cc4b6bb7abe49"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_8cd84a02-54b8-4b2d-9a55-f3ebffc3397b.json",
+          "bytes": 35569,
+          "sha256": "8a77fc6f3426ff7e9ef3f8890bd2f8dbfe528519e238226f5ef24b1415ca6831"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_8d47019c-0501-4791-b2e3-d2d81f344f89.json",
+          "bytes": 28846,
+          "sha256": "0bc55db309fbf6549e1109f81c6da9166426692f7951c5ed4f4e82d7e35c9cfd"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_8dbc6f1c-2257-41c6-bcec-e3c2266aedcf.json",
+          "bytes": 32149,
+          "sha256": "1925b93571e13a4b420793ede661640100ba65578c4256c88bca4df5343ac651"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_90dece86-9942-4030-91c3-cd45e00c45e4.json",
+          "bytes": 32058,
+          "sha256": "ca98d36b9ff9a137b5a3df610329d5a2f172b2a41ecd5d66e6ead668964cab16"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_91280cfa-9966-47cc-bb14-0c188e25d7d8.json",
+          "bytes": 32587,
+          "sha256": "a0397e067bcbf0e5889b738421733f818fae22da591e6aee70a576cf57cde22a"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_940607c4-f59a-41c5-812a-42c9e629b903.json",
+          "bytes": 40884,
+          "sha256": "fb5e08930991001f25e82d4798314bb73fd61da3509ffa3f67fd848bc358afe7"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_955fa4a4-411f-4541-84af-3f9771aa30b6.json",
+          "bytes": 24227,
+          "sha256": "42005c6c396b75b451623b75485b36c4908d3563f2ae6da3815fc48c420b417c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_97b4b6e0-a7b9-416a-a12d-e8e136cb9b76.json",
+          "bytes": 29616,
+          "sha256": "8dc5cd799c03529831fbe8fd654fc8f6e2e487b5f38a8b6c91980ecfc3bdacdf"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_9a5cea36-019c-40ee-b6d3-c6078a71d825.json",
+          "bytes": 34541,
+          "sha256": "95fee556e739a8d8f7e3d0e3c98649caf5546631396a8f344cd3daa71aa24c59"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_9fb4e6c3-bbb9-431f-a49d-44ca70f8a96c.json",
+          "bytes": 20983,
+          "sha256": "9378ae9a64b1748de459d0bf98970f7f48110a113569780b237cee5c3fd8c552"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_a63d0505-401a-487c-9ef6-dfaf5d40b480.json",
+          "bytes": 30684,
+          "sha256": "adbb4ecda34faeaa2cde7cb0ee819f0b2ef1f1d30b1024b834a2de917fcf1238"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_a7e60d08-52ee-4c8c-9475-d24da7dade9f.json",
+          "bytes": 27579,
+          "sha256": "6b49f036558b24b2904f32d3d5fbaa5bdd72727ac3fa0bcc19feec08490c65fb"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_a9f9e61f-4e68-423d-b051-bccf12963314.json",
+          "bytes": 24566,
+          "sha256": "4bcf9f1f8ad84cfa303d08ebe3fe57cb759902f01ac34ebab882a3ccd0dc6b08"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_aa7d8315-d534-4fa1-9400-7b65ff61a989.json",
+          "bytes": 33842,
+          "sha256": "ff6adb26d4edaafa9c2f786b7baadbfc0bfdecc62a90b1ec8aed7f93680d9ee6"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_aabdd22b-7d25-4a38-98d8-322527ef0d5c.json",
+          "bytes": 21258,
+          "sha256": "7f2710638e311e7ecda9831e66d80f24d6f0818c17a04a2ed22e7c56f8a03e07"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_adff453e-3887-40d1-ba62-37686dc02be6.json",
+          "bytes": 28570,
+          "sha256": "de1cf907e3c4d91ff9df4c67a3b97f128a4ffbd002b09c057dda402a082b03b1"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_b27b3d9f-dbfd-4a1b-83a5-ffb0c122cf38.json",
+          "bytes": 32335,
+          "sha256": "34813a66af441008aa9f52f0bcd6582a6f56d3a4926b4cc76f7478ac09dbbaed"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_b3d63b54-2c0e-4b69-9ce8-6f543918b192.json",
+          "bytes": 26164,
+          "sha256": "50cccf6b5a4a9a8b391f2ca9b4f6792589f3a39115421f8133ba5a05a2a9fc46"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_baf05bd5-29c5-4f09-8c21-96052f0c434b.json",
+          "bytes": 21262,
+          "sha256": "d73d3a7e970eb74c66d9c6a8f52bf51609f1fd759aa90a368713580820d61ca2"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_bb1e682b-852c-443a-9acb-5a85e61b1cf1.json",
+          "bytes": 42246,
+          "sha256": "b85736f7fb06037b95b76dc0ba42b3855fd9dbc188d68266f64a256c98435b81"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_bbaee1ca-59d5-4ab4-baac-c8570bf85b40.json",
+          "bytes": 26298,
+          "sha256": "b6fad88e563fca39b9f65bada59593c2a341bb3375b06b18ccf15fcf4664c8f0"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_bbbc635b-8fb4-4899-87f9-7568c5c34c12.json",
+          "bytes": 40375,
+          "sha256": "f54dee492b311777fcd1161df953f0edc706f02ceda0dccc9474ca8f70cd87d2"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_bd23964f-5c59-4963-8375-03614a6e2dd3.json",
+          "bytes": 27938,
+          "sha256": "71db387871fd06a1af2ed342d98171ec63b71d499e901ebd87273a94c7bde0e0"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_c1453b1f-9812-44a7-b4e8-4193e5309fb8.json",
+          "bytes": 29188,
+          "sha256": "864fd5e69a5490a025a50789de73bc7697edc9acf1c9c3cf7fb36b6dd41882b3"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_c1e358ac-4702-4122-ac9c-af242b119767.json",
+          "bytes": 19978,
+          "sha256": "30bbce5de0d794acf8ec548a1ca87df649abee31eb680a6af2e57e22c0acf120"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_c21d8fcf-6ce2-47ca-943e-dfea1776b3c7.json",
+          "bytes": 29089,
+          "sha256": "50c8ec9420a00a8a183385d4a1c23d306fc99e2044724389b2798cfc17f3ff08"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_c511bef5-ba9f-4e39-bc53-f9ca9e36ca4f.json",
+          "bytes": 31905,
+          "sha256": "d4f7aff19ea50acb5a115c84ed1749846d9c2d40182abc9b817f79d6cca9ca20"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_cd8439cc-25c5-48b6-a71e-bb5c848e9996.json",
+          "bytes": 44614,
+          "sha256": "19917d40bd6c55b8bb20ed3abbe8680ddc2476408e686827eb43d0127c0ebfa5"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_cd869bc4-614b-4e17-a67a-bca5f0eacc4a.json",
+          "bytes": 22149,
+          "sha256": "db7c4071b1122ee585bd0d61f3fe0bbd2d020c531bc8e98d47b596b83805827f"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_ce606df3-f1be-4b77-b472-5b9ae0b189c0.json",
+          "bytes": 30220,
+          "sha256": "ee0de5157989b505f5f984efee0e1082ab06b3a9ec15ab53712bcaff0b402128"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_d069f58e-dcca-417f-9472-0d5b34636de7.json",
+          "bytes": 30455,
+          "sha256": "289404e181700ce1a6c40781aecb1b9ce8edb4947f8bca1da9f1884b8234ea87"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_d514d67b-f720-4d2c-a33a-6d07f513cb89.json",
+          "bytes": 29310,
+          "sha256": "e98eb2e3cd84ff199c3115f3ad345c3d6b784b4c37ceba1c79de0e5f52531e25"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_d9fa083e-54d8-4165-99f8-42895b016aa0.json",
+          "bytes": 32554,
+          "sha256": "82d47d22f819e61c3a0d135db5727b92a05ca357f4ba27dab5f3945f8585485a"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_dca5b8f7-f248-4eb8-af78-a1262e0e4694.json",
+          "bytes": 30559,
+          "sha256": "01181f4b327f340518c77e83c1888f03f62bbed94022bca61b215ea5e9c37047"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_dd79a33c-b5c3-466a-bfd7-c88ad3194f80.json",
+          "bytes": 19596,
+          "sha256": "556e87bdf8da8eb30597813ca9d1376cb99a2df0d6f8a9353af4283f61257eb1"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_de4ee21a-bea6-4294-a13e-11c6ec171e74.json",
+          "bytes": 42153,
+          "sha256": "16561c7d740bbebe680b16228fed0bab37014a8cec54e5814ff77d7e469f3a93"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_de92188f-743e-469c-9667-cff2db9c42ed.json",
+          "bytes": 40661,
+          "sha256": "077758f20d6c62cd90a6de2c6f72931dae39125a1e8fda8a33def683e2023222"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_e516c4f9-44a6-4383-b028-554da65b72d2.json",
+          "bytes": 20897,
+          "sha256": "a0abe6e66ceb4352a56023c738a090e66bbcb1627e8d9c73c3789d6118607a1d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_e8abe935-42be-42b6-acbe-ce1ffec1c93e.json",
+          "bytes": 23984,
+          "sha256": "8801b11d8bf251c20cb2a600753cdb3a3d0803516d7172c373251ce2d24aa7cd"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_eb935e91-47b2-43a0-99fc-e13f046589b7.json",
+          "bytes": 19097,
+          "sha256": "1f61ff361f793f114b013e74d96fe8cb685b346d7419bae45fe2cf7c8485e336"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_ecc05e43-0738-413a-994f-665974111732.json",
+          "bytes": 31417,
+          "sha256": "d30fe46e59d80d697f139c1a0532298b7af2d07dc4c987195e544ac6933ecfd6"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_f1ef4ebf-cb4a-4921-b4e4-875c7e1da24d.json",
+          "bytes": 34854,
+          "sha256": "6e053d6f876b911246aa36b96858b3caa8c111a71938945fb950079ed1cf1440"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_deepseek-reasoner_fc67c3f4-2d68-4fb1-91e2-664528ca78cd.json",
+          "bytes": 28901,
+          "sha256": "706b7f289643a2b7df4d601d298c098038c09a2a769e6bde792c1c659d2d683c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_05bb39c2-3ea6-46f3-89ad-1e057a5e935a.json",
+          "bytes": 27767,
+          "sha256": "94c6aaa4fab5d275f82255d4b3fb61b02c20fa189475287a7455e65fbf0e3abd"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_0689c94c-ba7c-4af7-837c-130cb8ffcb0c.json",
+          "bytes": 23043,
+          "sha256": "81b73b73155aea0a03a7a8ed6821a7aad7414fa430261c142d2049972cf0e22f"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_09ccaf41-289b-4dad-a3cb-1a12722b2789.json",
+          "bytes": 21743,
+          "sha256": "234a05197b07579eb79a7b4ede162dab293f788b34c0ba80d3a4d1cd4af65869"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_0a380332-d969-4571-8fa8-ee457628b5d3.json",
+          "bytes": 25081,
+          "sha256": "08f91eab57de749b7f0652ddbea5b1c4a43bd48e9ec06b6923be89dcf594d7dd"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_0e6ddf61-0ca7-4ecc-aafb-153a5b85ce61.json",
+          "bytes": 21697,
+          "sha256": "b704e332b9c778f93c21cde8ed2bfcd769bafa67a33840e10dfedadc91f1fa18"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_12431276-645a-4ce4-acf3-3cd86bb05516.json",
+          "bytes": 29614,
+          "sha256": "3c1c93af20f9aa38e838c24217691f63a44508fc0fba6a988d26000cdbca24d5"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_14e95dea-b4a6-4421-befa-931bd91e6444.json",
+          "bytes": 42820,
+          "sha256": "c0ad7ad2023b6098f2d866175adfc5619683889b118b03c7a2e3679230e5ff38"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_1a7f345d-d9fa-41a3-bd17-62d7028324cd.json",
+          "bytes": 36993,
+          "sha256": "2e9b73dc4c7811d32eadfc623a22486bbf1d59d40db19c2029d4731088814817"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_1c46a08e-785e-40b7-80af-5b9e49bb0b48.json",
+          "bytes": 28155,
+          "sha256": "3613591456cc495136fe3a19930a1deadc18fe9744b0defb9eddd6bc4b268fb3"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_1f63bf29-4d06-4b5a-96f1-1387b25b8e21.json",
+          "bytes": 35422,
+          "sha256": "c7ea1f07579a5077a7db2a9e12c6b70822aa9d3f4193cff0e9409b10f6b81711"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_1f9a6c6e-9ec6-46c7-88d9-d799f7fed6f3.json",
+          "bytes": 22377,
+          "sha256": "4c5cad1cf908af320694104a3158abf8e35ffc536f0ccf5f60a0ec2632ab1ac2"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_2113ed11-6102-4414-b97f-ff2c49ef3547.json",
+          "bytes": 27016,
+          "sha256": "51b7e1b06ec7fa4247c0902426612d298676dfb1726849b047ae405e064ea5e4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_28a1bd39-5d91-4087-be41-d0ff194eb0e2.json",
+          "bytes": 26371,
+          "sha256": "cd7e7c7b6d41415cb86cf66926521d612f242c859f2156af4c48e1b4e1187099"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_29051f0d-984c-4a2f-b43e-2821f35c29d1.json",
+          "bytes": 24675,
+          "sha256": "5b7cf2fddcaa9d2b52d5e9e9095c352d1c916d85994c8798511694cab08fe43f"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_2ab60426-d6f4-4144-a2d4-67d7f418e6d4.json",
+          "bytes": 27024,
+          "sha256": "f032cde34983858b6d01a8051bfd77ea718bcbb84e2f9b59581f23a908ae9cd8"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_2cd663d7-5376-4117-ab2d-9cca6e2ca612.json",
+          "bytes": 38591,
+          "sha256": "7dc6e6e77171a560802b25ad8c0328f79640d2776726b81184683c7ed7aab794"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_32069465-e7ca-4e75-8421-15876dc176bc.json",
+          "bytes": 28131,
+          "sha256": "c102c61771113d99e6ca12ec99a6fa1eb212c6de44ea404b82e596a77ff5b0b4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_33551132-6bfd-4aa5-9227-560a60b0479d.json",
+          "bytes": 27403,
+          "sha256": "0d854e3e85658f27dae8ce399124e6439ac758106867dc311a44ef4d99cd9203"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_3d836ad5-e00a-46f0-a48d-96a137e13bf6.json",
+          "bytes": 35717,
+          "sha256": "80d2f22571ec50807e398858daa38bfe7f0653dec6043e40dcff09dfcc0c47e3"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_42fa9fab-b296-442a-be2c-b29033a1e77c.json",
+          "bytes": 24044,
+          "sha256": "b26a8ee94ea91948ed39d741f99c7da5d67aacdc7bc5efa4cbd9e216de5564bb"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_4585f035-08a5-4112-a615-17b4d0a08974.json",
+          "bytes": 38298,
+          "sha256": "89e39d992df709703d9f4642ba29698363f594f5a1fc791d839a0facec50b300"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_4b7793ca-4a6e-412a-9a0e-379b5eaf14a8.json",
+          "bytes": 28151,
+          "sha256": "073abe56cd01b75ebb502a94a70bd84ed99c711cacebc4f10080cceb2bc427e5"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_4e25e836-e8f0-4698-aa7f-f8fcbebccc6b.json",
+          "bytes": 27493,
+          "sha256": "8711ed6ef401069f480db00d9afa57c3ecaf965123fbdfe2c46b3be38a02aae7"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_500e80c9-9f1d-45a4-937c-1d56d2b734c0.json",
+          "bytes": 35250,
+          "sha256": "bee0fb0f0b7688e5d7265b29110d8c3b5d2ef9ad08813c6634ef514c0c9151a8"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_5609b557-9d16-4684-957c-1997f05de9be.json",
+          "bytes": 27464,
+          "sha256": "be4747bb1291ebd3a73924a810e8b31310eb19bfa87d4b212e382768199bb28d"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_58d87eec-2537-4538-9a66-d632165e543a.json",
+          "bytes": 23106,
+          "sha256": "26b0cb92bdf78f0722884d992b03e0ad45bdafdc3df475d8e0113a44fc9bc3f0"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_598b52eb-62b2-4049-a930-0f793a9e6363.json",
+          "bytes": 40691,
+          "sha256": "d728ed93eeaca8ab7cfb57d394cf655691f40229f757f9d184c0170fdde765f4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_5a3a7858-f5d7-4aca-8a2b-b8e2187b6ed7.json",
+          "bytes": 29962,
+          "sha256": "6ef10d28c7095f7e3ac12ed5393800d84623c98e17a35ca8e9018c8bd7659a6c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_66e829ea-edab-4aab-b9e7-97768f66ccbb.json",
+          "bytes": 23291,
+          "sha256": "ab61d4daa42b7f89aba74631347f886aa63b6f318cd7ac49d3ae5f4833b2a73b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_6a5b5e41-19b7-4fd1-890e-3a7abe2ba9e7.json",
+          "bytes": 30789,
+          "sha256": "ba12cc54ea676646e115bc121ad1443d6bc34b74153847fa98d9e8c1e46a55e9"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_6c8923ed-91b4-4531-927d-5ef0cf94fc4f.json",
+          "bytes": 28413,
+          "sha256": "8a07d6b1a6518d465c7262370580b43bcc8eaa9e66a002bfffb2e006cc77b5ff"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_6f9b80bf-11a8-4254-9545-6983a08fb987.json",
+          "bytes": 30287,
+          "sha256": "cba16b0579a7bd54e256fef45b57a12eeef9b2838c70663fc5f83c699830bb97"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_6fa50ed0-0d7c-47a5-9887-03a5220d2757.json",
+          "bytes": 28075,
+          "sha256": "4c029f8d23499c4b8cf8d8ab3f5f10c021be53a4569ed8621102f2c93f7f0272"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_730d130b-9f8e-491d-bf6c-cdb0530b1f3d.json",
+          "bytes": 23167,
+          "sha256": "cfbc93eb28d2da9c2062e9d0095f9613250a0ed96417a35eaafab4be42e2f75c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_76df7756-7940-42fd-accf-cfaee1765817.json",
+          "bytes": 32064,
+          "sha256": "fe2405233117be365117679efa7c42654955ad08438acb4a79342feffea77fd5"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_786967cd-17ee-45e3-8ad8-8c8338ebc4b1.json",
+          "bytes": 42897,
+          "sha256": "8514778b5791359c7a9ddc9268ac307be6d479d1bbcdda32da3005a73cc24351"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_7c406d0c-8cbc-40fd-8007-0a687bd8fb2d.json",
+          "bytes": 40525,
+          "sha256": "0fb24c189191c833e80d22b2dc65c49b1b953463f2c4f881deee353a664e7a68"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_827d86b9-9770-4855-85a3-65c5b18c825f.json",
+          "bytes": 27899,
+          "sha256": "4059d4cfd95ee7d43aa535f9e57228000a25291e3aa35ffde7f2e116c55c0486"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_83750e7a-0116-43d0-a4fe-3f558b99379e.json",
+          "bytes": 23773,
+          "sha256": "decc959a87104ecbc97408fa77d1be4615d901ef22e178c969cbc9fc670a9648"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_83c19a5e-ade9-4368-a949-09c39c3fd598.json",
+          "bytes": 39549,
+          "sha256": "39de162dfc9f8793325c5710f8b4c190aca78d6395200835a706f023ea689417"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_8f4a9b83-05fb-4309-8ec9-489a6d6cb247.json",
+          "bytes": 30532,
+          "sha256": "f8b8c098ac566978caa5670c938bdbdfd2d0851f2a37f81ce1fc2cd300251469"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_8f861116-88f8-44b9-a0a3-67c0f9410038.json",
+          "bytes": 28662,
+          "sha256": "c2a8455d9dc7b50b5467a04a2ee502bb7b964e8de6d82beeb9be612390a9c031"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_97342164-7ecb-405d-b5a6-39f9d722b13d.json",
+          "bytes": 29436,
+          "sha256": "2b70c34f157d5640f4a9f0d529a8ddc6bea7cb176151af8382241fc1fc0341d4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_99e140da-c012-4b20-a713-44c686f4546d.json",
+          "bytes": 26573,
+          "sha256": "4e36162ebe69d26f0b0e927d0fe15cbfc60fb2590ba282c21d7b4f7c011da789"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_9a55695f-97a4-4702-b1c3-4074158cdd9f.json",
+          "bytes": 33796,
+          "sha256": "2c93f50037771f81af9c913bf5dcdb0398e56f807bbc37cdaeae6ed47580aee1"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_a3478d8b-0946-42d0-8049-cab189442857.json",
+          "bytes": 29934,
+          "sha256": "a8f1c70ececf5810df74ec66a2f073d8125c27f0f825c4710be3ad28d3f6684c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_a3a8c58c-3e67-4aa6-aed4-17f4b7dd82be.json",
+          "bytes": 23784,
+          "sha256": "c8f4dd562aa5ce35386ee38fac5ef75aec79f6968d4b33479c36956d6751cb3a"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_a3c17b28-b14e-4b9e-8291-d131d22899de.json",
+          "bytes": 28456,
+          "sha256": "04647ffeae38b71723751e36fb7e051cb5bda24e66241a71c2647655a977b8a0"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_a8fc7388-43da-4388-b2d5-77f0c6fdb014.json",
+          "bytes": 32771,
+          "sha256": "d3c7379616ee66f0fa3f28b3de25173ae67a4c111a285dc91a97c415ee0d3c3b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_af2ae61c-6251-495a-943d-cd3dd9ec3a3d.json",
+          "bytes": 35908,
+          "sha256": "b62a5596d60413aa7295f7a7f934885854d33b117795848c5e0b6f954aa561c8"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_b011d4d7-879e-4f3f-a628-6f237a1bee8a.json",
+          "bytes": 36566,
+          "sha256": "3e8a4e577dd95645741f330f4b306ee8c7122d1cef587e802dda8b6357979a64"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_b6996ac3-f4bb-4e7d-a2d5-8432ca9fc4ff.json",
+          "bytes": 39400,
+          "sha256": "326d3fc5426659a59256b73e14d9d8a4d0e28a9a55702171cac7d7b84901ba54"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_ba21e203-6b2d-479e-80d9-1a3032492738.json",
+          "bytes": 32897,
+          "sha256": "abd6b388b4381de0058373a38f1edc6a33685d707c3c586f88249d19d7b2f730"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_bc7009b5-372c-4ff1-9072-3116871f5ace.json",
+          "bytes": 21328,
+          "sha256": "e8589e97e558f0d6775dfb72f557a8d64fe0d57a5ce3ec1267bfa111afe4aa1b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_bf0d63d1-788e-4de7-9e3d-bae55934b70b.json",
+          "bytes": 31409,
+          "sha256": "458757cb9fbf082a52d89991fe674fe1ac3f56cd676d38407a1b741c7fc36dad"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_c192036b-1318-44df-9abf-b3dd5128a2d7.json",
+          "bytes": 35020,
+          "sha256": "c0ba43ca7a5f33d81ea9de71576efa1fef4f5cad272e30f588e914d2c4d7ccaf"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_c3f37b99-8c5d-4567-b0e2-e02e1f5fddae.json",
+          "bytes": 31808,
+          "sha256": "8fae7e725d1eea55189986fe60655aebdfdf875eda3c27ffaa42675b498e49d6"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_cc302574-abf2-40d0-86ef-1b5b87b9e8d3.json",
+          "bytes": 34421,
+          "sha256": "f9668fb213b03dc36c7456932be7ba5d015ddef6a9495adc664aa7f87840d567"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_cd17388a-7627-42e0-a6f9-e4661c1f2d29.json",
+          "bytes": 28782,
+          "sha256": "ea3a2ba70c8ed0592cb8b88740d8677e65b2f1562c953524cc5fcd842c626544"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_cf48796c-51a2-4be4-b427-c82d9a344106.json",
+          "bytes": 38962,
+          "sha256": "8edd2a13e73f360fe529ff7764ecb7f65dbc60820fddeffc8ca382c0d3023690"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_d6b22ac2-079f-4b5a-b1b4-4ddf6c20302a.json",
+          "bytes": 27736,
+          "sha256": "1c59ad492614f540487631c27c05fc74a8b1590e533db438ad801821ab78a6f7"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_d92cb827-9548-4f1a-a58a-c2cf4d12558b.json",
+          "bytes": 21916,
+          "sha256": "59527310b05acfb9a109fff846068d864fc5a05d8f74a3c0de6bd79d98ed9161"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_dc62f645-fa10-48c4-bbdb-1a6f63bb15d8.json",
+          "bytes": 41567,
+          "sha256": "e2b72ea86a4b575ce85cf3b1efe91970801056bfcb3e94915381b7a6e12327d8"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_e374c4a1-644b-4fa2-89f9-5a7b7702cf5b.json",
+          "bytes": 32169,
+          "sha256": "f8f59cf188f377266b7778e874087a0bca5316047d333c1da7bea29ad1a2b951"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_e63c979d-bba6-499b-a377-fdf49d17fb23.json",
+          "bytes": 23276,
+          "sha256": "c7a26a384aa5ae5ee132cafeb4c87df0d012b60d0082f2de6fa6b296846a8f71"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_e698f8de-0f49-4c2e-9445-7567a4558626.json",
+          "bytes": 28358,
+          "sha256": "64cfe1658e80ca0a8dd26a8d2621755fd8d6d48e2b1843fe30ecf918ac0f7337"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_e8770864-f461-4281-8484-5a48e1de43a5.json",
+          "bytes": 34631,
+          "sha256": "c2cfb303b3147aaaad2ebd4682e72eff36bb4766693c75bb6d8739947f72a7ac"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_e8f6a10f-9124-4290-8451-534917ca18e8.json",
+          "bytes": 27261,
+          "sha256": "807f4cf4baaa2c7594702dc07a97c996237980cb59e2f75f14421fbe31139a3b"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_ea7eccd1-5704-410f-960e-9fc75c1677a7.json",
+          "bytes": 51254,
+          "sha256": "a8b1484d9d5a5ec0135fae6d75b2d1f5d81ed771b565ffff837975f5199fe43c"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_ec69ace6-3bba-46a5-bb2d-643d25b71cf3.json",
+          "bytes": 28304,
+          "sha256": "cb4e912f0c3c6e9ec530b964a1637f8916b5a48c0360ba13f5c88c83ec022ab7"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_ed655070-01f8-4653-a3a0-591c7a0914ff.json",
+          "bytes": 36049,
+          "sha256": "2193e5d1d9560d9378d0ce8a0e5efbd486dec159ffc80c96ebae655d4725eeaf"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_efadfc83-dd38-4dcc-a5c3-dfe07e0ea8a4.json",
+          "bytes": 27156,
+          "sha256": "5be173b8f0ca12032905aa5466fee15eec8a22dfb5c1a98dd8d6cd99d90edc6f"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_efe7314b-977f-4d50-a0c3-9fe59639f8af.json",
+          "bytes": 25051,
+          "sha256": "8ffce5834af4ecdb40f748e68fcf2b7ae6b45aa6fc6652d2f8dbebf122f961ba"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_f3362419-7ab9-4264-ac10-47c609c3f4d9.json",
+          "bytes": 25754,
+          "sha256": "4a69dbe264dd61012c3d58e0df135def4d915d5eeb2ca065a2024a3df18ff218"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_fc51b4d5-d220-49d9-a376-78ca0dfd34a7.json",
+          "bytes": 37311,
+          "sha256": "323663a4c8dcd19c7c2c9bd6ab011a106870cb91fc394c9ae31276b7349c79e4"
+        },
+        {
+          "path": "data/trajerrbench/en/tau2bench/retail_failed_gpt-5_fd3b1013-6f3a-459e-a7fe-c9fe20725f12.json",
+          "bytes": 29322,
+          "sha256": "e4654c1ccb5652ac9b0114e248c9666ab4c8431d8f951cd281ca2cbbb91bf6c4"
         }
       ]
     }

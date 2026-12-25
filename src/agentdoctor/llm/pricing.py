@@ -31,6 +31,15 @@ class NoPriceForDate(KeyError):
     """Raised when a model has prices, but none effective on the requested date."""
 
 
+class MissingPromptLength(KeyError):
+    """Raised when a prompt-length-tiered model is costed without a per-request prompt length.
+
+    Loud on purpose (DEC-099): `claude-haiku-5-5` costs five times as much above 100,000 input
+    tokens, so defaulting an unknown prompt to the cheap tier would hand a budget guard a figure
+    that is wrong by a factor of five in the one direction that lets money be spent.
+    """
+
+
 class NoBatchPrice(KeyError):
     """Raised when a batch call is costed against a model that has no batch price on file.
 
@@ -46,6 +55,11 @@ class Price:
 
     `input_batch_per_1m` / `output_batch_per_1m` are the Message Batches API prices (DEC-064).
     They are `None` for providers that have no batch endpoint.
+
+    `long_context_threshold` and the four `*_long_per_1m` fields carry a **prompt-length tier**
+    (DEC-099): `claude-haiku-5-5` charges five times as much, on the input *and* the output side,
+    for a request whose prompt exceeds 100,000 input tokens. They are `None` for every other model
+    in the file, in which case `per_1m` behaves exactly as it did before the field existed.
     """
 
     model: str
@@ -54,20 +68,70 @@ class Price:
     output_per_1m: float
     input_batch_per_1m: float | None = None
     output_batch_per_1m: float | None = None
+    long_context_threshold: int | None = None
+    input_long_per_1m: float | None = None
+    output_long_per_1m: float | None = None
+    input_batch_long_per_1m: float | None = None
+    output_batch_long_per_1m: float | None = None
     source: str = ""
     checked: str = ""
     note: str = ""
 
-    def per_1m(self, *, batch: bool) -> tuple[float, float]:
-        """(input, output) price per 1M tokens for the transport actually used."""
+    @property
+    def is_tiered(self) -> bool:
+        """True when this price depends on how long the request's own prompt is."""
+        return self.long_context_threshold is not None
+
+    def is_long_prompt(self, prompt_tokens: int | None) -> bool:
+        """Whether `prompt_tokens` puts one request in the long-context tier.
+
+        `None` means the caller did not say, which for a tiered model is an error rather than a
+        default: silently costing an unknown prompt at the cheap tier is how a five-fold
+        underestimate reaches a budget guard.
+        """
+        if not self.is_tiered:
+            return False
+        if prompt_tokens is None:
+            raise MissingPromptLength(
+                f"{self.model!r} is priced by prompt length (threshold "
+                f"{self.long_context_threshold} input tokens) but no per-request prompt length "
+                "was supplied; pass `prompt_tokens=` rather than costing it at the cheap tier"
+            )
+        return prompt_tokens > int(self.long_context_threshold or 0)
+
+    def per_1m(self, *, batch: bool, prompt_tokens: int | None = None) -> tuple[float, float]:
+        """(input, output) price per 1M tokens for the transport and prompt length actually used.
+
+        `prompt_tokens` is **one request's** input-token count, never a batch total. Passing the
+        aggregate would push any multi-call projection over a 100,000-token threshold that no
+        single call comes close to.
+        """
+        long = self.is_long_prompt(prompt_tokens)
         if not batch:
+            if long:
+                return self._require_long(self.input_long_per_1m, self.output_long_per_1m, "")
             return self.input_per_1m, self.output_per_1m
+        if long:
+            return self._require_long(
+                self.input_batch_long_per_1m, self.output_batch_long_per_1m, "batch_"
+            )
         if self.input_batch_per_1m is None or self.output_batch_per_1m is None:
             raise NoBatchPrice(
                 f"{self.model!r} has no batch price effective {self.effective_from}; add "
                 "`input_batch` / `output_batch` to configs/pricing.yaml rather than guessing"
             )
         return self.input_batch_per_1m, self.output_batch_per_1m
+
+    def _require_long(
+        self, input_price: float | None, output_price: float | None, infix: str
+    ) -> tuple[float, float]:
+        if input_price is None or output_price is None:
+            raise NoBatchPrice(
+                f"{self.model!r} declares a long-context threshold but no "
+                f"`input_{infix}long` / `output_{infix}long` price effective "
+                f"{self.effective_from}; add them to configs/pricing.yaml rather than guessing"
+            )
+        return input_price, output_price
 
 
 @dataclass(frozen=True)
@@ -116,6 +180,27 @@ def load_pricing(path: Path | None = None) -> dict[str, list[Price]]:
                 ),
                 output_batch_per_1m=(
                     None if item.get("output_batch") is None else float(item["output_batch"])
+                ),
+                long_context_threshold=(
+                    None
+                    if item.get("long_context_threshold_input_tokens") is None
+                    else int(item["long_context_threshold_input_tokens"])
+                ),
+                input_long_per_1m=(
+                    None if item.get("input_long") is None else float(item["input_long"])
+                ),
+                output_long_per_1m=(
+                    None if item.get("output_long") is None else float(item["output_long"])
+                ),
+                input_batch_long_per_1m=(
+                    None
+                    if item.get("input_batch_long") is None
+                    else float(item["input_batch_long"])
+                ),
+                output_batch_long_per_1m=(
+                    None
+                    if item.get("output_batch_long") is None
+                    else float(item["output_batch_long"])
                 ),
                 source=str(item.get("source", "")),
                 checked=str(item.get("checked", "")),
@@ -205,14 +290,22 @@ def cost_of(
     free_tier: bool = False,
     batch: bool = False,
     path: Path | None = None,
+    prompt_tokens: int | None = None,
 ) -> Cost:
     """Cost one call. Thinking tokens are billed as output tokens (06 §1).
 
     `batch=True` costs the call at the Message Batches API price (DEC-064), which is what the
     ledger reports for every item that came back through a batch.
+
+    `prompt_tokens` is the length of **one request's** prompt, used only to pick a prompt-length
+    tier (DEC-099). It defaults to `input_tokens`, which is correct for a single call and wrong for
+    an aggregate - `project_cost` therefore passes the per-call figure explicitly.
     """
     price = price_for(model, on, path=path)
-    input_per_1m, output_per_1m = price.per_1m(batch=batch)
+    input_per_1m, output_per_1m = price.per_1m(
+        batch=batch,
+        prompt_tokens=input_tokens if prompt_tokens is None else prompt_tokens,
+    )
     billable_output = max(0, output_tokens) + max(0, thinking_tokens)
     input_usd = max(0, input_tokens) / PER_TOKENS * input_per_1m
     output_usd = billable_output / PER_TOKENS * output_per_1m
@@ -239,7 +332,12 @@ def project_cost(
     batch: bool = False,
     path: Path | None = None,
 ) -> Cost:
-    """Project a whole batch, for `--dry-run` and the task-8 plan projection."""
+    """Project a whole batch, for `--dry-run` and the task-8 plan projection.
+
+    The prompt-length tier is decided from `input_tokens_per_call`, not from the aggregate: a
+    400-call projection at 6,000 tokens a call is 2.4M input tokens in total and **not** a
+    long-context request, and costing it as one would overstate `claude-haiku-5-5` five-fold.
+    """
     return cost_of(
         model,
         input_tokens=round(n_calls * input_tokens_per_call),
@@ -249,4 +347,5 @@ def project_cost(
         free_tier=free_tier,
         batch=batch,
         path=path,
+        prompt_tokens=round(input_tokens_per_call),
     )

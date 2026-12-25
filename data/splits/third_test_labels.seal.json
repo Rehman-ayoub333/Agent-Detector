@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "decision": "DEC-099",
+  "sealed_at": "2026-12-25T08:41:39Z",
+  "sealed_path": "data/exports/sealed/third_test_labels.json",
+  "n_run_ids": 280,
+  "sha256": "40a2304001ba528cf8d3429f835965fc1641a46a3e84662d2ee77187bacdc6b5",
+  "bytes": 17682,
+  "note": "The labels themselves are NOT in this file and NOT in the repository. This is the hash of the sealed file, committed before any test-set metric existed, so that the file opened later can be shown to be the file sealed here."
+}

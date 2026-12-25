@@ -15,9 +15,26 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 #: no human verification, so a run carrying this source may train a scorer and may **never** score
 #: one. Adding the value changes nothing frozen - `configs/frozen.yaml` covers prompts and settings,
 #: not this module - and no stored run changes, because no stored run has this source.
-Source = Literal["who_when", "who_when_pro", "researchdesk", "aftraj"]
+#: `trajerrbench` is the third dataset (DEC-099): one agent with tools and a simulated user, so a
+#: run from this source always has `label.agent is None` and is never multi-agent by DEC-021's
+#: definition. Adding the value changes nothing frozen - `configs/frozen.yaml` covers prompts and
+#: settings, not this module - and no stored run changes, because no stored run has this source.
+Source = Literal["who_when", "who_when_pro", "researchdesk", "aftraj", "trajerrbench"]
 StepKind = Literal["message", "tool_call", "tool_result"]
-Split = Literal["train", "val", "test", "routerfit", "promptdev", "testA", "excluded"]
+#: `third_cal` / `third_test` are DEC-099's two splits of the third dataset. They are deliberately
+#: NOT called `routerfit` / `testA`: those names carry frozen Who&When results, and a query written
+#: against one of them must never silently pick up 400 rows from another dataset.
+Split = Literal[
+    "train",
+    "val",
+    "test",
+    "routerfit",
+    "promptdev",
+    "testA",
+    "excluded",
+    "third_cal",
+    "third_test",
+]
 
 Family = Literal[
     "perception",

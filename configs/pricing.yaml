@@ -63,6 +63,55 @@ models:
           is used as the effective-from date. Thinking tokens are reported inside
           `usage.output_tokens`, so they are already on the output side here.
 
+  # --- the third-dataset models (DEC-099) ----------------------------------------------------
+  # Re-checked against the official pricing page on 25 Dec 2026, which is also the day the first
+  # call under these prices was made. `claude-sonnet-5-5` above was re-confirmed unchanged on the
+  # same page on the same day ($2 / $10 standard, $1 / $5 batch), so DEC-064's entry needs no
+  # amendment and no stored cost changes.
+  claude-haiku-5-5:
+    provider: anthropic
+    prices:
+      - effective_from: 2026-10-07
+        input: 0.10
+        output: 0.50
+        input_batch: 0.05
+        output_batch: 0.25
+        long_context_threshold_input_tokens: 100000
+        input_long: 0.50
+        output_long: 2.50
+        input_batch_long: 0.25
+        output_batch_long: 1.25
+        source: https://platform.claude.com/docs/en/about-claude/pricing
+        checked: 2026-12-25
+        note: >-
+          DEC-099's second comparison arm. **The only model in this file priced by PROMPT LENGTH:**
+          a request whose prompt exceeds 100,000 input tokens pays the `*_long` prices for that
+          request's whole input *and* output, and each request is priced on its own. Our prompts are
+          capped at 7,500 metered tokens (DEC-065) so every call lands in the cheap tier, but the
+          tier is **computed from the request's own input tokens** rather than assumed - see
+          `Price.per_1m`, which is given the per-CALL prompt length, never the batch total.
+          `effective_from` is the model's published availability date; the prices were read on
+          25 Dec 2026 and the page states no earlier revision.
+
+  claude-opus-5-6:
+    provider: anthropic
+    prices:
+      - effective_from: 2026-12-21
+        input: 4.00
+        output: 20.00
+        input_batch: 2.00
+        output_batch: 10.00
+        source: https://platform.claude.com/docs/en/about-claude/pricing
+        checked: 2026-12-25
+        note: >-
+          DEC-099's side comparison, calibration set only. Thinking on this model is **adaptive and
+          always on** - `thinking: {type: "disabled"}` is rejected - and thinking tokens are billed
+          inside `usage.output_tokens`, so they are already on the output side here. That is the
+          whole reason DEC-099 caps this group separately: the output side is not bounded by our
+          schema the way the other arms' is. `effective_from` is the earliest date the published
+          retirement commitment implies the model existed by; nothing before 25 Dec 2026 is costed
+          against it, so the exact date cannot change a stored number.
+
   # --- retired roles, kept so historical ledger rows still cost correctly -------------------
   # Gemini is dropped from every active role by DEC-064; these entries are no longer reachable
   # from `configs/models.yaml` (the models are `forbidden`), but M1's pilot rows reference them
