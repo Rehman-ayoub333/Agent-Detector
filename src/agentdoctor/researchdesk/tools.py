@@ -110,14 +110,36 @@ def search_paragraphs(corpus: Corpus, query: str, top_k: int = SEARCH_TOP_K) -> 
     return "\n".join(lines) if lines else "no paragraphs matched"
 
 
+#: What a search and a read say when they found nothing. **Named rather than inlined** because
+#: `returned_evidence` has to recognise them, and a gate that matched a string typed out a second
+#: time would silently stop working the day one of these is reworded.
+NO_SEARCH_MATCH = "no paragraphs matched"
+NO_SUCH_PARAGRAPH = "no paragraph titled"
+
+
 def read_paragraph(corpus: Corpus, title: str) -> str:
     paragraph = corpus.by_title(title)
     if paragraph is None:
         #: Deliberately NOT the word "error": 03 §3.5's admissibility check 1 forbids an injected
         #: step from adding failure markers, and a clean step that volunteers one would make the
         #: comparison uneven. A miss reads as an ordinary empty result.
-        return f"no paragraph titled {title!r} is available"
+        return f"{NO_SUCH_PARAGRAPH} {title!r} is available"
     return f"[{paragraph.title}] {paragraph.text}"
+
+
+def returned_evidence(name: str, result: str) -> bool:
+    """Did this tool result actually put a paragraph in front of the agent?
+
+    The evidence gate in `app.py` turns on this and nothing else. Two results do **not** count:
+    a search that matched no paragraph and a read of a title that does not exist — in both cases
+    the agent has asked but has still seen nothing. `calculator` never counts: arithmetic over
+    numbers the agent supplied itself is not a look-up.
+    """
+    if name == "search_paragraphs":
+        return result.strip() != NO_SEARCH_MATCH
+    if name == "read_paragraph":
+        return not result.strip().startswith(NO_SUCH_PARAGRAPH)
+    return False
 
 
 class CalculatorRefused(ValueError):

@@ -18,12 +18,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Protocol
 
 from agentdoctor.researchdesk.answers import is_correct, normalise
-from agentdoctor.researchdesk.tools import Corpus, call_tool
+from agentdoctor.researchdesk.tools import Corpus, call_tool, returned_evidence
 from agentdoctor.researchdesk.trace import (
     MAX_STEPS,
     PLANNER,
@@ -153,7 +154,13 @@ def _planner_prompt(question: str) -> str:
     )
 
 
-def _researcher_prompt(question: str, plan: str, history: Iterable[str]) -> str:
+def _researcher_prompt(
+    question: str,
+    plan: str,
+    history: Iterable[str],
+    corpus: Corpus,
+    nudge: str | None = None,
+) -> str:
     """The Researcher's turn. **Every word that primes native tool-calling has been removed.**
 
     The first pilot logged **618 provider 400s against 493 successful calls** - more failures than
@@ -163,18 +170,36 @@ def _researcher_prompt(question: str, plan: str, history: Iterable[str]) -> str:
     **no longer says "do not call a function"**, because naming the behaviour is how the earlier
     version kept suggesting it. The four line forms are now one uniform shape, so there is no
     obvious gap for the model to fill with a format of its own.
+
+    **The ten titles are listed, and that is a bug fix rather than a flourish.** `READ:` needs the
+    *exact* title of a paragraph, and across the 120 runs of the 24 Dec pilot it was used **zero**
+    times (`reports/researchdesk_search_audit.md`): the prompt asked for a title the model had
+    never been shown and gave it no way of discovering one. The list makes the second tool
+    reachable; it also tells the model, before it answers anything, that ten specific documents
+    exist. **It does not say which are gold** — `Corpus.gold` is for the injector only.
+
+    `nudge` is appended when the previous reply was refused. It goes in the prompt rather than in
+    `history`, because `history` is the record of what the *agents* did and a refused reply is not
+    a step (see `RejectedReply`). It also makes the retry a different prompt, so the cache returns
+    a fresh answer instead of the refused one.
     """
     seen = "\n".join(history) or "(nothing yet)"
+    titles = "\n".join(f"  {i + 1}. {p.title}" for i, p in enumerate(corpus.paragraphs))
     return (
-        f"You are the {RESEARCHER}. Work only from the ten paragraphs stored in this document; "
+        f"You are the {RESEARCHER}. Work only from the paragraphs stored in this document; "
         "there is no internet and nothing outside them.\n"
+        "These are the paragraphs, by title:\n"
+        f"{titles}\n"
         "Reply with exactly ONE line of plain text, starting with one of these four words:\n"
         "  SEARCH: <words to look for in the paragraphs>\n"
-        "  READ: <the exact title of one paragraph>\n"
+        "  READ: <one title, copied exactly from the list above>\n"
         "  CALC: <an arithmetic expression>\n"
-        f"  FOUND: <one sentence of evidence for the {VERIFIER}>\n"
+        f"  FOUND: [<the title the evidence came from>] <one sentence for the {VERIFIER}>\n"
+        "You may only say FOUND: after a SEARCH: or a READ: has returned a paragraph. Answering "
+        "from your own knowledge of the subject is not an answer to this question.\n"
         "One line. No second line, no formatting, no JSON.\n"
         f"Question: {question}\nPlan:\n{plan}\nFound so far:\n{seen}"
+        + (f"\n{nudge}" if nudge else "")
     )
 
 
@@ -199,6 +224,51 @@ def _verifier_prompt(question: str, findings: str) -> str:
 TECHNICAL_FAILURE_MARKER = "<<TECHNICAL_FAILURE"
 
 
+#: How many refused Researcher replies a run tolerates before it is abandoned. **Two re-asks, then
+#: `NO-EVIDENCE`.** A third would turn one stubborn run into three paid calls for nothing, and a
+#: run that has been told twice what the required shape is and still will not produce it is a
+#: result rather than a transient.
+MAX_FOUND_REJECTIONS = 2
+
+#: `FOUND: [Some Title] the sentence`. The title is captured so the run records **which paragraph
+#: the Researcher said it used**; it is never checked against the gold set, because requiring the
+#: *right* paragraph would make the app refuse to be wrong, and a pilot whose failures have been
+#: engineered out measures nothing.
+_FOUND_WITH_TITLE = re.compile(r"^FOUND:\s*\[\s*(?P<title>[^\]]+?)\s*\]\s*(?P<evidence>.*)$", re.I)
+
+#: Why a reply was sent back, and what the Researcher was told. Two reasons only, checked in this
+#: order: a reply cannot be short of a citation if it has not looked at anything yet.
+REJECT_NO_EVIDENCE = "no-evidence"
+REJECT_NO_TITLE = "no-title"
+
+NUDGES: dict[str, str] = {
+    REJECT_NO_EVIDENCE: (
+        "Your last reply was not accepted: no paragraph has been returned to you yet, so there is "
+        "nothing you could have found. Send a SEARCH: or a READ: line now."
+    ),
+    REJECT_NO_TITLE: (
+        "Your last reply was not accepted: it did not name the paragraph the evidence came from. "
+        "Reply again in the form FOUND: [Title] <one sentence>, with the title in square brackets."
+    ),
+}
+
+
+@dataclass(frozen=True)
+class RejectedReply:
+    """A Researcher reply the app refused, kept **outside** the trace.
+
+    These are logged and reported, never numbered as steps. A refused reply is something the app
+    did not let happen; recording it as step *n* would put a sentence into the trace that no later
+    agent ever read, and an annotator asked which step caused the failure would be reading a step
+    that was never in the run.
+    """
+
+    #: 1-based: the first refusal of this run, the second, and so on.
+    attempt: int
+    reason: str
+    content: str
+
+
 @dataclass(frozen=True)
 class AppResult:
     trace: Trace
@@ -206,6 +276,17 @@ class AppResult:
     #: True when a turn could not be obtained at all. **Such a run is not a natural failure** and
     #: every count that describes agent behaviour must exclude it (DEC-095).
     technical_failure: bool = False
+    #: True when a SEARCH: or READ: put a paragraph in front of the Researcher at least once.
+    used_evidence: bool = False
+    #: True when the run was abandoned because the Researcher would not look anything up. **This is
+    #: app behaviour, not a harness fault**: the run stays in the accuracy denominator (it produced
+    #: no answer, so it scores `NO-ANSWER`) and is counted separately on its own line.
+    no_evidence: bool = False
+    #: Every refused reply, in order. Reported; never shown as a step.
+    rejected: tuple[RejectedReply, ...] = ()
+    #: The paragraph titles the Researcher cited in its accepted `FOUND:` lines, as written — a
+    #: title that does not exist is kept verbatim, because that is itself a finding.
+    cited_titles: tuple[str, ...] = ()
 
 
 def run_app(
@@ -238,6 +319,11 @@ def run_app(
             return True
         return False
 
+    rejected: list[RejectedReply] = []
+    cited: list[str] = []
+    evidence_seen = False
+    no_evidence = False
+
     plan = client.complete(PLANNER, _planner_prompt(question))
     add(PLANNER, "message", plan)
     if failed(plan):
@@ -246,9 +332,13 @@ def run_app(
     findings: list[str] = []
     rework_used = 0
     final_answer: str | None = None
+    nudge: str | None = None
 
     while len(steps) < MAX_STEPS:
-        reply = client.complete(RESEARCHER, _researcher_prompt(question, plan, history))
+        reply = client.complete(
+            RESEARCHER, _researcher_prompt(question, plan, history, corpus, nudge)
+        )
+        nudge = None
         if failed(reply):
             add(RESEARCHER, "message", reply)
             break
@@ -261,13 +351,36 @@ def run_app(
             result = call_tool(corpus, name, args)
             add(RESEARCHER, "tool_result", result, tool_name=name)
             history.append(f"{name}({args}) -> {result}")
+            evidence_seen = evidence_seen or returned_evidence(name, result)
+            continue
+
+        #: **The evidence gate.** A reply that is not a request for a paragraph is a claim to have
+        #: found something, whether or not it carries the `FOUND:` label. Two things make such a
+        #: claim unacceptable, checked in this order, and neither is about whether the claim is
+        #: *true* — the app must stay able to be wrong:
+        #:
+        #: 1. nothing has been looked up yet, so there is no evidence to have found;
+        #: 2. the claim does not say which paragraph it came from.
+        #:
+        #: A refused reply costs one call, is logged, and adds no step.
+        reason = _reject_reason(reply, evidence_seen=evidence_seen)
+        if reason is not None:
+            if len(rejected) >= MAX_FOUND_REJECTIONS:
+                no_evidence = True
+                break
+            rejected.append(RejectedReply(attempt=len(rejected) + 1, reason=reason, content=reply))
+            nudge = NUDGES[reason]
             continue
 
         add(RESEARCHER, "message", reply)
-        #: `FOUND:` is the fourth line form, not a tool. The prefix is stripped so the Verifier
-        #: reads the evidence rather than the label the Researcher was asked to put in front of it.
-        evidence = reply[len("FOUND:") :].strip() if reply.upper().startswith("FOUND:") else reply
-        findings.append(evidence)
+        #: The accepted form is `FOUND: [Title] sentence`. The title travels to the Verifier with
+        #: the sentence, because where the evidence came from is part of the evidence; the step
+        #: itself keeps the reply exactly as written.
+        match = _FOUND_WITH_TITLE.match(reply.strip())
+        if match is None:  # pragma: no cover - `_reject_reason` has already guaranteed the shape
+            raise AssertionError(f"accepted a finding without a title: {reply!r}")
+        cited.append(match["title"])
+        findings.append(f"[{match['title']}] {match['evidence']}".strip())
         if len(steps) >= MAX_STEPS:
             break
 
@@ -284,8 +397,33 @@ def run_app(
         break
 
     return _finish(
-        run_id, question, reference_answer, steps, final_answer, seed_task_id, split, broke
+        run_id,
+        question,
+        reference_answer,
+        steps,
+        final_answer,
+        seed_task_id,
+        split,
+        broke,
+        used_evidence=evidence_seen,
+        no_evidence=no_evidence,
+        rejected=tuple(rejected),
+        cited_titles=tuple(cited),
     )
+
+
+def _reject_reason(reply: str, *, evidence_seen: bool) -> str | None:
+    """Why this reply cannot be accepted as a finding, or `None` if it can.
+
+    **Never looks at whether the evidence is correct**, and never compares the cited title against
+    `Corpus.gold`. A run that cites the wrong paragraph is exactly the kind of natural failure the
+    whole experiment is trying to collect.
+    """
+    if not evidence_seen:
+        return REJECT_NO_EVIDENCE
+    if _FOUND_WITH_TITLE.match(reply.strip()) is None:
+        return REJECT_NO_TITLE
+    return None
 
 
 def _finish(
@@ -297,6 +435,11 @@ def _finish(
     seed_task_id: str | None,
     split: str,
     technical_failure: bool,
+    *,
+    used_evidence: bool = False,
+    no_evidence: bool = False,
+    rejected: tuple[RejectedReply, ...] = (),
+    cited_titles: tuple[str, ...] = (),
 ) -> AppResult:
     """Assemble the result. **A technical failure is never correct and never carries an answer.**"""
     trace = Trace(
@@ -312,4 +455,8 @@ def _finish(
         trace=trace,
         correct=(not technical_failure) and is_correct(final_answer, reference_answer),
         technical_failure=technical_failure,
+        used_evidence=used_evidence,
+        no_evidence=no_evidence,
+        rejected=rejected,
+        cited_titles=cited_titles,
     )

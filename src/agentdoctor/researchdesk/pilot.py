@@ -21,7 +21,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from agentdoctor.researchdesk.app import AppResult, run_app
+from agentdoctor.researchdesk.app import (
+    REJECT_NO_EVIDENCE,
+    REJECT_NO_TITLE,
+    AppResult,
+    run_app,
+)
 from agentdoctor.researchdesk.tools import Corpus, Paragraph
 
 HOTPOT_ROWS = (
@@ -34,9 +39,13 @@ USER_AGENT = "agentdoctor-data (FYP research; HotpotQA distractor validation)"
 N_QUESTIONS = 40
 RUNS_PER_QUESTION = 3
 
-#: Calls per clean run, for the cost guard only: 1 planner + ~3 researcher + 1 verifier. The real
-#: count is whatever the run makes, and the ledger records that.
-CALLS_PER_RUN_ESTIMATE = 5
+#: Calls per clean run, for the cost guard only. **Raised from 5 when the evidence gate landed**,
+#: because a refused reply is a paid call that produces no step: 1 planner + 2 refusals + 1 search
+#: + 1 finding + 1 verifier + 1 rework round = 8. The 24 Dec pilot averaged 3.4 calls a run, so
+#: this is a ceiling and not an estimate — which is what a guard is for. The real count is whatever
+#: the run makes, and the ledger records that.
+CALLS_PER_RUN_ESTIMATE = 8
+
 
 #: Output tokens per call for the cost guard: the ceiling **plus the DEC-095 retry**. Without the
 #: retry term the guard projected $0.3813 for a run whose true worst case — every call empty once
@@ -48,11 +57,13 @@ def output_tokens_per_call() -> int:
     return MAX_OUTPUT_TOKENS + RETRY_OUTPUT_TOKENS
 
 
-#: Input tokens per call, for the cost guard only. **Measured**, not guessed: the DEC-094 smoke
-#: tests logged 109, 127, 135 and 252 input tokens, so 350 is a conservative ceiling over the
-#: observed range. An earlier guard used 1200 - a figure copied from the diagnoser's filtered-view
-#: prompt, which is an order of magnitude larger than this app's - and over-projected accordingly.
-INPUT_TOKENS_PER_CALL = 350
+#: Input tokens per call, for the cost guard only. **Measured over the 409 ledgered calls of the
+#: 24 Dec pilot**: median 193, 95th percentile 619, **max 901** — so the earlier 350, set from four
+#: smoke-test calls, was below the observed maximum and under-projected every run that searched.
+#: 1500 covers the measured maximum plus the two things that push it up: the ten paragraph titles
+#: now listed in the Researcher prompt, and a history that always contains at least one search
+#: result because the evidence gate requires one.
+INPUT_TOKENS_PER_CALL = 1500
 
 #: 03 §3.2 says to stratify by `type` **and** `level`. **`level` cannot be stratified on: the
 #: HotpotQA distractor *validation* split is entirely `hard`.** Measured on 300 rows sampled from
@@ -158,6 +169,16 @@ class QuestionOutcome:
         return len(self.results) - len(self.usable)
 
     @property
+    def no_evidence(self) -> int:
+        """Usable runs abandoned because the Researcher would not look anything up.
+
+        **Counted, not excluded.** Unlike a technical failure this is the app's own behaviour, so
+        removing it from the denominator would hide the exact thing the evidence gate was added to
+        expose. These runs produce no answer and therefore score `NO-ANSWER`.
+        """
+        return sum(1 for r in self.usable if r.no_evidence)
+
+    @property
     def n_correct(self) -> int:
         return sum(1 for r in self.usable if r.correct)
 
@@ -213,10 +234,61 @@ class PilotReport:
                 counts[match_answer(result.trace.final_answer, outcome.reference_answer).rule] += 1
         return counts
 
+    def evidence_counts(self) -> dict[str, int]:
+        """How the evidence gate behaved: use, refusals, abandonment, and citation quality.
+
+        **The citation figures are a measurement and never a gate.** A `FOUND:` naming a paragraph
+        that does not exist is accepted by the app on purpose — a run that cannot cite the wrong
+        source cannot produce the kind of failure this experiment is here to collect — so the
+        count of unknown titles belongs in the report rather than in the control flow.
+        """
+        #: Every key is seeded at zero. A `Counter` omits what never happened, and a report that
+        #: has to write `0` is exactly the report where nothing happened — so the renderer must be
+        #: able to read the key rather than guess whether its absence means zero or a typo.
+        counts: Counter[str] = Counter(
+            {
+                "used_evidence": 0,
+                "no_evidence_runs": 0,
+                "rejected_replies": 0,
+                f"rejected_{REJECT_NO_EVIDENCE}": 0,
+                f"rejected_{REJECT_NO_TITLE}": 0,
+                "citations": 0,
+                "citations_naming_a_real_paragraph": 0,
+                "citations_naming_nothing": 0,
+            }
+        )
+        for outcome in self.outcomes:
+            #: A question whose source row was not kept cannot have its citations checked. The
+            #: pilot always keeps it; a hand-built report in a test may not, and inventing an
+            #: empty title set there would score every citation as naming nothing.
+            titles = (
+                {p.title.strip().lower() for p in corpus_of(outcome.row).paragraphs}
+                if outcome.row
+                else None
+            )
+            for result in outcome.usable:
+                counts["used_evidence"] += int(result.used_evidence)
+                counts["no_evidence_runs"] += int(result.no_evidence)
+                counts["rejected_replies"] += len(result.rejected)
+                for rejection in result.rejected:
+                    counts[f"rejected_{rejection.reason}"] += 1
+                for title in result.cited_titles:
+                    counts["citations"] += 1
+                    if titles is None:
+                        continue
+                    if title.strip().lower() in titles:
+                        counts["citations_naming_a_real_paragraph"] += 1
+                    else:
+                        counts["citations_naming_nothing"] += 1
+        return dict(counts)
+
     def summary(self) -> dict[str, Any]:
         runs, usable = self.runs, self.usable
         rules = self.rule_counts()
+        evidence = self.evidence_counts()
         return {
+            **{f"evidence_{k}": v for k, v in evidence.items()},
+            "evidence_rate": (evidence.get("used_evidence", 0) / len(usable) if usable else 0.0),
             "questions": len(self.outcomes),
             "runs": len(runs),
             "usable_runs": len(usable),
@@ -406,6 +478,41 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
         "Scoring clauses used (DEC-095): "
         + ", ".join(f"`{k}` {v}" for k, v in sorted(s["rules"].items()))
         + ".",
+        "",
+        "## Did the Researcher actually search?",
+        "",
+        "> The 24 Dec pilot's answer was mostly no: **79 of its 120 runs made no tool request at "
+        "all** (`reports/researchdesk_search_audit.md`), and `READ:` was used zero times because "
+        "the prompt asked for an exact paragraph title it had never shown the model. The prompt "
+        "now lists the titles, a finding is refused until a search or a read has returned a "
+        "paragraph, and a finding must name the paragraph it came from. These are the counts for "
+        "**this** run.",
+        "",
+        "| | |",
+        "|---|---:|",
+        f"| **usable runs that read at least one paragraph before answering** | "
+        f"**{s['evidence_used_evidence']} of {s['usable_runs']} "
+        f"({100 * s['evidence_rate']:.1f}%)** |",
+        f"| **runs abandoned as `NO-EVIDENCE`** (counted, not excluded) | "
+        f"**{s['evidence_no_evidence_runs']}** |",
+        f"| replies refused and re-asked | {s['evidence_rejected_replies']} |",
+        f"| of those, refused for claiming a finding with nothing read | "
+        f"{s['evidence_rejected_no-evidence']} |",
+        f"| of those, refused for not naming a paragraph | {s['evidence_rejected_no-title']} |",
+        f"| findings accepted | {s['evidence_citations']} |",
+        f"| of those, naming a paragraph that exists | "
+        f"{s['evidence_citations_naming_a_real_paragraph']} |",
+        f"| of those, naming something that does not | "
+        f"**{s['evidence_citations_naming_nothing']}** |",
+        "",
+        "⚠️ **A `NO-EVIDENCE` run stays in the accuracy denominator.** It is the app's own "
+        "behaviour, not a harness fault: the Researcher was told twice what was required and did "
+        "not do it. Excluding it the way a `TECHNICAL-FAILURE` is excluded would hide the one "
+        "thing the gate exists to measure.",
+        "",
+        "⚠️ **A citation naming no real paragraph is accepted on purpose.** Refusing it would make "
+        "the app unable to cite the wrong source, and a run that cannot be wrong in that way "
+        "cannot produce the natural failures this app is built to collect.",
         "",
         "## Calls, empty replies and cost",
         "",

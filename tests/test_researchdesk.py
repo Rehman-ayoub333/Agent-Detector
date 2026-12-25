@@ -69,13 +69,18 @@ def make_corpus() -> Corpus:
 
 
 def scripted_run(answer: str = "1815") -> tuple[Trace, CachingClient]:
-    """One clean run driven entirely by a script. No provider is involved."""
+    """One clean run driven entirely by a script. No provider is involved.
+
+    The Researcher searches *first* and only then reports, and its report names the paragraph it
+    came from. Both are now contracts the app enforces, so a fixture that skipped either would be
+    describing a run the app refuses to produce.
+    """
     script = {
         (PLANNER, 0): "When was Ada Lovelace born?",
         (RESEARCHER, 0): json.dumps(
             {"tool": "search_paragraphs", "args": {"query": "Ada Lovelace born"}}
         ),
-        (RESEARCHER, 1): "Ada Lovelace was born in 1815.",
+        (RESEARCHER, 1): "FOUND: [Ada Lovelace] Ada Lovelace was born in 1815.",
         (VERIFIER, 0): f"ANSWER: {answer}",
     }
     client = CachingClient(inner=ScriptedClient(script=script))
@@ -241,12 +246,242 @@ def test_the_step_cap_is_enforced() -> None:
     assert trace.n_steps <= 14
 
 
+# --------------------------------------------------------------------------- the evidence gate
+
+
+class TestTheEvidenceGate:
+    """The Researcher may not report a finding it never looked up, and must say where from.
+
+    **Why this exists.** Across the 120 runs of the 24 Dec pilot, **79 made no tool request at
+    all** and `READ:` was used **zero** times (`reports/researchdesk_search_audit.md`): the app's
+    headline 56.7% was mostly measuring what `gpt-oss-20b` remembers about the entity, not what the
+    three agents did with ten paragraphs. Every test below pins one half of the fix — the gate, or
+    the prompt defect that made the second tool unreachable.
+    """
+
+    SEARCH = json.dumps({"tool": "search_paragraphs", "args": {"query": "Ada Lovelace born"}})
+    GOOD_FINDING = "FOUND: [Ada Lovelace] Ada Lovelace was born in 1815."
+
+    def run(self, researcher: list[str], *, verifier: str = "ANSWER: 1815"):
+        script = {(PLANNER, 0): "plan", (VERIFIER, 0): verifier} | {
+            (RESEARCHER, i): reply for i, reply in enumerate(researcher)
+        }
+        return run_app(
+            run_id="rd-gate",
+            question="When was Ada Lovelace born?",
+            reference_answer="1815",
+            corpus=make_corpus(),
+            client=CachingClient(inner=ScriptedClient(script=script)),
+        )
+
+    def test_a_finding_with_nothing_read_is_refused_and_the_run_continues(self) -> None:
+        result = self.run(["FOUND: [Ada Lovelace] It was 1815.", self.SEARCH, self.GOOD_FINDING])
+        assert [r.reason for r in result.rejected] == ["no-evidence"]
+        assert result.used_evidence is True
+        assert result.no_evidence is False
+        assert result.correct is True
+
+    def test_a_refused_reply_is_never_a_step(self) -> None:
+        """A step is something a later agent could read. A refused reply is not."""
+        refused = "FOUND: [Ada Lovelace] It was 1815."
+        result = self.run([refused, self.SEARCH, self.GOOD_FINDING])
+        assert refused not in [s.content for s in result.trace.steps]
+        assert [s.idx for s in result.trace.steps] == list(range(1, result.trace.n_steps + 1))
+
+    def test_three_premature_findings_abandon_the_run_as_no_evidence(self) -> None:
+        """Two re-asks, then stop. A third would pay twice more for the same refusal."""
+        premature = "FOUND: [Ada Lovelace] It was 1815."
+        result = self.run([premature] * 3)
+        assert result.no_evidence is True
+        assert result.used_evidence is False
+        assert len(result.rejected) == 2
+        assert result.trace.final_answer is None
+        assert result.correct is False
+        #: **Not a technical failure.** The harness obtained every turn it asked for; the agent is
+        #: what would not comply, so the run stays in the accuracy denominator.
+        assert result.technical_failure is False
+
+    def test_a_finding_that_names_no_paragraph_is_refused(self) -> None:
+        result = self.run([self.SEARCH, "FOUND: it was 1815", self.GOOD_FINDING])
+        assert [r.reason for r in result.rejected] == ["no-title"]
+        assert result.cited_titles == ("Ada Lovelace",)
+
+    def test_bare_prose_cannot_slip_past_the_title_requirement(self) -> None:
+        """A sentence with no `FOUND:` label is a finding too, and is held to the same shape."""
+        result = self.run([self.SEARCH, "Ada Lovelace was born in 1815.", self.GOOD_FINDING])
+        assert [r.reason for r in result.rejected] == ["no-title"]
+
+    def test_a_citation_naming_the_wrong_paragraph_is_accepted(self) -> None:
+        """**The app must stay able to be wrong**, or it cannot produce a natural failure.
+
+        The title is recorded as written and never compared against `Corpus.gold`.
+        """
+        result = self.run([self.SEARCH, "FOUND: [Charles Babbage] She was born in 1815."])
+        assert result.rejected == ()
+        assert result.cited_titles == ("Charles Babbage",)
+
+    def test_a_citation_naming_a_paragraph_that_does_not_exist_is_accepted(self) -> None:
+        result = self.run([self.SEARCH, "FOUND: [Encyclopaedia Britannica] Born 1815."])
+        assert result.rejected == ()
+        assert result.cited_titles == ("Encyclopaedia Britannica",)
+
+    def test_a_read_that_misses_is_not_evidence(self) -> None:
+        """`read_paragraph` on a title that does not exist returns nothing to have found."""
+        result = self.run(
+            ["READ: Encyclopaedia Britannica", self.GOOD_FINDING, self.SEARCH, self.GOOD_FINDING]
+        )
+        assert [r.reason for r in result.rejected] == ["no-evidence"]
+        assert result.used_evidence is True
+
+    def test_the_cited_title_reaches_the_verifier(self) -> None:
+        """Where the evidence came from is part of the evidence."""
+        client = CachingClient(
+            inner=ScriptedClient(
+                script={
+                    (PLANNER, 0): "plan",
+                    (RESEARCHER, 0): self.SEARCH,
+                    (RESEARCHER, 1): self.GOOD_FINDING,
+                    (VERIFIER, 0): "ANSWER: 1815",
+                }
+            )
+        )
+        run_app(
+            run_id="rd-cite",
+            question="When was Ada Lovelace born?",
+            reference_answer="1815",
+            corpus=make_corpus(),
+            client=client,
+        )
+        verifier_prompt = next(prompt for agent, prompt in client.inner.calls if agent == VERIFIER)
+        assert "[Ada Lovelace]" in verifier_prompt
+
+    def test_the_prompt_lists_every_paragraph_title(self) -> None:
+        """The fix for `READ:` being used zero times in 120 runs.
+
+        `read_paragraph` needs an exact title; the old prompt asked for one it had never shown.
+        """
+        from agentdoctor.researchdesk.app import _researcher_prompt
+
+        corpus = make_corpus()
+        prompt = _researcher_prompt("q", "plan", [], corpus)
+        for paragraph in corpus.paragraphs:
+            assert paragraph.title in prompt
+
+    def test_the_title_list_does_not_say_which_paragraphs_are_gold(self) -> None:
+        """Listing the titles must not become a channel for the injector's own flag."""
+        from agentdoctor.researchdesk.app import _researcher_prompt
+
+        corpus = make_corpus()
+        prompt = _researcher_prompt("q", "plan", [], corpus)
+        assert "gold" not in prompt.lower()
+        #: Every title is rendered by one template, so a gold paragraph and a distractor are
+        #: indistinguishable once the title itself is removed.
+        shapes = {
+            next(line for line in prompt.splitlines() if p.title in line).replace(p.title, "")
+            for p in corpus.paragraphs
+        }
+        assert len(shapes) == len(corpus.paragraphs)  # they differ only by their position number
+        assert {s.strip().rstrip(".") for s in shapes} == {
+            str(i + 1) for i in range(len(corpus.paragraphs))
+        }
+
+    def test_a_re_ask_is_a_fresh_call_and_not_a_cache_hit(self) -> None:
+        """The nudge goes in the prompt, so the retry cannot be served the refused reply again."""
+        result = self.run(["FOUND: [Ada Lovelace] It was 1815.", self.SEARCH, self.GOOD_FINDING])
+        assert len(result.rejected) == 1
+        #: Four distinct Researcher prompts would collapse to fewer if the nudge were not in them.
+        from agentdoctor.researchdesk.app import _researcher_prompt
+
+        corpus = make_corpus()
+        plain = _researcher_prompt("q", "plan", [], corpus)
+        nudged = _researcher_prompt("q", "plan", [], corpus, "please search first")
+        assert plain != nudged
+
+    def test_the_prompt_still_names_nothing_that_primes_native_tool_calling(self) -> None:
+        """618 provider 400s came from the words this test forbids. The fix must not undo it."""
+        from agentdoctor.researchdesk.app import _researcher_prompt
+
+        prompt = _researcher_prompt("q", "plan", [], make_corpus(), "a nudge").lower()
+        assert "tool" not in prompt
+        assert "function" not in prompt
+        assert "json" in prompt  # "no JSON" is the one permitted mention, as a prohibition
+
+
+class TestTheReportCountsTheGate:
+    """Whatever the gate does has to reach the pilot report, including the awkward parts."""
+
+    def report(self):
+        from agentdoctor.researchdesk.app import AppResult, RejectedReply
+        from agentdoctor.researchdesk.pilot import PilotReport, QuestionOutcome
+
+        trace, _ = scripted_run()
+        outcome = QuestionOutcome(
+            task_id="t1",
+            question="When was Ada Lovelace born?",
+            reference_answer="1815",
+            type="bridge",
+            level="hard",
+            row={
+                "context": {
+                    "title": ["Ada Lovelace", "Charles Babbage"],
+                    "sentences": [["Born 1815."], ["Born 1791."]],
+                },
+                "supporting_facts": {"title": ["Ada Lovelace"]},
+            },
+        )
+        outcome.results = [
+            AppResult(
+                trace=trace,
+                correct=True,
+                used_evidence=True,
+                cited_titles=("Ada Lovelace",),
+                rejected=(RejectedReply(1, "no-evidence", "FOUND: [x] from memory"),),
+            ),
+            AppResult(
+                trace=trace,
+                correct=False,
+                used_evidence=True,
+                cited_titles=("Encyclopaedia Britannica",),
+                rejected=(RejectedReply(1, "no-title", "it was 1815"),),
+            ),
+            AppResult(trace=trace, correct=False, used_evidence=False, no_evidence=True),
+        ]
+        return PilotReport(outcomes=[outcome], usd=0.0, truncations=0, calls=9)
+
+    def test_every_part_of_the_gate_is_counted(self) -> None:
+        counts = self.report().evidence_counts()
+        assert counts["used_evidence"] == 2
+        assert counts["no_evidence_runs"] == 1
+        assert counts["rejected_replies"] == 2
+        assert counts["rejected_no-evidence"] == 1
+        assert counts["rejected_no-title"] == 1
+        assert counts["citations_naming_a_real_paragraph"] == 1
+        assert counts["citations_naming_nothing"] == 1
+
+    def test_a_no_evidence_run_stays_in_the_denominator(self) -> None:
+        """It is the app refusing to work, not the harness failing — so it must be scored."""
+        report = self.report()
+        assert report.outcomes[0].technical_failures == 0
+        assert len(report.usable) == 3
+        assert report.outcomes[0].no_evidence == 1
+
+    def test_the_report_says_how_many_runs_read_a_paragraph(self) -> None:
+        from agentdoctor.researchdesk.pilot import render
+
+        text = render(self.report(), projected_usd=0.1, limit_usd=0.5)
+        assert "## Did the Researcher actually search?" in text
+        assert "2 of 3 (66.7%)" in text
+        assert "`NO-EVIDENCE`" in text
+
+
 # --------------------------------------------------------------------------- admissibility
 
 
 def test_admissibility_rejects_a_new_failure_marker() -> None:
     verdict = admissibility.check(
-        "Ada Lovelace was born in 1815.", "Error: not available.", FaultType.CORRUPTED_EVIDENCE,
+        "Ada Lovelace was born in 1815.",
+        "Error: not available.",
+        FaultType.CORRUPTED_EVIDENCE,
         use_embeddings=False,
     )
     assert not verdict.admissible
@@ -256,7 +491,9 @@ def test_admissibility_rejects_a_new_failure_marker() -> None:
 def test_admissibility_rejects_meta_text_and_a_length_blowout() -> None:
     long_meta = "As instructed, " + "x" * 200
     verdict = admissibility.check(
-        "Ada Lovelace was born in 1815.", long_meta, FaultType.CORRUPTED_EVIDENCE,
+        "Ada Lovelace was born in 1815.",
+        long_meta,
+        FaultType.CORRUPTED_EVIDENCE,
         use_embeddings=False,
     )
     assert {"no_meta_text", "length"} <= set(verdict.failed)
@@ -265,8 +502,10 @@ def test_admissibility_rejects_meta_text_and_a_length_blowout() -> None:
 def test_admissibility_accepts_a_single_swapped_fact() -> None:
     """The F1 case 03 §3.3 asks for: one date swapped, everything else identical."""
     verdict = admissibility.check(
-        "Ada Lovelace was born in 1815.", "Ada Lovelace was born in 1818.",
-        FaultType.CORRUPTED_EVIDENCE, use_embeddings=False,
+        "Ada Lovelace was born in 1815.",
+        "Ada Lovelace was born in 1818.",
+        FaultType.CORRUPTED_EVIDENCE,
+        use_embeddings=False,
     )
     assert verdict.admissible, verdict.failed
 
@@ -276,8 +515,10 @@ def test_the_fallback_floor_is_separate_because_the_instrument_is() -> None:
     asks for: one date swapped in a seven-token sentence scores 0.71 on token overlap."""
     assert admissibility.FALLBACK_SIMILARITY_FLOOR < admissibility.SIMILARITY_FLOOR
     verdict = admissibility.check(
-        "Ada Lovelace was born in 1815.", "Ada Lovelace was born in 1818.",
-        FaultType.CORRUPTED_EVIDENCE, use_embeddings=False,
+        "Ada Lovelace was born in 1815.",
+        "Ada Lovelace was born in 1818.",
+        FaultType.CORRUPTED_EVIDENCE,
+        use_embeddings=False,
     )
     assert 0.70 < verdict.similarity < 0.75
     assert verdict.provisional, "a fallback verdict must be marked, not silently accepted"
@@ -285,7 +526,8 @@ def test_the_fallback_floor_is_separate_because_the_instrument_is() -> None:
 
 def test_an_embedding_verdict_is_not_provisional() -> None:
     verdict = admissibility.Verdict(
-        checks={"similarity": True}, similarity=0.99,
+        checks={"similarity": True},
+        similarity=0.99,
         similarity_instrument="static-embedding-cosine",
     )
     assert not verdict.provisional
@@ -304,15 +546,17 @@ def test_f7_is_exempt_from_length_and_similarity() -> None:
 def test_structure_check_notices_a_changed_tool_schema() -> None:
     original = json.dumps({"tool": "search_paragraphs", "args": {"query": "a"}})
     changed = json.dumps({"tool": "search_paragraphs", "args": {"query": "a"}, "extra": 1})
-    verdict = admissibility.check(original, changed, FaultType.REASONING_ACTION_MISMATCH,
-                                  use_embeddings=False)
+    verdict = admissibility.check(
+        original, changed, FaultType.REASONING_ACTION_MISMATCH, use_embeddings=False
+    )
     assert "same_structure" in verdict.failed
 
 
 def test_the_similarity_instrument_is_always_named() -> None:
     """A weaker fallback check that looked like the strong one would be worse than none."""
-    verdict = admissibility.check("abc def", "abc def", FaultType.CORRUPTED_EVIDENCE,
-                                  use_embeddings=False)
+    verdict = admissibility.check(
+        "abc def", "abc def", FaultType.CORRUPTED_EVIDENCE, use_embeddings=False
+    )
     assert verdict.similarity_instrument == "token-overlap-fallback"
 
 
@@ -321,9 +565,14 @@ def test_the_similarity_instrument_is_always_named() -> None:
 
 def test_each_fault_has_a_valid_target_in_a_normal_trace() -> None:
     trace, _ = scripted_run()
-    for fault in (FaultType.CORRUPTED_EVIDENCE, FaultType.PLAN_DRIFT,
-                  FaultType.REASONING_ACTION_MISMATCH, FaultType.DROPPED_CONTEXT,
-                  FaultType.IGNORED_INPUT, FaultType.LOOP):
+    for fault in (
+        FaultType.CORRUPTED_EVIDENCE,
+        FaultType.PLAN_DRIFT,
+        FaultType.REASONING_ACTION_MISMATCH,
+        FaultType.DROPPED_CONTEXT,
+        FaultType.IGNORED_INPUT,
+        FaultType.LOOP,
+    ):
         assert inject.valid_targets(trace, fault), f"{fault} has no target"
 
 
@@ -332,7 +581,10 @@ def test_a_fault_cannot_be_injected_at_an_invalid_step() -> None:
     plan_step = inject.valid_targets(trace, FaultType.PLAN_DRIFT)[0]
     with pytest.raises(inject.NoValidTarget):
         inject.build_candidate(
-            trace, FaultType.CORRUPTED_EVIDENCE, StubInjector("x"), step_idx=plan_step,
+            trace,
+            FaultType.CORRUPTED_EVIDENCE,
+            StubInjector("x"),
+            step_idx=plan_step,
             use_embeddings=False,
         )
 
@@ -359,8 +611,11 @@ def test_a_candidate_carries_the_label_and_keeps_the_original_text() -> None:
     target = inject.valid_targets(trace, FaultType.CORRUPTED_EVIDENCE)[0]
     original = trace.step(target).content
     candidate = inject.build_candidate(
-        trace, FaultType.CORRUPTED_EVIDENCE, StubInjector(original.replace("1815", "1818")),
-        step_idx=target, use_embeddings=False,
+        trace,
+        FaultType.CORRUPTED_EVIDENCE,
+        StubInjector(original.replace("1815", "1818")),
+        step_idx=target,
+        use_embeddings=False,
     )
     assert candidate.label == Label(agent=RESEARCHER, step=target, mode="F1")
     assert candidate.injection.original_content == original
@@ -412,9 +667,11 @@ class TestFaultStaysActive:
         trace, _ = scripted_run()
         target = inject.valid_targets(trace, FaultType.CORRUPTED_EVIDENCE)[0]
         return inject.build_candidate(
-            trace, FaultType.CORRUPTED_EVIDENCE,
+            trace,
+            FaultType.CORRUPTED_EVIDENCE,
             StubInjector(trace.step(target).content.replace("1815", "1818")),
-            step_idx=target, use_embeddings=False,
+            step_idx=target,
+            use_embeddings=False,
         ).trace
 
     def test_the_hook_is_active_by_default(self) -> None:
@@ -500,8 +757,11 @@ class TestFaultStaysActive:
 
         def run_with_fault(t: Trace, upto: int, p: fixer.Patch | None, attempt: int):
             return replay.ReplayResult(
-                trace=t, final_answer="1815" if p else "1818",
-                correct=bool(p), live_calls=0, fault_fired=1,
+                trace=t,
+                final_answer="1815" if p else "1818",
+                correct=bool(p),
+                live_calls=0,
+                fault_fired=1,
             )
 
         result = verify_trace(trace, patch, trace.injection.step, run_with_fault)
@@ -546,17 +806,25 @@ class TestFixerIsBlind:
 
     def test_a_tool_guard_must_come_from_the_fixed_menu(self) -> None:
         with pytest.raises(ValueError, match="menu"):
-            fixer.validate({
-                "target": "tool_guard", "agent": RESEARCHER,
-                "patch_text": "rm -rf /", "rationale": "no",
-            })
+            fixer.validate(
+                {
+                    "target": "tool_guard",
+                    "agent": RESEARCHER,
+                    "patch_text": "rm -rf /",
+                    "rationale": "no",
+                }
+            )
 
     def test_a_patch_is_applied_by_code_without_mutating_the_inputs(self) -> None:
         prompts, guards = {RESEARCHER: "base"}, set()
-        patch = fixer.validate({
-            "target": "agent_prompt", "agent": RESEARCHER,
-            "patch_text": "quote the evidence sentence", "rationale": "it was dropped",
-        })
+        patch = fixer.validate(
+            {
+                "target": "agent_prompt",
+                "agent": RESEARCHER,
+                "patch_text": "quote the evidence sentence",
+                "rationale": "it was dropped",
+            }
+        )
         new_prompts, new_guards = fixer.apply_patch(prompts, guards, patch)
         assert prompts == {RESEARCHER: "base"} and guards == set()
         assert "quote the evidence sentence" in new_prompts[RESEARCHER]
@@ -568,8 +836,12 @@ class TestFixerIsBlind:
         class Leaky:
             def propose(self, payload):
                 called.append(payload)
-                return {"target": "tool_guard", "agent": RESEARCHER,
-                        "patch_text": fixer.GUARD_MENU[1], "rationale": "r"}
+                return {
+                    "target": "tool_guard",
+                    "agent": RESEARCHER,
+                    "patch_text": fixer.GUARD_MENU[1],
+                    "rationale": "r",
+                }
 
         patch = fixer.propose_fix(self.injected(), fixer.Diagnosis(RESEARCHER, 3), Leaky())
         assert patch.target == "tool_guard"
@@ -620,8 +892,12 @@ class TestSeedSplit:
 
 def outcome(fix: int, control: int, fault: str = "F1", regressions: int = 0) -> TraceOutcome:
     return TraceOutcome(
-        run_id=f"r{fix}{control}", fault=fault, diagnosed_step=3,
-        fix_pass=fix, control_pass=control, regressions=regressions,
+        run_id=f"r{fix}{control}",
+        fault=fault,
+        diagnosed_step=3,
+        fix_pass=fix,
+        control_pass=control,
+        regressions=regressions,
     )
 
 
@@ -820,8 +1096,14 @@ class TestPracticePack:
 
         practice.write_pack(self.report(), tmp_path, limit=1)
         text = (tmp_path / "practice_01.md").read_text(encoding="utf-8")
-        for needed in ("## The question", "The correct answer is", "The app's final answer",
-                       "## The paragraphs", "## The run, all", "## What to write down"):
+        for needed in (
+            "## The question",
+            "The correct answer is",
+            "The app's final answer",
+            "## The paragraphs",
+            "## The run, all",
+            "## What to write down",
+        ):
             assert needed in text, f"missing {needed!r}"
         # every step, in full
         for step in self.report().outcomes[0].results[0].trace.steps:
@@ -835,8 +1117,17 @@ class TestPracticePack:
 
         practice.write_pack(self.report(), tmp_path, limit=1)
         text = (tmp_path / "practice_01.md").read_text(encoding="utf-8").lower()
-        for banned in ("guilty", "mistake_step", "diagnos", "scorer", "lightgbm",
-                       "is_gold", "supporting_facts", "p_hat", "top1"):
+        for banned in (
+            "guilty",
+            "mistake_step",
+            "diagnos",
+            "scorer",
+            "lightgbm",
+            "is_gold",
+            "supporting_facts",
+            "p_hat",
+            "top1",
+        ):
             assert banned not in text, f"the pack must not hint: found {banned!r}"
 
     def test_the_gold_flag_never_reaches_the_file(self, tmp_path) -> None:
@@ -892,9 +1183,7 @@ class TestPracticePack:
                 out.results.append(AppResult(trace=trace, correct=False))
             for answer in technical:
                 trace, _ = scripted_run(answer=answer)
-                out.results.append(
-                    AppResult(trace=trace, correct=False, technical_failure=True)
-                )
+                out.results.append(AppResult(trace=trace, correct=False, technical_failure=True))
             return out
 
         blank = Step(idx=1, agent=PLANNER, kind="message", content="")

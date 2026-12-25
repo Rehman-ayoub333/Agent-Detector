@@ -133,6 +133,17 @@ What those partial numbers do and do not mean:
   temperature 0 the app is very nearly deterministic, so that design cannot rest on run-to-run
   variation. Still no fault injection, no diagnosis and no RQ3 measurement - those stay behind
   DEC-091.
+  🚨 **Corrected 25 December 2026: both of those figures describe an app that mostly skipped its own
+  search.** Counted over all 120 runs (`reports/researchdesk_search_audit.md`, $0): **79 runs
+  (65.8%) made no tool request at all**, 40 made one, 1 made two, and **`READ:` was used zero
+  times** - `read_paragraph` needs an exact paragraph title and the prompt never listed the ten
+  titles. So the 56.7% is, for two thirds of its runs, a measurement of what `gpt-oss-20b`
+  remembers about a HotpotQA entity rather than of what three agents do with ten paragraphs. The
+  split (43.0% with no search, 82.5% with one) is **not** evidence that searching helps: the
+  Researcher chose when to search, so the two groups differ in their questions as well as in their
+  behaviour. **Fixed in the app**: the titles are listed, a finding is refused until a search or
+  read has returned a paragraph (two re-asks, then `NO-EVIDENCE`, counted separately), and a
+  finding must name the paragraph it used - never checked for being the *right* one.
 - **M6's earlier 20% - the app and the whole RQ3 apparatus BUILT with every call mocked**
   (DEC-090, 24 December 2026, build only). Three agents, three local tools, fault injection
   F1-F7, 03 §3.5's five admissibility checks, replay with the fault kept active, the Fixer on
