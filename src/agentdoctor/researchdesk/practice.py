@@ -233,7 +233,7 @@ def eligible(report: PilotReport) -> list[tuple[QuestionOutcome, Any]]:
 
     The advisor read the first pack and found that **none of its ten was a reasoning error**: seven
     had an agent returning an empty reply and three were right answers marked wrong by exact match.
-    Four filters follow, and all four are on by design rather than by preference:
+    Five filters follow, and all five are on by design rather than by preference:
 
     * **real wrong answers only** — the DEC-095 verdict must be `WRONG`, so a `PADDED`, `VARIANT`,
       `SHORT-FORM` or `NUMBER` match (a right answer in the wrong shape) can never be sent out as a
@@ -242,7 +242,10 @@ def eligible(report: PilotReport) -> list[tuple[QuestionOutcome, Any]]:
     * **no empty steps** — a trace containing a turn with no text gives an annotator nothing to
       judge, whatever caused it;
     * **ten different questions** — the old pack had three runs of one question, so an annotator
-      labelling the same mistake three times produced an agreement figure on three traces, not ten.
+      labelling the same mistake three times produced an agreement figure on three traces, not ten;
+    * **at least one search in the run** (DEC-098) — the 25 Dec audit found that 79 of 120 runs
+      never requested a paragraph, and a trace in which the Researcher answered from memory asks an
+      annotator which step was decisive when there was only ever one step to choose.
     """
     from agentdoctor.researchdesk.answers import match_answer
 
@@ -252,6 +255,8 @@ def eligible(report: PilotReport) -> list[tuple[QuestionOutcome, Any]]:
             if match_answer(result.trace.final_answer, outcome.reference_answer).rule != "WRONG":
                 continue
             if any(not (step.content or "").strip() for step in result.trace.steps):
+                continue
+            if not result.used_evidence:
                 continue
             chosen.append((outcome, result))
             break  # one run per question

@@ -362,23 +362,35 @@ def _cmd_researchdesk_pilot(args: argparse.Namespace) -> int:
             runs_per_question=args.runs,
             limit_usd=args.limit_usd,
             usd_per_run=usd_per_run,
+            temperature=args.temperature,
         )
-    out = REPO_ROOT / "reports" / "researchdesk_pilot.md"
+    out = REPO_ROOT / args.out
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(
         pilot.render(report, projected_usd=projected, limit_usd=args.limit_usd),
         encoding="utf-8",
         newline="\n",
     )
-    from agentdoctor.researchdesk import practice
-
-    pack = practice.write_pack(report, REPO_ROOT / "data" / "exports" / "practice_labels")
     summary = report.summary()
+    limits, go = pilot.go_no_go(report)
     print(f"wrote {out}")
-    print(
-        f"practice pack: {pack['written']} of {pack['requested']} traces in "
-        f"data/exports/practice_labels ({pack['available_failed_runs']} failed runs available)"
-        + (f" - SHORT BY {pack['short']}" if pack["short"] else "")
-    )
+    for limit in limits:
+        print(f"  {'PASS' if limit.passed else 'FAIL'}  {limit.name}: {limit.measured}")
+    print(f"DEC-098 verdict: {'GO' if go else 'NO-GO'}")
+    #: **The pack is written only on a GO**, because DEC-098 only asks for one then: a pack built
+    #: from a run the same decision has just declared unusable would be practice for an experiment
+    #: that is not happening.
+    if args.practice_pack and go:
+        from agentdoctor.researchdesk import practice
+
+        pack = practice.write_pack(report, REPO_ROOT / "data" / "exports" / "practice_labels")
+        print(
+            f"practice pack: {pack['written']} of {pack['requested']} traces in "
+            f"data/exports/practice_labels ({pack['available_failed_runs']} eligible runs)"
+            + (f" - SHORT BY {pack['short']}" if pack["short"] else "")
+        )
+    elif args.practice_pack:
+        print("practice pack: NOT written - DEC-098 asks for one only on a GO")
     print(
         f"accuracy {100 * summary['accuracy']:.1f}%, crashes {summary['crashes']}, "
         f"BOTH-OUTCOME questions {summary['both_outcomes']}/{summary['questions']}, "
@@ -664,9 +676,25 @@ def build_parser() -> argparse.ArgumentParser:
         help="DEC-094: clean runs on dev seeds. Dry-runs first and refuses over the limit",
     )
     p.add_argument("--questions", type=int, default=40, help="how many questions (default 40)")
-    p.add_argument("--runs", type=int, default=3, help="clean runs per question (default 3)")
+    p.add_argument("--runs", type=int, default=5, help="clean runs per question (DEC-098: 5)")
     p.add_argument(
-        "--limit-usd", type=float, default=0.30, help="DEC-094's hard limit (default 0.30)"
+        "--limit-usd", type=float, default=0.50, help="DEC-098's hard limit (default 0.50)"
+    )
+    p.add_argument(
+        "--temperature",
+        type=float,
+        default=0.7,
+        help="sampling temperature, ResearchDesk only (DEC-098: 0.7)",
+    )
+    p.add_argument(
+        "--out",
+        default="reports/researchdesk_trial.md",
+        help="where to write the report (default: reports/researchdesk_trial.md)",
+    )
+    p.add_argument(
+        "--practice-pack",
+        action="store_true",
+        help="write the annotators' practice pack to the git-ignored data/exports/",
     )
     p.add_argument("--dry", action="store_true", help="project the cost and make no call")
     p.set_defaults(func=_cmd_researchdesk_pilot)

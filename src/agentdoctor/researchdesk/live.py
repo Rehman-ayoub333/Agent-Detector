@@ -27,6 +27,8 @@ wrong.
 
 from __future__ import annotations
 
+import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -62,6 +64,12 @@ class LedgeredClient:
     run_id: str
     role: str = "cheap"
     seed: int = 0
+    #: **DEC-098: 0.7 for the 25 Dec trial, and for ResearchDesk only.** It defaults to 0 so no
+    #: caller gets sampling by accident, and it reaches no frozen arm: nothing outside this package
+    #: constructs a `LedgeredClient`, and no role in `configs/models.yaml` sets a temperature.
+    #: `temperature` is in `llm/cache.py: KEYED_PARAMS`, so a different value is a different call
+    #: rather than a re-read of the one answered at 0.
+    temperature: float = 0.0
     #: One entry per call: (agent, tokens_out, truncated). Read by the pilot report.
     calls: list[tuple[str, int, bool]] = field(default_factory=list)
     usd: float = 0.0
@@ -75,6 +83,12 @@ class LedgeredClient:
     technical_failures: int = 0
     #: Technical failures caused by a provider refusal rather than by truncation.
     provider_failures: int = 0
+    #: The provider's own error codes, counted. **Named rather than totalled** because the two
+    #: that occur here have different causes and different fixes: `tool_use_failed` is the model
+    #: emitting a native tool call we never asked for (the first pilot's 618-failure mode, which
+    #: temperature 0 suppressed and sampling brings back), and `output_parse_failed` is the
+    #: provider refusing its own generation. A single "errors" count hides which one is happening.
+    error_codes: Counter[str] = field(default_factory=Counter)
 
     def complete(self, agent: str, prompt: str) -> str:
         """One agent turn, with one retry if the model returns no text.
@@ -121,7 +135,7 @@ class LedgeredClient:
             run_id=self.run_id,
             params={
                 "max_output_tokens": max_output,
-                "temperature": 0,
+                "temperature": self.temperature,
                 "reasoning_effort": REASONING_EFFORT,
             },
         )
@@ -133,10 +147,35 @@ class LedgeredClient:
         self.usd += float(getattr(record, "list_price_usd", 0.0) or 0.0)
         if str(getattr(record, "status", "ok")) != "ok":
             self.errors += 1
+            self.error_codes[_error_code(record)] += 1
 
     @property
     def truncations(self) -> int:
         return sum(1 for _, _, cut in self.calls if cut)
+
+
+#: `'code': 'tool_use_failed'` inside the provider's error body. Matched with a regex rather than
+#: parsed, because the body is the provider's Python-repr of its own JSON — single-quoted and with
+#: embedded escapes — so `json.loads` fails on it and the code would be lost.
+_ERROR_CODE = re.compile(r"'code': '([a-z_]+)'")
+
+
+def _error_code(record: Any) -> str:
+    """The provider's error code, or `unknown`.
+
+    Read from `record.error` **and** `record.response_json`, because the two failure paths put the
+    provider's message in different fields: a refused request is logged by `_log_failure`, which
+    leaves `response_json` empty and carries the text in `error`, while an unparseable reply keeps
+    the body in `response_json`. The first version of this read only the second field and reported
+    every refusal as `unknown`.
+
+    Never raises: an exception here would lose a call that has already been paid for and logged.
+    """
+    for field_name in ("error", "response_json"):
+        match = _ERROR_CODE.search(str(getattr(record, field_name, "") or ""))
+        if match:
+            return match.group(1)
+    return "unknown"
 
 
 def _text_of(record: Any) -> str:

@@ -144,6 +144,17 @@ What those partial numbers do and do not mean:
   behaviour. **Fixed in the app**: the titles are listed, a finding is refused until a search or
   read has returned a paragraph (two re-asks, then `NO-EVIDENCE`, counted separately), and a
   finding must name the paragraph it used - never checked for being the *right* one.
+  ⛔ **And then the last trial ran, and the same-app planted-vs-natural experiment is DROPPED**
+  (`reports/researchdesk_trial.md`). **DEC-098 fixed five go/no-go limits in code and committed them
+  before the run.** 40 questions x 5 runs at temperature 0.7, $0.1202, 1,173 calls. **Four limits
+  pass, one of them by eighteen times: 18 of 40 questions give both a correct and a wrong run,
+  against 1 of 40 at temperature 0**, with a 97.8% evidence rate, 73.6% accuracy and a median of 5
+  steps. **The fifth fails: technical failures 14.5% against a "under 5%" limit**, caused by 170
+  `tool_use_failed` refusals - the model emitting a *native* call against a request that sends no
+  tool list at all. DEC-095's prompt fix took that to **zero** at temperature 0; the prompt did not
+  change and 0.7 brings it back, so **the same knob that bought the pairs re-opened a format failure
+  the prompt alone cannot close.** DEC-098's consequence is applied in full: no sixth run, no amended
+  limit, no practice pack.
 - **M6's earlier 20% - the app and the whole RQ3 apparatus BUILT with every call mocked**
   (DEC-090, 24 December 2026, build only). Three agents, three local tools, fault injection
   F1-F7, 03 §3.5's five admissibility checks, replay with the fault kept active, the Fixer on

@@ -1,4 +1,8 @@
-"""DEC-094's clean-run pilot: 40 questions x 3 clean runs, dev seeds only. The first M6 spend.
+"""The ResearchDesk clean-run pilot: 40 questions x N clean runs, dev seeds only.
+
+Three runs of it exist. **DEC-094** at 3 runs per question and temperature 0; **DEC-095** the same
+after two harness faults were fixed; **DEC-098** at 5 runs and temperature 0.7, with its five
+go/no-go limits fixed in `go_no_go` below before it ran.
 
 **What it is for, and it is one number.** PROPOSED DEC-093's paired planted-vs-natural design needs
 questions that produce **both a correct and a wrong clean run**. Nobody has measured how many there
@@ -9,6 +13,15 @@ behind DEC-091. **Dev seeds only** (03 §3.2), so nothing here can reach a repor
 
 Everything goes through `LedgeredClient`, so every call is in the ledger at list price and the
 budget guard refuses anything that would breach the cap before it is sent.
+
+⚠️ **RE-RUNNING IS NOT FREE AND NOT IDEMPOTENT, and on 25 Dec 2026 that cost a number.** Answers are
+cached, so a second pass over the same questions is almost entirely cache hits — but a **provider
+refusal is never cached**, so a second pass necessarily re-attempts exactly the calls that failed,
+and some of them succeed. Regenerating DEC-098's report to fix two presentation bugs moved its
+technical-failure count from 29 of 200 to 22 of 200 and spent $0.0028 more. **The verdict did not
+change, which is the only reason it was recorded as a note rather than treated as a second trial.**
+If a report needs regenerating after a run with refusals in it, say so in the report: a count that
+drifts downward every time it is recomputed is indistinguishable from one that was fished for.
 """
 
 from __future__ import annotations
@@ -153,6 +166,12 @@ class QuestionOutcome:
     #: The HotpotQA row this question came from. Kept so the practice-pack exporter can rebuild the
     #: ten source paragraphs; an annotator cannot judge a step without the text the agents read.
     row: dict[str, Any] | None = None
+    #: How many clean runs this question was asked for. **Not the module constant.** `stable` used
+    #: to compare `len(usable)` against `RUNS_PER_QUESTION`, which is 3; DEC-098's trial asks for
+    #: five, so a question with five good runs was scored unstable and one with exactly two
+    #: technical failures and three correct runs was scored stable. It is on the outcome rather
+    #: than read from the report so one question's count cannot be answered by another's.
+    runs_requested: int = RUNS_PER_QUESTION
 
     @property
     def usable(self) -> list[AppResult]:
@@ -193,7 +212,7 @@ class QuestionOutcome:
     @property
     def stable(self) -> bool:
         """03 §3.2's definition: correct on every run — and every run has to have happened."""
-        return len(self.usable) == RUNS_PER_QUESTION and self.n_correct == len(self.usable)
+        return len(self.usable) == self.runs_requested and self.n_correct == len(self.usable)
 
 
 @dataclass
@@ -214,6 +233,16 @@ class PilotReport:
     provider_failures: int = 0
     #: Questions never attempted because the spend guard stopped the pilot. Reported, not hidden.
     stopped_early: int = 0
+    #: The provider's own error codes, counted across every attempt including the internal
+    #: retries. Reported by name, because `tool_use_failed` and `output_parse_failed` have
+    #: different causes and only one of them is about our prompt.
+    error_codes: dict[str, int] = field(default_factory=dict)
+    #: Clean runs asked for per question, so the prose can say "all 5" rather than the module
+    #: default of 3 while the report describes a run that asked for five.
+    runs_per_question: int = RUNS_PER_QUESTION
+    #: The sampling temperature the runs were made at. On the report because the both-outcomes
+    #: rate is meaningless without it: at 0 it measures seed noise, at 0.7 it measures sampling.
+    temperature: float = 0.0
 
     @property
     def runs(self) -> list[AppResult]:
@@ -316,6 +345,146 @@ class PilotReport:
         }
 
 
+# --------------------------------------------------------------------------- DEC-098's limits
+
+
+#: **DEC-098's five go/no-go limits, as committed on 25 Dec 2026 before the trial ran.**
+#:
+#: They live in code, and in one place, so the verdict is computed rather than written. The whole
+#: value of a pre-committed limit is that nobody gets to read the number first and then decide what
+#: counts as a pass — including me — so this table is the authority and the prose in the report is
+#: generated from it. **Changing a value here changes a decision** and needs its own dated entry.
+MIN_EVIDENCE_RATE = 0.95
+MAX_TECHNICAL_FAILURE_RATE = 0.05
+MIN_ACCURACY = 0.40
+MAX_ACCURACY = 0.80
+MIN_BOTH_OUTCOMES = 4
+MIN_MEDIAN_STEPS = 5
+
+
+@dataclass(frozen=True)
+class Limit:
+    """One of DEC-098's five limits, its measured value, and whether it held."""
+
+    name: str
+    requirement: str
+    measured: str
+    passed: bool
+
+
+def go_no_go(report: PilotReport) -> tuple[list[Limit], bool]:
+    """DEC-098's verdict. **GO only if all five hold**; any failure means DROPPED, for good."""
+    s = report.summary()
+    attempted = max(1, s["runs"])
+    technical_rate = s["technical_failures"] / attempted
+    limits = [
+        Limit(
+            "(a) runs that read a paragraph before answering",
+            f"≥ {100 * MIN_EVIDENCE_RATE:.0f}% of usable runs",
+            f"{100 * s['evidence_rate']:.1f}% "
+            f"({s['evidence_used_evidence']} of {s['usable_runs']})",
+            s["evidence_rate"] >= MIN_EVIDENCE_RATE,
+        ),
+        Limit(
+            "(b) technical failures",
+            f"< {100 * MAX_TECHNICAL_FAILURE_RATE:.0f}% of runs attempted",
+            f"{100 * technical_rate:.1f}% ({s['technical_failures']} of {s['runs']})",
+            technical_rate < MAX_TECHNICAL_FAILURE_RATE,
+        ),
+        Limit(
+            "(c) accuracy over usable runs",
+            f"between {100 * MIN_ACCURACY:.0f}% and {100 * MAX_ACCURACY:.0f}%",
+            f"{100 * s['accuracy']:.1f}%",
+            MIN_ACCURACY <= s["accuracy"] <= MAX_ACCURACY,
+        ),
+        Limit(
+            "(d) questions giving both a right and a wrong run",
+            f"≥ {MIN_BOTH_OUTCOMES} of {s['questions']}",
+            f"{s['both_outcomes']} of {s['questions']}",
+            s["both_outcomes"] >= MIN_BOTH_OUTCOMES,
+        ),
+        Limit(
+            "(e) median steps per usable run",
+            f"≥ {MIN_MEDIAN_STEPS}",
+            str(s["median_steps"]),
+            s["median_steps"] >= MIN_MEDIAN_STEPS,
+        ),
+    ]
+    return limits, all(limit.passed for limit in limits)
+
+
+def render_verdict(report: PilotReport) -> list[str]:
+    """DEC-098's verdict as report lines, computed from the limits and never from a reading."""
+    limits, go = go_no_go(report)
+    s = report.summary()
+    lines = [
+        "## DEC-098's go/no-go verdict",
+        "",
+        "> The five limits below were **committed on 25 Dec 2026, before this run existed** "
+        "(`docs/decisions.md`, DEC-098) and are evaluated in code, not by reading. **GO requires "
+        "all five.** If any one fails, DEC-098 says the same-app planted-vs-natural experiment is "
+        "**DROPPED and not attempted again** — no sixth run, no amended limit.",
+        "",
+        "| limit | required | measured | |",
+        "|---|---|---:|:--:|",
+    ]
+    for limit in limits:
+        lines.append(
+            f"| {limit.name} | {limit.requirement} | {limit.measured} | "
+            + ("✅" if limit.passed else "❌")
+            + " |"
+        )
+    failed = [limit for limit in limits if not limit.passed]
+    lines += [
+        "",
+        (
+            "### ✅ GO — all five limits hold."
+            if go
+            else "### ⛔ NO-GO — "
+            + ", ".join(limit.name.split(")")[0] + ")" for limit in failed)
+            + (" failed." if len(failed) == 1 else " failed.")
+        ),
+        "",
+    ]
+    if go:
+        lines += [
+            "DEC-098's consequence: the paired design is **viable on this app**. The questions and "
+            "cost needed for 40 matched pairs are estimated below, and a new practice pack of ten "
+            "real wrong answers has been written to the git-ignored `data/exports/`.",
+            "",
+        ]
+    else:
+        lines += [
+            "**DEC-098's consequence, applied: the same-app planted-vs-natural experiment is "
+            "DROPPED.** This was fixed before the run precisely so that the result could not be "
+            "re-read as a pass, and it is not being re-read as one now. The honest version of what "
+            "this app can support is whatever the table above says it can — nothing is retried at "
+            "a third setting, because DEC-098 forbids it and because a sixth attempt would make "
+            "every earlier limit meaningless.",
+            "",
+        ]
+    #: **Only on a GO.** DEC-098 asks for the 40-pair estimate as a consequence of passing, and
+    #: printing a costing for an experiment the same page has just declared DROPPED reads as a plan.
+    pairs = s["both_outcomes"]
+    if go and pairs:
+        rate = pairs / max(1, s["questions"])
+        per_question = s["usd"] / max(1, s["questions"])
+        needed = int(round(40 / rate))
+        lines += [
+            "### What 40 matched pairs would cost at the measured rate",
+            "",
+            f"At **{100 * rate:.1f}%** of questions yielding a pair ({pairs} of {s['questions']}), "
+            f"40 pairs needs about **{needed:,} questions** sampled, at "
+            f"**${per_question:.4f}** per question of clean runs = "
+            f"**${needed * per_question:.2f}**. "
+            "⚠️ That is the *clean-run* cost only: it excludes injection, diagnosis and the human "
+            "labelling, which PROPOSED DEC-093 costed at 5–7 hours per annotator for 40 pairs. "
+            "**Money is not the constraint here; pair supply and wall-clock are.**",
+            "",
+        ]
+    return lines
+
+
 def run_pilot(
     conn: Any,
     *,
@@ -324,6 +493,7 @@ def run_pilot(
     questions: list[dict[str, Any]] | None = None,
     limit_usd: float | None = None,
     usd_per_run: float = 0.0,
+    temperature: float = 0.0,
 ) -> PilotReport:
     """Run the pilot for real. Every call is ledgered; a budget refusal propagates.
 
@@ -342,6 +512,7 @@ def run_pilot(
     outcomes: list[QuestionOutcome] = []
     total_usd, total_calls, total_trunc, total_err = 0.0, 0, 0, 0
     total_empty, total_recovered, total_unrecovered, total_provider = 0, 0, 0, 0
+    error_codes: Counter[str] = Counter()
 
     stopped_early = 0
     for position, row in enumerate(rows):
@@ -356,10 +527,19 @@ def run_pilot(
             type=str(row.get("type", "")),
             level=str(row.get("level", "")),
             row=row,
+            runs_requested=runs_per_question,
         )
         for attempt in range(runs_per_question):
             run_id = f"rd-{row['id']}-{attempt}"
-            client = LedgeredClient(client=LlmClient(conn=conn), run_id=run_id, seed=attempt)
+            #: One seed per attempt, so the five runs of a question are five different samples
+            #: rather than five re-reads of one cached answer (`temperature` and `seed` are both
+            #: in the cache key).
+            client = LedgeredClient(
+                client=LlmClient(conn=conn),
+                run_id=run_id,
+                seed=attempt,
+                temperature=temperature,
+            )
             try:
                 outcome.results.append(
                     run_app(
@@ -382,6 +562,7 @@ def run_pilot(
             total_recovered += client.recovered
             total_unrecovered += client.technical_failures
             total_provider += client.provider_failures
+            error_codes.update(client.error_codes)
         outcomes.append(outcome)
 
     return PilotReport(
@@ -395,6 +576,9 @@ def run_pilot(
         unrecovered=total_unrecovered,
         provider_failures=total_provider,
         stopped_early=stopped_early,
+        temperature=temperature,
+        runs_per_question=runs_per_question,
+        error_codes=dict(error_codes),
     )
 
 
@@ -423,22 +607,37 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
     s = report.summary()
     by_cell = Counter((o.type, o.level) for o in report.outcomes)
     lines = [
-        "# ResearchDesk clean-run pilot (DEC-094, re-run under DEC-095)",
+        "# ResearchDesk clean-run trial (DEC-098) — the last one",
         "",
         "> **Dev seeds only (03 §3.2), so nothing here may reach a reported result.** No fault "
         "injection, no diagnosis, no Fixer. Every call is in the ledger at list price; the budget "
         "guard was in force throughout. Generated by `agentdoctor researchdesk pilot`.",
         "",
-        "> **This run supersedes the first pilot.** That one scored HotpotQA exact match and "
-        "counted every broken agent turn as a wrong answer, so 49 of its 120 runs were harness "
-        "faults recorded as app failures and 18 of its 73 answered runs were right answers in the "
-        "wrong format. DEC-095 fixes both: an unobtainable turn is a `TECHNICAL-FAILURE` and is "
-        "excluded, and answers are scored by the DEC-095 rule with exact match reported beside it.",
+        "> **What this run is, and what came before it.** The first pilot (DEC-094) scored "
+        "HotpotQA exact match and counted every broken agent turn as a wrong answer, so 49 of 120 "
+        "runs were harness faults recorded as app failures; **DEC-095** fixed both and re-ran it. "
+        "That re-run was clean but, as the 25 Dec audit found, **79 of its 120 runs never "
+        "requested a paragraph** and `READ:` was used zero times, so it measured what the model "
+        "remembers "
+        "rather than what the app retrieves (`reports/researchdesk_search_audit.md`). **This run "
+        "is DEC-098's trial:** the evidence gate and the titled-`FOUND:` contract are in force, "
+        "there are five runs per question at five seeds, and the temperature is 0.7 — because "
+        "at temperature 0 the both-outcomes rate was measuring determinism rather than the app. "
+        "**It is the last trial: DEC-098 says so before it ran.**",
         "",
+        *render_verdict(report),
         "## The number this pilot exists to produce",
         "",
         f"**{s['both_outcomes']} of {s['questions']} questions produced BOTH a correct and a wrong "
         f"clean run**, counting usable runs only.",
+        "",
+        f"Runs were sampled at **temperature {report.temperature}**, "
+        + (
+            "one seed per run, so the five runs of a question are five genuinely different "
+            "samples."
+            if report.temperature > 0
+            else "so repeated runs of a question differ only by seed."
+        ),
         "",
         "PROPOSED DEC-093's paired design needs exactly these: the natural failure is the wrong "
         "run, and the planted failure starts from a correct run of the **same question**. "
@@ -446,14 +645,20 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
         f"{'pair' if s['both_outcomes'] == 1 else 'pairs'} from {s['questions']} questions** is "
         "the rate that decides how many questions that design must sample.",
         "",
-        f"⚠️ **{s['stable'] + s['always_wrong']} of the {s['questions']} questions gave the SAME "
-        f"outcome on all {RUNS_PER_QUESTION} runs** ({s['stable']} right every time, "
-        f"{s['always_wrong']} wrong every time). The runs differ only by seed and the temperature "
-        "is 0, so **this app is very nearly deterministic** and the both-outcomes rate is a "
-        "property of that, not of the questions being uniformly easy or hard. A paired design "
-        "cannot be built on run-to-run variation at this setting: it needs either far more "
-        f"questions (at {100 * s['both_outcomes'] / max(1, s['questions']):.1f}% per question) or "
-        "a deliberate source of variation, which is a decision, not a parameter.",
+        f"**{s['stable'] + s['always_wrong']} of the {s['questions']} questions gave the SAME "
+        f"outcome on every usable run** ({s['stable']} right on all "
+        f"{report.runs_per_question}, {s['always_wrong']} wrong on all of theirs)"
+        + (
+            ". At temperature 0 that figure was 39 of 40, because the runs then differed only by "
+            "seed and the app was very nearly deterministic. **Sampling is what produced the "
+            "pairs**, and the cost of it is in the technical-failure line below: the same "
+            "sampling that makes two runs of one question differ also lets the model emit a "
+            "native call the provider rejects."
+            if report.temperature > 0
+            else ". The runs differ only by seed at temperature 0, so **this app is very nearly "
+            "deterministic** and the both-outcomes rate is a property of that, not of the "
+            "questions being uniformly easy or hard."
+        ),
         "",
         "## Accuracy, and what the wrong runs actually are",
         "",
@@ -471,7 +676,8 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
         f"| usable runs that produced no answer | {s['no_answer']} |",
         f"| crashes | **{s['crashes']}** |",
         f"| median steps per usable run | {s['median_steps']} |",
-        f"| questions correct on all {RUNS_PER_QUESTION} (stable, 03 §3.2) | {s['stable']} |",
+        f"| questions correct on all {report.runs_per_question} (stable, 03 §3.2) | "
+        f"{s['stable']} |",
         f"| questions wrong on all usable runs | {s['always_wrong']} |",
         f"| **questions with both outcomes** | **{s['both_outcomes']}** |",
         "",
@@ -537,12 +743,36 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
         "",
     ]
     if s["technical_failures"]:
+        truncated = max(0, report.unrecovered - report.provider_failures)
         lines += [
+            "## Why the technical failures happened",
+            "",
             f"⚠️ **{s['technical_failures']} of {s['runs']} runs are technical failures** "
             f"({100 * s['technical_failures'] / max(1, s['runs']):.1f}%): an agent turn could not "
             "be obtained even after the retry. **They are excluded from accuracy and from the "
             "both-outcomes count**, because a run the harness broke is not a run the agents got "
             "wrong. They are not free - the calls are in the ledger and in the cost above.",
+            "",
+            f"They split into **{report.provider_failures} provider refusals** and "
+            f"**{truncated} turns that came back empty twice**. The refusals, by the provider's "
+            "own error code, counted across every attempt including the client's internal "
+            "retries:",
+            "",
+            "| provider error code | attempts |",
+            "|---|---:|",
+        ]
+        for code, count in sorted(report.error_codes.items(), key=lambda kv: -kv[1]):
+            lines.append(f"| `{code}` | {count} |")
+        lines += [
+            "",
+            "**`tool_use_failed` is the first pilot's failure mode returning.** It means the model "
+            "emitted a *native* call — `repo_browser.search`, `assistant<|channel|>analysis` — "
+            "against a request that sends no tool list and no tool choice at all. DEC-095 removed "
+            "every word that invites it from the prompt, and the temperature-0 re-run logged "
+            "**zero** of them; this run, at 0.7, logs them again. **The prompt did not change "
+            "between those two runs. The sampling did.** So the honest reading is that the same "
+            "knob that bought run-to-run variation also re-opened a format failure the prompt "
+            "alone cannot close, and the two cannot be separated by anything measured here.",
             "",
         ]
     if s["padded"]:

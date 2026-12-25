@@ -10,7 +10,7 @@
 > 4. Commit the update: `docs: update progress`. Use real timestamps; never squash or rebase.
 > 5. **Advisor loop (DEC-050):** Claude Code is the only one that commits here. It ends each session with a HANDOFF block; Rehman pastes it to the planning chat (advisor), which sends back doc changes + the next prompt.
 
-**Last updated:** 25 Dec 2026 · by: Claude Code (**the second pilot was measuring recall, not retrieval: 79 of its 120 runs never requested a paragraph and `READ:` was used zero times, because the prompt never listed the ten titles. The app now refuses a finding until something has been read, and names the paragraph it used.** Earlier: **the pilot was re-run after two HARNESS faults were fixed — 0 technical failures, 0 provider 400s — but only 1 of 40 questions gives both outcomes, so the app is near-deterministic. And training a scorer on NATURAL failures did NOT fix transfer: 9.9 recall@1 against a 9.5 uniform ranking, so the operative variable looks like the CORPUS, not the fault's origin — a claim of ours is withdrawn.** Earlier: **🔒 ESCALATION POLICY FROZEN — `policy-freeze-v1`, cascade τ = 0.80**)
+**Last updated:** 25 Dec 2026 · by: Claude Code (**⛔ THE SAME-APP PLANTED-VS-NATURAL EXPERIMENT IS DROPPED under DEC-098, whose five limits were committed before the trial ran. Four of them pass and the pair rate went from 1-in-40 to 18-in-40 at temperature 0.7 — but technical failures went 0% → 14.5%, because the same sampling re-opened the native-tool-call refusal that temperature 0 suppressed. Earlier in the session: the second pilot was measuring recall, not retrieval — 79 of its 120 runs never requested a paragraph and `READ:` was used zero times, because the prompt never listed the ten titles.** Earlier: **the pilot was re-run after two HARNESS faults were fixed — 0 technical failures, 0 provider 400s — but only 1 of 40 questions gives both outcomes, so the app is near-deterministic. And training a scorer on NATURAL failures did NOT fix transfer: 9.9 recall@1 against a 9.5 uniform ranking, so the operative variable looks like the CORPUS, not the fault's origin — a claim of ours is withdrawn.** Earlier: **🔒 ESCALATION POLICY FROZEN — `policy-freeze-v1`, cascade τ = 0.80**)
 
 ---
 
@@ -65,6 +65,12 @@
 - ⚖️ **Two deliberate non-enforcements, both of which could have manufactured a result.** The cited title is **never compared against `Corpus.gold`**, and a title naming no real paragraph is **accepted** and merely counted: an app that cannot cite the wrong source cannot produce the natural failures the whole experiment exists to collect. And a **`NO-EVIDENCE` run stays in the accuracy denominator**, unlike a `TECHNICAL-FAILURE` — the harness obtained every turn it asked for; the agent is what would not comply.
 - 💸 **The cost guard was re-measured against the ledger, not re-guessed.** `INPUT_TOKENS_PER_CALL` 350 → **1500** (the 409 ledgered calls ran to a **max of 901** input tokens, so the old "conservative ceiling", set from four smoke-test calls, was *below* the observed maximum), and `CALLS_PER_RUN_ESTIMATE` 5 → **8**, because a refused reply is a paid call that produces no step.
 - ✅ **16 new tests, all of them pinning one half of the fix**, including that the title list is rendered by one template so it cannot become a channel for the gold flag, and that the prompt still says *tool* nowhere and *function* nowhere — the two words behind the first pilot's 618 provider 400s. **1,108 passed, 12 skipped, 0 failures.**
+
+- ⛔ **TASK 2 — DEC-098's last trial RAN and it is a NO-GO on one of the five limits. The same-app planted-vs-natural experiment is DROPPED, and that is being applied rather than argued with.** (`reports/researchdesk_trial.md`.) **DEC-098 was committed at `2ccce15`, before any call**, with all five limits in code so the verdict is computed rather than read. Smoke test first: 3 questions × 5 runs, **$0.0086 over 15 runs → $0.000573 a run → $0.1147 projected for 40 × 5**, against the $0.50 limit, so it proceeded. **Actual $0.1202 by the ledger, 1,173 calls.**
+- 🎉 **Four of the five limits pass, and one of them by eighteen times: 18 of 40 questions produced both a correct and a wrong run, against 1 of 40 at temperature 0.** Evidence rate **97.8%** against the 95% limit (the gate works), accuracy **73.6%** inside the 40–80% band, median steps **5** exactly on the limit. **The paired design's supply problem is solved.**
+- ⛔ **And limit (b) fails: technical failures 14.5% (29 of 200) against the "< 5%" limit.** Measured cause, not guessed: **170 `tool_use_failed` and 13 `output_parse_failed`** across all attempts — the model emitting a *native* call (`repo_browser.search`, `assistant<|channel|>analysis`) against a request that sends no tool list at all. **DEC-095's prompt fix took this to zero at temperature 0; the prompt did not change and 0.7 brings it back.** So **the same knob that bought the pairs re-opened a format failure the prompt alone cannot close**, and nothing measured here separates the two.
+- ✍️ **One thing recorded rather than quietly kept: the report was generated twice and the second pass moved the number the verdict turns on.** Two presentation bugs were fixed — `stable` compared against the module default of **3** runs while the trial asked for **5**, and the determinism paragraph was hard-coded to "temperature is 0" — and regenerating was expected to be a free cache replay. **It was not: a provider refusal is never cached**, so the pass necessarily re-attempted exactly the failed calls (957 of 983 were hits) and some succeeded: **29 → 22 of 200, 14.5% → 11.0%, $0.0028 more.** **Both fail limit (b) and the verdict is unchanged, which is the only reason this is a note and not a second trial.** The report has **not** been generated a third time and will not be — a count that drifts downward each time it is recomputed is indistinguishable from one that was fished for — and `pilot.py`'s docstring now says so for the next person.
+- 🧭 **What is dropped, and what is not.** DEC-098's consequence is applied in full: no sixth run, no amended limit, no third temperature. **The practice pack was NOT written**, because DEC-098 asks for one only on a GO, and the 40-pair costing is kept as a measurement rather than a plan. What survives as evidence is the pair rate and the mechanism behind the failure, both of which are facts about this app that no previous run could produce.
 
 ## 3-old. Status as of 24 Dec 2026 (sixth session)
 
@@ -572,6 +578,17 @@
 ## 5a. % complete (DEC-059 rule 3)
 
 **Overall: 67.0%** · **Paper track (M1–M5): 91.4%** · *(24 Dec, second session: M6 0% → 20% for the build under DEC-090. The paper track is unmoved — nothing in M1–M5 changed share.)*
+
+**25 Dec, TASK 2, moves NOTHING, and M6 stays at 30%.** DEC-098's trial closed a question that had
+been open for three sessions — this app can supply matched pairs (18 of 40) and cannot supply them
+cleanly (14.5% technical failures) — but **what it closed was an experiment that is now DROPPED, and
+a dropped experiment is not an M6 deliverable.** RQ3 is the Fixer-against-re-run comparison of
+DEC-091, and none of it moved: no fault injection, no diagnosis, no RQ3 number. On this project's
+convention the credit for "the app is wired and the both-outcomes rate is measured" was taken at the
+fourth session's 30% and re-measuring it does not add any. **No credit was taken for the `stable`
+bug or the report-regeneration drift** either; both are defects in work counted in this same
+session, and fixing them restores credit rather than adding any. *(The README's stray "M6 at 35%"
+is a documentation error, corrected to 30% in TASK 4 — it was never backed by a table.)*
 
 **25 Dec, TASK 1, moves NOTHING.** Discovering that 79 of 120 runs never searched, and fixing the
 prompt defect and the missing evidence gate behind it, is a **correction to M6 work already counted**

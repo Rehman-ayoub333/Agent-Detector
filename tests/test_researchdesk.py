@@ -474,6 +474,107 @@ class TestTheReportCountsTheGate:
         assert "`NO-EVIDENCE`" in text
 
 
+class TestDEC098Limits:
+    """The five go/no-go limits, as committed on 25 Dec 2026 **before** the trial ran.
+
+    **This class is the reason the verdict cannot be re-read.** The limits are constants and the
+    verdict is computed from them, so changing what counts as a pass means editing a number here
+    and watching this test fail — which is exactly the friction a pre-committed limit is for.
+    """
+
+    def test_the_thresholds_are_the_ones_dec_098_committed(self) -> None:
+        from agentdoctor.researchdesk import pilot
+
+        assert pilot.MIN_EVIDENCE_RATE == 0.95
+        assert pilot.MAX_TECHNICAL_FAILURE_RATE == 0.05
+        assert pilot.MIN_ACCURACY == 0.40
+        assert pilot.MAX_ACCURACY == 0.80
+        assert pilot.MIN_BOTH_OUTCOMES == 4
+        assert pilot.MIN_MEDIAN_STEPS == 5
+
+    def build(self, **overrides):
+        """A report whose summary can be bent one limit at a time."""
+        from agentdoctor.researchdesk.pilot import PilotReport
+
+        passing = {
+            "runs": 200,
+            "usable_runs": 200,
+            "questions": 40,
+            "technical_failures": 0,
+            "evidence_rate": 1.0,
+            "evidence_used_evidence": 200,
+            "accuracy": 0.60,
+            "both_outcomes": 8,
+            "median_steps": 5,
+            "usd": 0.4,
+        }
+        passing.update(overrides)
+
+        class Bent(PilotReport):
+            def summary(self):  # type: ignore[override]
+                return passing
+
+        return Bent(outcomes=[], usd=passing["usd"], truncations=0, calls=0)
+
+    def test_all_five_holding_is_a_go(self) -> None:
+        from agentdoctor.researchdesk.pilot import go_no_go
+
+        limits, go = go_no_go(self.build())
+        assert go is True
+        assert [limit.passed for limit in limits] == [True] * 5
+
+    @pytest.mark.parametrize(
+        ("overrides", "index"),
+        [
+            ({"evidence_rate": 0.94, "evidence_used_evidence": 188}, 0),
+            ({"technical_failures": 10}, 1),
+            ({"accuracy": 0.39}, 2),
+            ({"accuracy": 0.81}, 2),  # the upper bound is a limit too
+            ({"both_outcomes": 3}, 3),
+            ({"median_steps": 4}, 4),
+        ],
+    )
+    def test_any_single_failure_is_a_no_go(self, overrides, index) -> None:
+        """**One failure is enough**, and DEC-098's consequence then is DROPPED, not a re-run."""
+        from agentdoctor.researchdesk.pilot import go_no_go
+
+        limits, go = go_no_go(self.build(**overrides))
+        assert go is False
+        assert limits[index].passed is False
+
+    def test_a_no_go_report_states_the_experiment_is_dropped(self) -> None:
+        from agentdoctor.researchdesk.pilot import render_verdict
+
+        text = "\n".join(render_verdict(self.build(both_outcomes=0)))
+        assert "NO-GO" in text
+        assert "DROPPED" in text
+
+    def test_temperature_reaches_the_provider_params_and_defaults_to_zero(self) -> None:
+        """DEC-098 permits 0.7 **for ResearchDesk only**, so it must be explicit, never ambient."""
+        from agentdoctor.researchdesk.live import LedgeredClient
+
+        seen: list[dict] = []
+
+        class Recording:
+            def complete(self, **kwargs):
+                seen.append(kwargs["params"])
+                return None, type("R", (), {"response_json": "hi", "status": "ok"})()
+
+        assert LedgeredClient(client=Recording(), run_id="r").temperature == 0.0
+        LedgeredClient(client=Recording(), run_id="r", temperature=0.7).complete("A", "p")
+        assert seen[0]["temperature"] == 0.7
+
+    def test_no_model_role_carries_a_temperature(self) -> None:
+        """If a role set one, DEC-098's "ResearchDesk only" would be false the moment it changed."""
+        import yaml
+
+        from agentdoctor.paths import REPO_ROOT
+
+        models = yaml.safe_load((REPO_ROOT / "configs" / "models.yaml").read_text(encoding="utf-8"))
+        for name, role in (models.get("roles") or {}).items():
+            assert "temperature" not in (role or {}), f"role {name} sets a temperature"
+
+
 # --------------------------------------------------------------------------- admissibility
 
 
@@ -1088,7 +1189,7 @@ class TestPracticePack:
         )
         from agentdoctor.researchdesk.app import AppResult
 
-        outcome.results = [AppResult(trace=trace, correct=False)]
+        outcome.results = [AppResult(trace=trace, correct=False, used_evidence=True)]
         return PilotReport(outcomes=[outcome], usd=0.0, truncations=0, calls=1)
 
     def test_a_trace_carries_everything_an_annotator_needs(self, tmp_path) -> None:
@@ -1167,8 +1268,8 @@ class TestPracticePack:
         That pack was ten files and none of them was a reasoning error: seven had an agent
         returning an empty reply and three were right answers marked wrong by exact match. Three
         of the ten were also the same question three times. This fixes every eligible run against
-        all four filters at once — a near miss, a padded answer, a technical failure, a trace with
-        an empty step, and a second run of a question already taken.
+        all five filters at once — a near miss, a padded answer, a technical failure, a trace with
+        an empty step, a run that never searched, and a second run of a question already taken.
         """
         from agentdoctor.researchdesk import practice
         from agentdoctor.researchdesk.app import AppResult
@@ -1180,10 +1281,14 @@ class TestPracticePack:
             )
             for answer in answers:
                 trace, _ = scripted_run(answer=answer)
-                out.results.append(AppResult(trace=trace, correct=False))
+                out.results.append(AppResult(trace=trace, correct=False, used_evidence=True))
             for answer in technical:
                 trace, _ = scripted_run(answer=answer)
-                out.results.append(AppResult(trace=trace, correct=False, technical_failure=True))
+                out.results.append(
+                    AppResult(
+                        trace=trace, correct=False, technical_failure=True, used_evidence=True
+                    )
+                )
             return out
 
         blank = Step(idx=1, agent=PLANNER, kind="message", content="")
@@ -1208,7 +1313,18 @@ class TestPracticePack:
             truncations=0,
             calls=1,
         )
-        report.outcomes[0].results.append(AppResult(trace=empty_step, correct=False))
+        report.outcomes[0].results.append(
+            AppResult(trace=empty_step, correct=False, used_evidence=True)
+        )
+        #: DEC-098's fifth filter: a wrong answer from a run that never looked anything up asks an
+        #: annotator which step was decisive when there was only ever one step to choose.
+        memory_only, _ = scripted_run(answer="1791")
+        report.outcomes.append(
+            outcome("t-nosearch", "1815", [])
+        )
+        report.outcomes[-1].results.append(
+            AppResult(trace=memory_only, correct=False, used_evidence=False)
+        )
 
         chosen = practice.eligible(report)
         assert [o.task_id for o, _ in chosen] == ["t-wrong"], (
