@@ -1,0 +1,95 @@
+{
+  "phase": "results",
+  "n_runs": 280,
+  "tests": {
+    "test1_frozen_policy": {
+      "name": "Test 1: frozen policy (cascade, tau=0.80)",
+      "rate": 0.9,
+      "accuracy": 0.3392857142857143,
+      "delta": 0.0028571428571428914,
+      "delta_low": -0.014398267844579296,
+      "delta_high": 0.020570264269845897,
+      "cost_per_run": 0.006651457535714286,
+      "n": 280,
+      "breakdown": {
+        "both_wrong": 149,
+        "missed_help": 5,
+        "wasted_escalation": 38,
+        "made_worse": 15,
+        "help_delivered": 50,
+        "not_escalated_cheap_right": 7,
+        "not_escalated_both_wrong": 16,
+        "cheap_alone_right": 60,
+        "strong_alone_right": 98,
+        "both_wrong_same_step": 85
+      },
+      "detail": {
+        "tau": 0.8,
+        "cascade": true,
+        "signals": [
+          "scorer_top1_prob",
+          "scorer_margin",
+          "scorer_entropy",
+          "n_steps",
+          "n_agents",
+          "cheap_matches_scorer_top1",
+          "cheap_step_distance",
+          "cheap_confidence",
+          "cheap_abstained"
+        ],
+        "refitted": false,
+        "delta_verified_by_sampling": 0.002932142857142883
+      }
+    },
+    "test3_chosen": {
+      "name": "Test 3 (a): escalate iff A3 and A6 disagree",
+      "rate": 0.5821428571428572,
+      "accuracy": 0.32142857142857145,
+      "delta": 0.028137755102040807,
+      "delta_low": 7.687110048193731e-05,
+      "delta_high": 0.055873912933883836,
+      "cost_per_run": 0.004941831039115646,
+      "n": 280,
+      "breakdown": {
+        "both_wrong": 103,
+        "missed_help": 15,
+        "wasted_escalation": 10,
+        "made_worse": 10,
+        "help_delivered": 40,
+        "not_escalated_cheap_right": 40,
+        "not_escalated_both_wrong": 62,
+        "cheap_alone_right": 60,
+        "strong_alone_right": 98,
+        "both_wrong_same_step": 85
+      },
+      "detail": {
+        "fitted_parameters": 0,
+        "n_missing_answer": 0,
+        "n_abstain": 13,
+        "second_system": "A6",
+        "delta_verified_by_sampling": 0.027821428571428608
+      }
+    }
+  },
+  "baselines": {
+    "always_cheap": {
+      "accuracy": 0.21428571428571427,
+      "cost_per_run": 0.0008960411071428571
+    },
+    "always_strong": {
+      "accuracy": 0.35,
+      "cost_per_run": 0.00729094825
+    },
+    "oracle": {
+      "accuracy": 0.4107142857142857,
+      "note": "escalates exactly when it helps; not achievable, quoted as the ceiling"
+    }
+  },
+  "early_warning": {
+    "rate": 0.9,
+    "half_cost_limit": 0.37,
+    "break_even_limit": 0.87,
+    "fires_half_cost": true,
+    "fires_break_even": true
+  }
+}
