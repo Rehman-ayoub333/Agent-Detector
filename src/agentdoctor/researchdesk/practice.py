@@ -26,7 +26,8 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:  # pragma: no cover - import only for typing
     from agentdoctor.researchdesk.pilot import PilotReport, QuestionOutcome
 
-#: The four codes an annotator may use instead of a step number (PROPOSED DEC-093 §3.3).
+#: The four codes an annotator may use instead of a step number
+#: (`docs/PROPOSAL_same_app_planted_vs_natural.md` §3.3, DROPPED under DEC-098).
 CODES: tuple[str, ...] = ("STEP", "NO-SINGLE-STEP", "NOT-ANSWERABLE", "AMBIGUOUS")
 
 #: The answer sheet's columns, deliberately empty. `file` is pre-filled so the rows line up with

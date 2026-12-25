@@ -1,11 +1,44 @@
-# PROPOSED DEC-093 — planted vs natural errors inside ResearchDesk, frozen policy applied as is
+# PROPOSAL (DROPPED) — planted vs natural errors inside ResearchDesk
 
-> ⚠️ **THIS IS A PROPOSAL, NOT A DECISION. Nothing here is locked and nothing has been run.** It is
-> written as a decision entry so that Rehman can approve, amend or reject it as one. Until he does,
-> it must not be cited, must not appear in `docs/decisions.md`, and no call may be made against it.
-> **$0 spent writing it; the costs below are projections from measured token counts.**
+> ⛔ **DROPPED on 25 December 2026 under DEC-098. This document is kept as the record of a design
+> that was tested and did not survive its own go/no-go limits. It was never a decision, was never
+> locked, and must not be cited as one.**
+>
+> **Why the file is called this.** It used to be `PROPOSED_DEC-093_same_app_experiment.md`, which
+> clashed with the real **DEC-093** — Rehman's 24 December decision to run a second cheap model,
+> an entirely different thing. Renamed on 25 December 2026 so that the two cannot be confused;
+> **every reference to "PROPOSED DEC-093" in a dated report or decision entry is left exactly as
+> written**, because those record what was said on the day they were written.
+>
+> ### What killed it, in the order the evidence arrived
+>
+> 1. **The first pilot (DEC-094) measured 4 of 40 questions with both outcomes**, which §4.1a below
+>    already records as thin.
+> 2. **The DEC-095 re-run measured 1 of 40**, because at temperature 0 the app is very nearly
+>    deterministic: the pair rate was a property of the sampling setting, not of the questions.
+> 3. **The 25 December audit found that 79 of those 120 runs never requested a paragraph at all**
+>    (`reports/researchdesk_search_audit.md`), so the app was not even doing the retrieval the
+>    design assumes. That was fixed: the prompt lists the paragraph titles, a finding is refused
+>    until a search or read has returned one, and a finding must name the paragraph it used.
+> 4. **DEC-098's trial then ran with five pre-committed go/no-go limits, and the pair supply
+>    problem was SOLVED: 18 of 40 questions give both outcomes at temperature 0.7**, with a 97.8%
+>    evidence rate, 73.6% accuracy and a median of 5 steps — four of the five limits passed.
+> 5. ⛔ **The fifth failed. Technical failures reached 14.5% against a "under 5%" limit**, caused by
+>    170 `tool_use_failed` provider refusals: at temperature 0.7 the model emits a *native* tool call
+>    against a request that sends no tool list at all. The temperature-0 run logged **zero** of
+>    these with the same prompt. **So the same knob that bought the pairs re-opened a format failure
+>    the prompt alone cannot close**, and nothing measured separates the two.
+>
+> **DEC-098 fixed those limits before the trial ran precisely so that this result could not be
+> re-read as a pass, and it has not been.** No sixth run, no amended limit, no third temperature.
+> `reports/researchdesk_trial.md` has the figures.
+>
+> **What a future version of this would need**, if Rehman ever wants one — and it would need a new
+> dated decision from him, because DEC-098 forbids another attempt under this one: a source of
+> run-to-run variation that does **not** also destabilise the output format. Raising the
+> temperature is the only lever this app currently has, and it does both at once.
 
-**Proposed:** 24 December 2026 · **Status:** awaiting Rehman · **Supersedes:** nothing ·
+**Proposed:** 24 December 2026 · **Dropped:** 25 December 2026 (DEC-098) · **Supersedes:** nothing ·
 **Depends on:** DEC-090 (M6 build-only) and DEC-091 (RQ3 plan). This is a *different* experiment
 from RQ3 and does not change either.
 

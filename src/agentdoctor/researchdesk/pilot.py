@@ -4,9 +4,11 @@ Three runs of it exist. **DEC-094** at 3 runs per question and temperature 0; **
 after two harness faults were fixed; **DEC-098** at 5 runs and temperature 0.7, with its five
 go/no-go limits fixed in `go_no_go` below before it ran.
 
-**What it is for, and it is one number.** PROPOSED DEC-093's paired planted-vs-natural design needs
-questions that produce **both a correct and a wrong clean run**. Nobody has measured how many there
-are, so the design currently rests on a guess. **This pilot measures it.**
+**What it is for, and it is one number.** The same-app planted-vs-natural design needed questions
+that produce **both a correct and a wrong clean run**, and this pilot measured how many there are:
+4 of 40, then 1 of 40 at temperature 0, then **18 of 40 at temperature 0.7**.
+⛔ **That design is now DROPPED** (`docs/PROPOSAL_same_app_planted_vs_natural.md`, DEC-098): the
+pair supply was solved and the technical-failure limit was not.
 
 **What it is not.** No fault injection, no diagnosis, no Fixer, no RQ3 measurement — those stay
 behind DEC-091. **Dev seeds only** (03 §3.2), so nothing here can reach a reported result.
@@ -478,7 +480,8 @@ def render_verdict(report: PilotReport) -> list[str]:
             f"**${per_question:.4f}** per question of clean runs = "
             f"**${needed * per_question:.2f}**. "
             "⚠️ That is the *clean-run* cost only: it excludes injection, diagnosis and the human "
-            "labelling, which PROPOSED DEC-093 costed at 5–7 hours per annotator for 40 pairs. "
+            "labelling, which the same-app proposal costed at 5–7 hours per annotator for 40 "
+            "pairs. "
             "**Money is not the constraint here; pair supply and wall-clock are.**",
             "",
         ]
@@ -639,7 +642,7 @@ def render(report: PilotReport, *, projected_usd: float, limit_usd: float) -> st
             else "so repeated runs of a question differ only by seed."
         ),
         "",
-        "PROPOSED DEC-093's paired design needs exactly these: the natural failure is the wrong "
+        "The same-app paired design needs exactly these: the natural failure is the wrong "
         "run, and the planted failure starts from a correct run of the **same question**. "
         f"**{s['both_outcomes']} usable "
         f"{'pair' if s['both_outcomes'] == 1 else 'pairs'} from {s['questions']} questions** is "

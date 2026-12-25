@@ -109,7 +109,7 @@ Hugging Face commit it came from. 23 runs were excluded for GAIA overlap with th
 | M7 | Dashboard | 0% |
 | M8 | Final submission | 0% |
 
-**Overall 67.0%; paper track (M1-M5) 91.4%.** `docs/PROGRESS.md` is the authoritative status file. (DEC-059 rule 3's weights: M1 10, M2-M5 15 each, M6-M8 10 each. M6 moving 0% -> 20% is the whole of the change; the paper track is unmoved.)
+**Overall 67.0%; paper track (M1-M5) 91.4%.** `docs/PROGRESS.md` is the authoritative status file. (DEC-059 rule 3's weights: M1 10, M2-M5 15 each, M6-M8 10 each. **This table is the authority**: two prose bullets below it had drifted to 35% for M6 and 60% for M5 and were corrected to match it on 25 December 2026. Nothing in the 25 December session moved a percentage - a withdrawn claim, a dropped experiment and a shortened paper are corrections to work already counted.)
 
 What those partial numbers do and do not mean:
 
@@ -120,7 +120,7 @@ What those partial numbers do and do not mean:
   day-at-a-time schedule that put completion at 15 January 2027 ended when the Groq Developer tier
   took effect on 23 December (DEC-086), which raised the pacer from 8,000 to 250,000 tokens a
   minute and turned three weeks of queued calls into one afternoon.
-- **M6 at 35% - the pilot has run twice, and the first run measured the harness rather than the
+- **M6 at 30% - the pilot has run twice, and the first run measured the harness rather than the
   app.** The advisor read all ten files of the first practice pack and found that **none was a
   reasoning error**: seven had an agent returning an empty reply and three were correct answers
   marked wrong by exact match. Both causes were measured and fixed under **DEC-095** - every one of
@@ -182,7 +182,7 @@ What those partial numbers do and do not mean:
   code**, and every figure agrees to its published precision. **F1 and F2 are drawn**
   (`reports/figures/`, PNG + PDF). What remains is the 1 February novelty re-check and the
   28 February M4 freeze.
-- **M5 at 60%** - **the draft is complete: all nine sections are written and there are no
+- **M5 at 70%** - **the draft is complete: all nine sections are written and there are no
   placeholders left.** The abstract and introduction are framed around the split result and the
   transfer lesson; §5.4-§5.6 carry the test-set results; **§5.7 diagnoses the out-of-domain failure
   and is fenced as post-hoc exploratory**; §7 leads with the transfer failure as limitation 1; §8
