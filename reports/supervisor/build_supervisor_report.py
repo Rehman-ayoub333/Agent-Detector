@@ -222,6 +222,49 @@ NEXT = [
     "Repair experiment (RQ3) in February. Paper draft gate: 26 March 2027. Final submission: June 2027.",
 ]
 CHANGELOG = CHANGELOG + [("24 Dec 2026", "Report 14: test sets opened; planted errors met the target, natural errors missed it; paper drafted.")]
+# ---- Report 15 updates (25 Dec 2026)
+REPORT_NO = 15
+REPORT_DATE = "25 December 2026"
+OVERALL = "67.0%"
+PROGRESS = [r for r in PROGRESS if not r[0].startswith("M6")]
+PROGRESS.insert(5, ("M6 Repair experiment (RQ3)", 10, 30, "Test application built; second trial found that it often skips its search step"))
+DONE = [d for d in DONE if "automated tests pass" not in d] + [
+    "Second cheap model (gpt-oss-120b) tested: planted errors 90.0%, natural errors 34.2%. The policy still fails on natural errors.",
+    "Closest related paper found (arXiv 2612.08485); novelty claims in the paper narrowed to match.",
+    "Three exploratory studies at no cost: a simpler escalation rule, a scorer trained on an outside dataset, and a learning curve.",
+    "ResearchDesk trial repeated after fixing empty replies and answer matching: 120 runs, no technical failures.",
+    "1,092 automated tests pass; every paid call logged.",
+]
+RESULT_TABLES = RESULT_TABLES[:1] + [
+    ("Simpler rule: escalate when the cheap model and the scorer disagree (exploratory)",
+     ["Test set", "Rule", "Always strong", "Random", "Cost"],
+     [["Test B, planted errors (120)", "88.3% [82.5, 94.2]", "79.2%", "77.3%", "39%"],
+      ["Test A, natural errors (181)", "38.7% [31.5, 45.9]", "38.7%", "35.7%", "88%"]]),
+    ("Finding the guilty step on natural errors (Test A, first choice)",
+     ["Scorer", "Trained on", "Result"],
+     [["Version 1 (frozen)", "Planted errors, another dataset", "5.5%"],
+      ["Version 3 (exploratory)", "Natural and planted errors, another dataset", "9.9%"],
+      ["Version 2 (exploratory)", "Natural errors, the same dataset (cross-validated)", "30.7%"],
+      ["Random ranking", "-", "9.5%"]]),
+] + RESULT_TABLES[2:]
+RESULT_NOTE = (
+    "Reading: the main result has not changed. The method works on planted errors and does not transfer to natural "
+    "errors. In the simpler rule, the scorer was cross-validated inside each test set, so it used labels from that "
+    "set; these figures are leads, not results. On natural errors the rule matched the strong model at 88% of its "
+    "cost, but its advantage over random escalation is not established. Training on an outside dataset did not help.")
+BUDGET = [["Spent so far", "USD 8.54 of 20.00"], ["Remaining", "USD 11.46"],
+          ["Paid runs still needed for the main result", "None"]]
+PROBLEMS = PROBLEMS + [
+    ("ResearchDesk agents often answer without searching the documents (at least 68 of 120 runs).",
+     "Search will be made compulsory and the trial repeated before any person labels a run.", "Open"),
+]
+NEXT = [
+    "Make the search step compulsory in ResearchDesk and repeat the trial once.",
+    "Correct two statements in the paper about the outside-dataset scorer, and shorten the main text.",
+    "Move the paper to the TMLR template. Repeat the search for competing papers on 1 February 2027.",
+    "Repair experiment (RQ3) in February. Paper draft gate: 26 March 2027. Final submission: June 2027.",
+]
+CHANGELOG = CHANGELOG + [("25 Dec 2026", "Report 15: second cheap model, three exploratory studies, ResearchDesk trial repeated.")]
 # ---------------------------------------------------------------- LAYOUT
 NAVY = colors.HexColor("#1F3A5F")
 LIGHT = colors.HexColor("#EEF2F7")
