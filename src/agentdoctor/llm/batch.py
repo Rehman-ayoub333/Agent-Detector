@@ -165,12 +165,19 @@ class AnthropicBatchRunner:
         purpose: str = "unspecified",
         free_tier: bool = False,
         arm: str | None = None,
+        resume_batch_id: str | None = None,
     ) -> BatchRun:
         """Run one batch. Raises `BudgetExceeded` before submitting if it would break a cap.
 
         `arm` is stamped onto every row this batch writes (DEC-078). The strong arms A2 and A4 are
         the same model on the same purpose, so without it the ledger cannot say which of them a
         call belongs to — which is what mispriced the headroom table on 18 Dec 2026.
+
+        `resume_batch_id` **polls and collects an already-submitted batch instead of submitting a
+        new one**. The batch id has always been persisted to `experiments` on submission, for the
+        stated reason that a process killed mid-poll would otherwise have to pay twice - but
+        nothing could use it until now. It requires the same `items` in the same order, because the
+        wire ids are positional.
         """
         self._current_arm = arm
         run = BatchRun(model=model)
@@ -231,6 +238,49 @@ class AnthropicBatchRunner:
             extra={"event": "batch_submit", "purpose": purpose, "model": model},
         )
 
+        started = self.clock()
+
+        if resume_batch_id:
+            # RESUME an already-submitted batch instead of submitting a second one.
+            #
+            # `_record_submission` has always persisted the batch id "so that if this process dies
+            # while polling, the id is the only way to collect those results instead of paying for
+            # them twice" - but until now nothing could actually use it, so a killed poller meant
+            # an orphaned batch and a second submission. That happened twice on 25 Dec 2026 when
+            # the environment killed every background task at once.
+            #
+            # Everything after this point - poll, collect, record, store - is the normal path
+            # unchanged, so a resumed batch writes exactly the rows a first-time run would. The
+            # wire ids come from `safe_custom_id(index)`, so resuming REQUIRES the same items in
+            # the same order; a mismatch surfaces as the existing `batch_unknown_id` warning and
+            # those items simply get no result, rather than being silently mispaired.
+            run.batch_id = resume_batch_id
+            run.submitted = len(pending)
+            log.info(
+                "resuming batch %s with %d pending item(s); nothing was resubmitted",
+                resume_batch_id,
+                len(pending),
+                extra={"event": "batch_resume", "batch_id": resume_batch_id},
+            )
+            status = self._poll(run)
+            return self._finish(
+                run,
+                status=status,
+                items=items,
+                pending=pending,
+                by_wire=by_wire,
+                # `schema` is NOT optional here, whatever its default says. `_collect` validates
+                # the returned JSON against it, and without it every valid answer parses as an
+                # abstention - which is exactly what the first version of this branch did: five
+                # Sonnet answers with real steps, evidence and `abstain: false` were stored as
+                # five abstentions. The smoke test caught it before 400 runs did.
+                schema=schema,
+                model=model,
+                purpose=purpose,
+                free_tier=free_tier,
+                started=started,
+            )
+
         requests = [
             {
                 "custom_id": wire,
@@ -241,7 +291,6 @@ class AnthropicBatchRunner:
             for wire, item, _ in pending
         ]
 
-        started = self.clock()
         try:
             batch = self.api().messages.batches.create(requests=requests)
         except Exception as exc:
@@ -268,6 +317,39 @@ class AnthropicBatchRunner:
         self._record_submission(run, purpose=purpose, model=model)
 
         status = self._poll(run)
+        return self._finish(
+            run,
+            status=status,
+            items=items,
+            pending=pending,
+            by_wire=by_wire,
+            schema=schema,
+            model=model,
+            purpose=purpose,
+            free_tier=free_tier,
+            started=started,
+        )
+
+    def _finish(
+        self,
+        run: BatchRun,
+        *,
+        status: str,
+        items: Sequence[BatchItem],
+        pending: list[tuple[str, BatchItem, str]],
+        by_wire: dict[str, tuple[BatchItem, str]],
+        model: str,
+        purpose: str,
+        free_tier: bool,
+        started: float,
+        schema: dict[str, Any] | None,
+    ) -> BatchRun:
+        """Collect a polled batch's results. Shared by the submit path and the resume path.
+
+        Extracted so that resuming an orphaned batch writes **exactly** the rows a first-time run
+        would - the alternative was a second copy of the collection logic, which is how two code
+        paths that are meant to be identical stop being identical.
+        """
         if status != "ended":
             for _, item, key in pending:
                 run.outcomes.append(

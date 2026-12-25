@@ -295,6 +295,7 @@ def run_arm(
     client: LlmClient | None = None,
     approve_over_limit: bool = False,
     run_log: Path | None = None,
+    resume_batch_id: str | None = None,
 ) -> ArmResult:
     """Run an arm for real. Refuses to start if the dry run needs Rehman's approval."""
     projection = dry_run_arm(
@@ -338,7 +339,14 @@ def run_arm(
         # DEC-064: the strong arm goes through the Message Batches API. One batch per seed, with
         # the standard API picking up whatever the batch failed, expired or garbled.
         _run_batched_arm(
-            conn, result, runs, role=role, seeds=seeds, view=view, purpose=purpose
+            conn,
+            result,
+            runs,
+            role=role,
+            seeds=seeds,
+            view=view,
+            purpose=purpose,
+            resume_batch_id=resume_batch_id,
         )
         _store_arm_predictions(conn, result)
         append_run_log(result, path=run_log)
@@ -499,6 +507,7 @@ def _run_batched_arm(
     seeds: tuple[int, ...],
     view: str,
     purpose: str,
+    resume_batch_id: str | None = None,
 ) -> None:
     """Fill `result` from one batch per seed (DEC-064).
 
@@ -510,7 +519,14 @@ def _run_batched_arm(
 
     for seed in seeds:
         outcome = run_strong_batch(
-            conn, runs, purpose=purpose, view=view, role=role, seed=seed, arm=result.arm
+            conn,
+            runs,
+            purpose=purpose,
+            view=view,
+            role=role,
+            seed=seed,
+            arm=result.arm,
+            resume_batch_id=resume_batch_id,
         )
         result.prompt_hash = outcome.prompt_hash
         result.turnaround_seconds += outcome.turnaround_seconds
@@ -633,6 +649,7 @@ def main_arm(
     splits_dir: Path | None = None,
     purpose: str = "pilot",
     approve: bool = False,
+    resume_batch_id: str | None = None,
 ) -> DryRun | ArmResult:
     """`agentdoctor arms run`."""
     seed_tuple = tuple(int(s) for s in seeds.split(",") if s.strip())
@@ -646,6 +663,7 @@ def main_arm(
             return projection
         return run_arm(
             conn,
+            resume_batch_id=resume_batch_id,
             arm=arm,
             dataset=dataset,
             seeds=seed_tuple,

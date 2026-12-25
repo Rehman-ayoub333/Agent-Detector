@@ -592,3 +592,118 @@ def test_standard_provider_reports_tokens_without_double_counting_thinking() -> 
     # Anthropic counts thinking inside output_tokens, so a separate field would double-charge it.
     assert response.thinking_tokens == 0
     assert response.text == "{}"
+
+
+# ------------------------------------------------------- resuming an orphaned batch (DEC-099)
+
+
+def test_resume_collects_an_existing_batch_without_submitting_a_second_one(
+    conn: sqlite3.Connection,
+) -> None:
+    """`_record_submission` has always persisted the batch id so a killed poller need not pay
+    twice; until DEC-099 nothing could use it. Twice on 25 Dec 2026 the environment killed every
+    background task at once and orphaned a submitted batch."""
+    batch_items = items(3)
+    client = FakeAnthropic()
+    client.batches.results_by_batch["msgbatch_orphan"] = [
+        succeeded(safe_custom_id(index)) for index in range(len(batch_items))
+    ]
+    runner, _ = make_runner(conn, client)
+
+    run = runner.run(
+        model=MODEL,
+        items=batch_items,
+        schema=DIAGNOSER_JSON_SCHEMA,
+        params=PARAMS,
+        purpose="promptdev",
+        resume_batch_id="msgbatch_orphan",
+    )
+
+    # Nothing was submitted, and the results of the named batch were collected.
+    assert client.batches.created == []
+    assert run.batch_id == "msgbatch_orphan"
+    assert run.submitted == len(batch_items)
+    assert run.counts == {"ok": len(batch_items)}
+
+
+def test_resume_parses_answers_as_answers_and_not_as_abstentions(
+    conn: sqlite3.Connection,
+) -> None:
+    """THE BUG THIS TEST EXISTS FOR, found by DEC-099's smoke test on 25 Dec 2026.
+
+    The first resume branch did not forward `schema` to `_finish`, which defaulted it to None, so
+    `_collect` validated every reply against no schema at all: five `claude-sonnet-5-5` answers
+    carrying a real step, three evidence steps and `abstain: false` were stored as five
+    abstentions. The raw responses in the ledger were correct the whole time, which is exactly the
+    shape of fault that survives a casual look at the numbers.
+    """
+    batch_items = items(3)
+    answer = {
+        "agent": "assistant",
+        "step": 24,
+        "failure_type": "reasoning",
+        "confidence": 0.55,
+        "evidence_steps": [22, 24, 40],
+        "explanation": "treated the round-trip price as the total for three passengers",
+        "abstain": False,
+    }
+    client = FakeAnthropic()
+    client.batches.results_by_batch["msgbatch_orphan"] = [
+        succeeded(safe_custom_id(index), payload=answer) for index in range(len(batch_items))
+    ]
+    runner, _ = make_runner(conn, client)
+
+    run = runner.run(
+        model=MODEL,
+        items=batch_items,
+        schema=DIAGNOSER_JSON_SCHEMA,
+        params=PARAMS,
+        purpose="promptdev",
+        resume_batch_id="msgbatch_orphan",
+    )
+
+    assert run.counts == {"ok": len(batch_items)}
+    for outcome in run.outcomes:
+        assert outcome.parsed is not None, "a resumed answer must not parse as nothing"
+        assert outcome.parsed["step"] == 24
+        assert outcome.parsed["abstain"] is False
+
+
+def test_resume_and_a_normal_run_produce_the_same_outcomes(
+    conn: sqlite3.Connection,
+) -> None:
+    """The resume path shares `_finish` with the submit path precisely so the two cannot drift.
+    Asserted on the outcomes rather than trusted to the refactor."""
+    batch_items = items(3)
+    payload = {
+        "agent": "assistant",
+        "step": 7,
+        "failure_type": "action",
+        "confidence": 0.5,
+        "evidence_steps": [7],
+        "explanation": "cancelled without confirming",
+        "abstain": False,
+    }
+    results = [succeeded(safe_custom_id(i), payload=payload) for i in range(len(batch_items))]
+
+    submitted_client = FakeAnthropic()
+    submitted_client.batches.results_by_batch["batch_test_1"] = results
+    submit_runner, _ = make_runner(conn, submitted_client, use_cache=False)
+    submitted = submit_runner.run(
+        model=MODEL, items=batch_items, schema=DIAGNOSER_JSON_SCHEMA, params=PARAMS
+    )
+
+    resumed_client = FakeAnthropic()
+    resumed_client.batches.results_by_batch["msgbatch_orphan"] = results
+    resume_runner, _ = make_runner(conn, resumed_client, use_cache=False)
+    resumed = resume_runner.run(
+        model=MODEL,
+        items=batch_items,
+        schema=DIAGNOSER_JSON_SCHEMA,
+        params=PARAMS,
+        resume_batch_id="msgbatch_orphan",
+    )
+
+    assert submitted.counts == resumed.counts
+    assert [o.parsed for o in submitted.outcomes] == [o.parsed for o in resumed.outcomes]
+    assert [o.status for o in submitted.outcomes] == [o.status for o in resumed.outcomes]

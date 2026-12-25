@@ -209,6 +209,7 @@ def _cmd_arms_run(args: argparse.Namespace) -> int:
         limit=args.limit,
         purpose=args.purpose,
         approve=args.approve,
+        resume_batch_id=args.resume_batch,
     )
     return 0
 
@@ -571,6 +572,15 @@ def build_parser() -> argparse.ArgumentParser:
     # make it runnable from the command line without a decision saying it may be.
     p.add_argument(
         "--arm", required=True, choices=["A1", "A2", "A3", "A4", "A5", "A6", "A7"]
+    )
+    p.add_argument(
+        "--resume-batch",
+        default=None,
+        help=(
+            "collect an ALREADY-SUBMITTED batch by id instead of submitting a new one. The id is "
+            "in `experiments` as `batch:<id>` with no `finished_at`. Requires the same arm, set "
+            "and seed, because the batch's wire ids are positional."
+        ),
     )
     p.add_argument("--set", required=True, dest="set_name")
     p.add_argument("--seeds", default="0")

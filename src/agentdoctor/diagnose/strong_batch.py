@@ -137,6 +137,7 @@ def run_strong_batch(
     arm: str | None = None,
     runner: AnthropicBatchRunner | None = None,
     fallback_client: Any = None,
+    resume_batch_id: str | None = None,
 ) -> StrongBatchOutcome:
     """Diagnose every run in one batch. Model and params come from config (docs/09 rule 11)."""
     from agentdoctor.diagnose.diagnoser import load_fewshot, load_prompt
@@ -158,8 +159,13 @@ def run_strong_batch(
         "free_tier": is_free_tier(provider),
         "arm": arm,  # DEC-078: A2 and A4 are one model on one purpose
     }
+    if resume_batch_id:
+        # Collect an already-submitted batch rather than submitting a second one. The items are
+        # rebuilt from the same runs in the same order, which is what makes the positional wire
+        # ids line up with the batch being resumed.
+        arguments["resume_batch_id"] = resume_batch_id
 
-    if with_fallback:
+    if with_fallback and not resume_batch_id:
         run: BatchRun = run_with_fallback(
             runner, fallback_client=fallback_client, **arguments
         )
