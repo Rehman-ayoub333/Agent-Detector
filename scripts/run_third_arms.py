@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 
 from agentdoctor.cli import load_env
 from agentdoctor.data import db
+from agentdoctor.data.third_split import write_lf
 from agentdoctor.diagnose.arms import dry_run_arm, run_arm
 from agentdoctor.llm.budget import read_spend
 from agentdoctor.llm.pricing import experiment_caps, model_for_role, project_cost
@@ -320,9 +321,10 @@ def main(argv: list[str] | None = None) -> int:
             f"{outcome.group}: cap ${outcome.cap:.2f} | worst ${outcome.worst_case_usd:.4f} | "
             f"projected ${outcome.projected_usd:.4f} | actual ${outcome.actual_usd:.4f} | {state}"
         )
-    (REPORTS_DIR / "third_runs.json").write_text(
+    # LF, like everything else in this repository (`.gitattributes`).
+    write_lf(
+        REPORTS_DIR / "third_runs.json",
         json.dumps([o.__dict__ for o in outcomes], indent=2, default=str) + "\n",
-        encoding="utf-8",
     )
     return 0
 
