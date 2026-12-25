@@ -107,6 +107,20 @@ def _cmd_third_check(args: argparse.Namespace) -> int:
     return 0 if checks.ok else 1
 
 
+def _cmd_third_freeze(args: argparse.Namespace) -> int:
+    import json
+
+    from agentdoctor.data.third_freeze import freeze_third_policy
+    from agentdoctor.paths import REPORTS_DIR
+
+    routing = json.loads(
+        (REPORTS_DIR / "third_routing.json").read_text(encoding="utf-8")
+    )
+    block = freeze_third_policy(routing, tag=not args.no_tag)
+    print(block)
+    return 0
+
+
 def _cmd_third_open(_args: argparse.Namespace) -> int:
     from agentdoctor.data.third_open import open_test_labels
 
@@ -694,7 +708,7 @@ def build_parser() -> argparse.ArgumentParser:
     third_sub = thirdp.add_subparsers(dest="third_command", metavar="<subcommand>")
     p = third_sub.add_parser(
         "check",
-        help="print the five preconditions for opening the sealed test labels; spends nothing",
+        help="print the six preconditions for opening the sealed test labels; spends nothing",
     )
     p.add_argument(
         "--no-tag",
@@ -702,6 +716,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="treat the missing git tag as acceptable (for checking before the freeze)",
     )
     p.set_defaults(func=_cmd_third_check)
+    p = third_sub.add_parser(
+        "freeze",
+        help="freeze the Test 3 router chosen on calibration, then tag it (DEC-099)",
+    )
+    p.add_argument(
+        "--no-tag",
+        action="store_true",
+        help="write the config block but touch git not at all (dry run)",
+    )
+    p.set_defaults(func=_cmd_third_freeze)
     p = third_sub.add_parser(
         "open",
         help="OPEN the sealed test labels. Once. Refuses unless every precondition holds",

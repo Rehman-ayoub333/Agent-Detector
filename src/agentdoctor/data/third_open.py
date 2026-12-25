@@ -4,16 +4,19 @@ This is the third dataset's equivalent of DEC-084, and it is deliberately a comm
 line in a script: opening a test set is an event that should appear in a terminal, in a log and in
 git history, not something that happens as a side effect of running an analysis.
 
-**The preconditions, every one of them checked and not asserted:**
+**The six preconditions, every one of them checked and not asserted:**
 
 1. **Every test input is present.** A3 and A4 both have a stored prediction for all 280 test runs.
    An incomplete input is the one case where DEC-099 says *do not open* — a partial test set
    invites the question "would the missing ones have changed it", which no later work can answer.
-2. **The Test 3 router is frozen and tagged.** `configs/frozen.yaml` carries a `third_policy:`
-   block and the git tag exists, so the rule was fixed before the labels could influence it.
-3. **The working tree is clean**, so the commit the tag names is the code that produced the freeze.
-4. **The seal verifies** against the sha256 committed when it was sealed.
-5. **The labels are not already in the database.** A test set is opened once.
+2. **The Test 3 router is frozen**: `configs/frozen.yaml` carries a `third_policy:` block, so
+   the rule was fixed before the labels could influence it.
+3. **The git tag names it**, checked separately from the block so a half-finished freeze - block
+   written, tag missing - is reported as the specific thing it is.
+4. **The working tree is clean**, so the commit the tag names is the code that produced the
+   freeze.
+5. **The seal verifies** against the sha256 committed when it was sealed.
+6. **The labels are not already in the database.** A test set is opened once.
 """
 
 from __future__ import annotations
@@ -66,7 +69,7 @@ def _git(*args: str) -> str:
 
 
 def check_preconditions(*, db_path: Path | None = None, require_tag: bool = True) -> Preconditions:
-    """Check all five. Computes nothing from a label and spends nothing."""
+    """Check all six. Computes nothing from a label and spends nothing."""
     import yaml
 
     checks = Preconditions()
