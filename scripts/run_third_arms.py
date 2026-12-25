@@ -28,6 +28,7 @@ import json
 import sys
 from dataclasses import dataclass, field
 
+from agentdoctor.cli import load_env
 from agentdoctor.data import db
 from agentdoctor.diagnose.arms import dry_run_arm, run_arm
 from agentdoctor.llm.budget import read_spend
@@ -292,6 +293,13 @@ def _member_uses_batch(arm: str) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # The CLI entry point loads `.env`; a script run as `python scripts/...` does not, and the
+    # keys then look missing even though `agentdoctor keys` reports them set. That exact mistake
+    # cost the 24 Dec session 100 bogus abstention rows (recorded in PROGRESS), and it cost this
+    # one five more before the import below was added. Loading it here makes the script's
+    # behaviour identical to the CLI's instead of relying on how it happens to be invoked.
+    load_env()
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--group",

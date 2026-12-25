@@ -97,6 +97,23 @@ def _cmd_scorer_score(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_third_check(args: argparse.Namespace) -> int:
+    from agentdoctor.data.third_open import check_preconditions
+
+    checks = check_preconditions(require_tag=not args.no_tag)
+    print("=== PRECONDITIONS FOR OPENING THE SEALED TEST LABELS (DEC-099) ===")
+    print(checks.describe())
+    print(f"\n{'READY to open' if checks.ok else 'NOT ready: the labels stay sealed'}")
+    return 0 if checks.ok else 1
+
+
+def _cmd_third_open(_args: argparse.Namespace) -> int:
+    from agentdoctor.data.third_open import open_test_labels
+
+    open_test_labels()
+    return 0
+
+
 def _cmd_leak_scan(_args: argparse.Namespace) -> int:
     from agentdoctor.data import db
     from agentdoctor.data.leak_scan import scan_all
@@ -670,6 +687,26 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("budget", help="spend so far: paid vs list price, by purpose")
     p.add_argument("--total-only", action="store_true", help="skip the per-purpose breakdown")
     p.set_defaults(func=_cmd_budget)
+
+    thirdp = sub.add_parser(
+        "third", help="the third dataset (DEC-099): precondition check, then the one opening"
+    )
+    third_sub = thirdp.add_subparsers(dest="third_command", metavar="<subcommand>")
+    p = third_sub.add_parser(
+        "check",
+        help="print the five preconditions for opening the sealed test labels; spends nothing",
+    )
+    p.add_argument(
+        "--no-tag",
+        action="store_true",
+        help="treat the missing git tag as acceptable (for checking before the freeze)",
+    )
+    p.set_defaults(func=_cmd_third_check)
+    p = third_sub.add_parser(
+        "open",
+        help="OPEN the sealed test labels. Once. Refuses unless every precondition holds",
+    )
+    p.set_defaults(func=_cmd_third_open)
 
     researchdesk = sub.add_parser(
         "researchdesk", help="M6 / ResearchDesk (DEC-090: build only, no paid call)"

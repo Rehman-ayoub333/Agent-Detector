@@ -323,8 +323,15 @@ def load_set(
     *,
     db_path: Path | None = None,
     splits_dir: Path | None = None,
+    purpose: str = "test_arms",
 ) -> SetData:
-    """Everything the analysis needs for one set at one seed, read and never recomputed."""
+    """Everything the analysis needs for one set at one seed, read and never recomputed.
+
+    `purpose` is the ledger purpose the arms' costs are priced from. It defaults to `test_arms`,
+    which is where every M4 call lives, so the pre-registered analysis is unchanged; DEC-099's
+    third dataset passes `third_main`, because its calls are in a different purpose and pricing
+    them against `test_arms` would find no rows and raise rather than quietly cost them at zero.
+    """
     from agentdoctor.baselines.run_baselines import load_runs_for_set
     from agentdoctor.router.run_router import cheap_answers, compute_scorer_signals
     from agentdoctor.router.signals import build_signal_table
@@ -351,7 +358,9 @@ def load_set(
         data.full_cheap = [full_cheap[r] for r in shared if r in full_cheap]
         data.full_strong = [full_strong[r] for r in shared if r in full_strong]
 
-        costs = arm_cost_per_run(conn, shared, arms=(CHEAP_ARM, STRONG_ARM), seed=seed)
+        costs = arm_cost_per_run(
+            conn, shared, arms=(CHEAP_ARM, STRONG_ARM), seed=seed, purpose=purpose
+        )
         data.cheap_usd = costs[CHEAP_ARM]
         data.strong_usd = costs[STRONG_ARM]
         data.cheap_cost = [data.cheap_usd] * len(shared)
