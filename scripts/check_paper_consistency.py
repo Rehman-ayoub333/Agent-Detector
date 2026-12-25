@@ -159,6 +159,24 @@ RETRACTED: tuple[Retracted, ...] = (
         "WITHDRAWN by DEC-092: a 'to our knowledge' hedge on a claim we now know to be false is "
         "not a hedge. State the difference, not the absence",
     ),
+    #: 25 Dec 2026. Scorer v3's selected mix trains on **482 injected runs against 215 natural
+    #: ones**, so it was never "a scorer trained on a corpus of natural failures" and the step from
+    #: v1 to v3 added natural failures to a planted corpus rather than exchanging one origin for
+    #: the other. Both claims below were in an earlier draft of Appendix K.2 and are withdrawn.
+    Retracted(
+        r"the operative variable is (?:the )?\*{0,2}corpus|"
+        r"corpus,? not the fault's origin|"
+        r"\bcorpus bought everything\b|"
+        r"changing the corpus bought",
+        "WITHDRAWN 25 Dec 2026: scorer v3's training set is 482 injected runs to 215 natural, and "
+        "the corpora differ in length, roles, task mix and harness too, so the experiment does "
+        "not separate fault origin from corpus in EITHER direction",
+    ),
+    Retracted(
+        r"(?:trained|training) on a (?:published )?corpus of \*?natural\*? failures",
+        "WITHDRAWN 25 Dec 2026: 482 of scorer v3's 697 training runs are PLANTED. Say 'an outside "
+        "corpus that included natural failures'",
+    ),
 )
 
 
@@ -173,6 +191,30 @@ TAUTOLOGY = re.compile(
     re.IGNORECASE,
 )
 DOUBLED_WORD = re.compile(r"\b(\w{4,})\s+\1\b", re.IGNORECASE)
+
+#: The submission's main text has a length budget, and a budget nobody measures is a wish. Counted
+#: from `## Abstract` to the appendix marker, over whitespace-separated tokens that contain a letter
+#: or a digit — so markdown table pipes and emphasis markers are not counted as words.
+#:
+#: **Only `submission.md`.** `draft.md` is the longer internal version with reading notes and is
+#: deliberately not held to this.
+WORD_BUDGET_FILE = "docs/paper/submission.md"
+WORD_BUDGET = 7000
+WORD_BUDGET_START = "## Abstract"
+WORD_BUDGET_END = "## A. "
+_WORDLIKE = re.compile(r"[A-Za-z0-9]")
+
+
+def main_text_words(text: str) -> int:
+    """Words in the submission's main text, appendices excluded."""
+    lines = text.splitlines()
+    try:
+        start = next(i for i, line in enumerate(lines) if line.startswith(WORD_BUDGET_START))
+        end = next(i for i, line in enumerate(lines) if line.startswith(WORD_BUDGET_END))
+    except StopIteration:  # pragma: no cover - a missing marker is reported by the caller
+        return -1
+    body = re.sub(r"[|*`>#]", " ", "\n".join(lines[start:end]))
+    return sum(1 for token in body.split() if _WORDLIKE.search(token))
 
 
 def main() -> int:
@@ -231,9 +273,20 @@ def main() -> int:
         for match in DOUBLED_WORD.finditer(flat):
             problems.append(f"DOUBLED  {rel}: {match.group(0)!r}")
 
+    words = main_text_words((REPO / WORD_BUDGET_FILE).read_text(encoding="utf-8"))
+    if words < 0:
+        problems.append(f"{WORD_BUDGET_FILE}: could not find the main-text markers to count words")
+    elif words > WORD_BUDGET:
+        problems.append(
+            f"LENGTH  {WORD_BUDGET_FILE}: main text is {words:,} words, over the {WORD_BUDGET:,} "
+            "budget. Move detail to an appendix rather than dropping a limitation or a negative "
+            "result"
+        )
+
     print(
         f"checked {len(FILES)} files, {len(FACTS)} restated facts, {len(RETRACTED)} retractions, "
-        "plus tautologies and doubled words"
+        f"plus tautologies, doubled words and the main text at {words:,} of "
+        f"{WORD_BUDGET:,} words"
     )
     if problems:
         print(f"\n{len(problems)} problem(s):")

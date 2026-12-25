@@ -260,6 +260,29 @@ disclosed with the objection against them stated.
 
 ---
 
+## Corrections applied on 25 December 2026 — read these before reading §6 or Appendix K
+
+- [ ] **Scorer v3 was never "trained on a corpus of natural failures".** Its selected mix trains on
+      **482 injected runs against 215 natural ones**. Every sentence that described it the other
+      way is corrected, and the conclusion an earlier draft drew from it — that the **corpus**
+      rather than the fault's origin is what the transfer failure turns on — is **withdrawn in
+      Appendix A.5**, not softened. The safe wording, used throughout now: *training on an outside
+      corpus that included natural failures did not transfer; this does not separate fault origin
+      from corpus.* `check_paper_consistency.py` fails if either phrasing returns.
+- [ ] **Appendix K.1's gate accuracy is not a held-out number.** Scorer v2 is cross-validated
+      **inside each evaluation set separately**, so the in-domain column used in-domain step
+      labels. K.1 now says so above the table, and says that it **must not be compared with the
+      pre-specified policy's 90.0%** — which read no label from that set and is the higher figure
+      anyway. Confirm you are comfortable publishing an exploratory number with that caveat
+      attached rather than dropping the subsection.
+- [ ] **The always-last baseline is cited with its context.** The study reporting it at 67–96%
+      links that range, in its own abstract, to **how the labels were written**, so it is a claim
+      about label construction as much as about benchmark difficulty. On our sets the same rule
+      reaches 36.3 in domain and 3.9 out of it.
+- [ ] **The closest matched-pair work is cited** — *Same Question, Different Fault* [35], 339
+      matched pairs from the in-domain benchmark — **with the fact that both members of each of its
+      pairs are injected**, so it varies fault *position* and not fault *origin*.
+
 ## Before you submit
 
 - [ ] Replace `[AUTHOR TO CONFIRM]` in the AI-use note with your confirmed wording. **Do not soften
@@ -269,12 +292,17 @@ disclosed with the objection against them stated.
 - [ ] Re-count the abstract. It is at exactly 220 words, so **any** addition breaks the cap.
 - [ ] Confirm the anonymity line: no author, institution, supervisor or repository link anywhere in
       the main text or the appendix.
-- [ ] **One of those levers has been pulled.** The filter-visibility result and the scorer-v2
-      result are now **Appendix I and Appendix J**, with a two-sentence summary of each left in a
-      new §5.6 — and the summary keeps both of their load-bearing caveats in the main text (the
-      full-log comparison spans zero; the cross-validated scorer was fitted inside a test set we
-      had already opened and does not isolate injected-versus-natural). **Re-count the main text
-      and decide whether the remaining lever — compressing §2's method detail — is worth it.** The
-      repetition is already gone; anything further removes caveats, numbers or qualifications.
+- [x] **Both levers have now been pulled, and the main text is at 6,836 words of a 7,000 budget**
+      — enforced, not remembered: `check_paper_consistency.py` now **fails the build** if it goes
+      over, and prints the count on every run. The filter-visibility and scorer-v2 results are
+      **Appendix I and J** behind a two-sentence §5.6 summary that keeps both load-bearing caveats
+      in the main text; §2's method detail is **Appendix B.3 and B.4**; §1.2's full account of the
+      closest prior work is **Appendix G.1**; §5.7's two label-free findings are **Appendix K.4**;
+      §6's supporting figures are **Appendix M**, and the dataset survey behind limitation 1 is
+      **Appendix L**. ⚠️ **Nothing was dropped to get there.** Every limitation still appears in
+      §6 and every negative result still appears in §4 or §5 — what moved is elaboration, and
+      Appendix M states in its own first line that it adds no caveat §6 does not state. **Read §6
+      end to end and confirm that each of the thirteen entries still reads as a limitation rather
+      than as a pointer**; that is the one judgement this compression could have got wrong.
 - [ ] Confirm the title-page banner reads as you want it: it now leads with the transfer finding
       while naming the in-domain win in the same sentence.

@@ -87,17 +87,19 @@ Cheap arm A1 and strong arm A2 alone, on the same runs: **testA** 27.1% at $0.00
 
 ## 5. What this answers, and it is not what we expected
 
-**Training on natural failures did not fix transfer. Nothing close.** The chosen model reaches **74.7 recall@1 on AFTraj's own held-out questions** and **9.9 on Who&When**, where a uniform ranking scores 9.5. On Who&When Pro it reaches 5.8 against a chance rate of 16.6 — **below chance.** A scorer can be very good on the corpus it was fitted to and carry none of it across.
+⚠️ **First, what the chosen model was actually trained on, because the obvious shorthand for it is wrong.** The selected mix is `aftraj-natural+planted`, and of its **697 training runs 482 are PLANTED and 215 are natural** — read straight off §2's table, where the planted-only and natural-only rows train on exactly those counts. **So this is not 'a scorer trained on a corpus of natural failures'**: it is a scorer trained on a majority-planted outside corpus that also contains natural failures. Anything below that reads as a clean contrast in the fault's *origin* is overstating what was varied.
 
-**That is evidence on the question the appendix on scorer v2 said it could not settle, and it points the other way.** Three scorers, three training sources, one target:
+**Training on an outside corpus that included natural failures did not transfer. Nothing close.** The chosen model reaches **74.7 recall@1 on AFTraj's own held-out questions** and **9.9 on Who&When**, where a uniform ranking scores 9.5. On Who&When Pro it reaches 5.8 against a chance rate of 16.6 — **below chance.** A scorer can be very good on the corpus it was fitted to and carry none of it across.
+
+**It does bear on the question the appendix on scorer v2 said it could not settle, but it does not settle it either.** Three scorers, three training sources, one target:
 
 | scorer | trained on | recall@1 on Who&When |
 |---|---|---:|
 | v1 (frozen) | injected faults, **a different corpus** | 5.5 |
-| **v3 (here)** | **natural + injected faults, a different corpus** | **9.9** |
+| **v3 (here)** | **mostly injected + some natural faults, a different corpus** | **9.9** |
 | v2 (cross-validated) | natural faults, **the target corpus itself** | 30.7 |
 
-**Adding natural failures to the training source bought almost nothing; moving the training source into the target corpus bought everything.** On this evidence the operative variable is **the corpus, not the fault's origin** — the opposite of the reading that the v2 result was 'consistent with the training source being the cause'. One caveat cuts both ways: AFTraj differs from Who&When in log length, agent roles, task mix and harness as well as in fault origin, so **'corpus' here means all of that together**. What this experiment does separate is origin from corpus, and it can do that only because the origin changed while the corpus stayed foreign in both cases.
+**What the three rows support, and nothing more: training on an outside corpus that included natural failures did not transfer, while a scorer fitted inside the target corpus does far better.** **This does not separate the fault's origin from the corpus**, for two reasons that compound. **(1)** v3's training set is 482 planted runs to 215 natural ones, so the step from v1 to v3 added natural failures to a planted corpus rather than replacing one origin with the other. **(2)** AFTraj differs from Who&When in log length, agent roles, task mix and harness as well as in fault origin, so every row here moves several things at once. **Separating them still needs natural and planted failures over logs matched on length and format**, which is exactly what the scorer v2 appendix said and what this experiment does not provide. An earlier version of this report read these rows as showing that the corpus and not the origin is what matters; that reading is withdrawn.
 
 **The gate built on v3 carries no information.** It escalates 91.2% on testA, 96.7% on testB — v3 almost never names the step the cheap model named — and at those rates the router lands on top of its own random control (testA: 37.6% against 37.7%; testB: 79.2% against 79.1%). A scorer at chance makes a gate at chance. That is the expected result and is stated rather than left for a reader to work out.
 

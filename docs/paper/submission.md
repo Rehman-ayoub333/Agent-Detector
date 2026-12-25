@@ -39,21 +39,20 @@ before it touches accuracy.
 ## 1. The problem
 
 When a multi-agent LLM system fails, somebody has to work out **which agent** made the decisive
-mistake and **at which step**. Doing it by hand does not scale, and doing it with a frontier model is
-expensive enough that the diagnosis can cost more than the run being diagnosed. Published methods are
-also not yet good at it: on the first failure-attribution benchmark the best reported exact-step
-accuracy is around 50–55%, and the methods that reach it spend more LLM calls, not fewer.
+mistake and **at which step**. By hand it does not scale, and with a frontier model the diagnosis can
+cost more than the run being diagnosed. Published methods are also not yet good at it: the best
+reported exact-step accuracy on the first failure-attribution benchmark is around 50–55%, and the
+methods that reach it spend more LLM calls, not fewer.
 
 One response follows directly: **send the easy failures to a cheap model and escalate only the hard
 ones.** Three weaknesses in how such methods are evaluated shaped this study. **Accuracy gains are
 bought with more LLM work and several leading methods report no cost at all** — the current best step
-result gives no token or dollar figures, and one benchmark states outright that its comparisons do
-not hold under matched cost. **Where cost is reported it is a single operating point, never a curve
-with intervals.** And **these benchmarks can be gamed by position and surface cues, and most papers
-do not check**: position rules match several published methods, and a TF-IDF classifier recovers the
-injected step 95–100% of the time in some agent frameworks. That audit also reports the result most
-relevant here — a classifier right on 65.7% of *injected* failures was right on only 20.0% of
-*natural* ones.
+result gives no token or dollar figures, and one benchmark states that its comparisons do not hold
+under matched cost. **Where cost is reported it is a single operating point, never a curve with
+intervals.** And **these benchmarks can be gamed by position and surface cues, and most papers do not
+check**: position rules match several published methods, and a TF-IDF classifier recovers the
+injected step 95–100% of the time in some frameworks. That audit also reports the result most relevant
+here — a classifier right on 65.7% of *injected* failures was right on only 20.0% of *natural* ones.
 
 ### 1.1 What we did, and what happened
 
@@ -69,12 +68,11 @@ its own criterion, in the most expensive direction.** §4.3 gives both side by s
 the headline alone: the pair is.
 
 **What "pre-specified" means here, stated once because it bounds every claim in this paper.** The
-analysis plan, the success criterion, the statistics protocol and the operating-point rule were fixed
-in our own **version-controlled decision log** and dated in its history before any test label was
-read. **They were not lodged with an external registry**, so a reader is being asked to trust a
-repository's commit history rather than a third party's timestamp. We write **pre-specified** rather
-than *pre-registered* throughout for that reason, and Appendix A records every point at which the
-plan was amended.
+plan, the success criterion, the statistics protocol and the operating-point rule were fixed in our
+own **version-controlled decision log** and dated before any test label was read, but **not lodged
+with an external registry** — a reader is asked to trust a repository's commit history rather than a
+third party's timestamp. We write **pre-specified** rather than *pre-registered* for that reason;
+Appendix A records every amendment.
 
 **The cause is not the threshold but the escalation signals as a group**, and the one component whose
 collapse we measured — the step scorer, 96% to 35% recall@3, which five of nine signals depend on —
@@ -83,7 +81,7 @@ touch it *also* fails to beat its rate-matched control out of domain (23.9% agai
 supportable claim is that the signal set as a whole did not transfer.
 
 We think the negative half is the more useful half. **A cost-aware router is a claim about which runs
-are hard, and that claim is exactly as portable as the evidence behind it.** The failure mode that
+are hard, and that claim is exactly as portable as the evidence behind it.** What
 validating-where-you-fitted hides is not "we saved less than hoped" but "we paid more than the model
 we were trying to avoid, and reported non-inferiority while doing it".
 
@@ -91,28 +89,16 @@ we were trying to avoid, and reported non-inferiority while doing it".
 
 A December 2026 gating study — *"When Should the Judge Be Asked? Gating LLM Judges in Rule-Based
 Root-Cause Attribution for Agent Failures"* — is the nearest work to this one and reaches several
-places we expected to be first to. It holds a rule-based debugging engine and an LLM judge fixed and
-compares **nine policies for when to consult the judge**, on 184 runs of the same natural-failure
-benchmark we use plus 499 tau-bench and 106 TraceElephant runs. Asking the judge only when the rules
-are unsure doubles exact-step accuracy on the algorithm-generated subset (21.4% → 42.9% at 0.52
-calls per run) while lifting the hand-crafted subset only 19.0% → 24.1%. Its §5.5.5 adds an
-**exploratory cheap-judge-to-strong-judge cascade**, its §5.5.4 compares selection rules **against a
-random gate at equal call budgets**, and its §3.3 records a gate threshold *"set as a constant …
-before any judge results existed"*. It also concludes, as we do, that the gate's benefit may track
-log length rather than the rule score.
-
-**Three claims an earlier version of this paper made are therefore withdrawn**: that no published
-study routes between a cheap and a strong judge for failure attribution, that none reports accuracy
-per dollar for it, and that this is the first such study. **We claim no priority.**
-
-**What remains differs, and only this.** (i) Its gate is a constant on a rule score; ours is a
-learned logistic policy over nine signals — **true of the method and nearly empty of the decisions**,
-since §5.7 shows ours makes the same calls as a one-signal disagreement rule on every in-domain test
-run and 180 of 184 out of domain. (ii) It reports *"we could not price the cheap judges, so we
-compare calls"*; **both** of our models are priced in dollars at dated list prices, which is what
-lets a cost–accuracy curve exist. (iii) Its evaluation is natural-only; ours covers **planted and
-natural** errors, which is what produces this paper's central contrast. The overlap in findings is
-mutual corroboration of the negative result rather than a loss.
+places we expected to be first to: a cheap-judge-to-strong-judge cascade on the same natural-failure
+benchmark, a comparison against a random gate at equal call budgets, and a gate threshold fixed
+before any judge result existed. **Three claims an earlier version of this paper made are therefore
+withdrawn**: that no published study routes between a cheap and a strong judge for failure
+attribution, that none reports accuracy per dollar for it, and that this is the first such study.
+**We claim no priority.** What remains differs in three narrow ways — a learned policy rather than a
+constant, **both** models priced in dollars rather than compared by call count, and **planted as
+well as natural** errors — and the first of those is **nearly empty of the decisions**, since §5.7
+shows our policy makes the same calls as a one-signal rule. **Appendix G.1** gives that study in
+full, including where it corroborates our negative result.
 
 ### 1.3 Contributions
 
@@ -122,12 +108,11 @@ mutual corroboration of the negative result rather than a loss.
    Practically: **a cost-aware router must report cost on the target distribution**, because the
    escalation rate is what produces the saving and shift destroys the rate first.
 2. **A cost-aware escalation study for failure attribution with both models priced and both planted
-   and natural errors**, reported as a cost–accuracy curve rather than one point, with the success
-   criterion fixed before the test data was seen. **This is not the first cost-aware gating study
-   for this task** (§1.2), and **we no longer claim the learned policy as a contribution**: §5.7
-   shows it makes the same escalation decisions as a one-signal rule on every in-domain test run
-   and on 180 of 184 out of domain, so the in-domain win is reproducible with no fitting at all.
-   What is left is the pricing and the two error types.
+   and natural errors**, as a cost–accuracy curve rather than one point, with the success criterion
+   fixed before the test data was seen. **This is not the first cost-aware gating study for this
+   task** (§1.2), and **we no longer claim the learned policy as a contribution**: §5.7 shows it
+   makes the same decisions as a one-signal rule on every in-domain test run and on 180 of 184 out
+   of domain. What is left is the pricing and the two error types.
 3. **A free step scorer, honestly audited** against position rules, a length-only ablation, a
    text-free ablation and a TF-IDF probe — reporting that **the probe beats it** in domain and that
    **a trivial first-step rule beats it** out of domain.
@@ -140,120 +125,84 @@ mutual corroboration of the negative result rather than a loss.
 
 ### 2.1 Data and splits
 
-We train and validate on the text subset of an injected-fault multi-agent failure benchmark, and
-hold a separate natural-failure benchmark back as an untouched test set. The first benchmark's
-faults are made by replaying a successful run and injecting a fault; the second's are not. That
-distinction is the paper's in-domain / out-of-domain axis, and it was declared before any model ran.
+We train and validate on the text subset of an injected-fault multi-agent failure benchmark and hold
+a separate natural-failure benchmark back as an untouched test set. The first's faults are made by
+replaying a successful run and injecting a fault; the second's are not. **That distinction is the
+paper's in-domain / out-of-domain axis, and it was declared before any model ran.** Loading all 184
+natural-failure runs (4,092 steps) and all 6,257 injected-fault text runs (44,212 steps) gave zero
+parse failures; 2,073 of the latter (33.1%) are multi-agent. Question overlap was removed by
+embedding cosine: 23 runs excluded. Splitting is **by seed task**, not by row, because the 6,257
+traces come from 2,599 distinct queries, and is stratified by source benchmark.
 
-Loading all 184 natural-failure runs (4,092 steps) and all 6,257 injected-fault text runs (44,212
-steps) produced zero parse failures. Of the injected-fault runs, 2,073 (33.1%) are multi-agent.
-Question overlap between the two datasets was removed by embedding cosine: 23 runs excluded — 0
-exact matches, 12 at cosine ≥ 0.95, and 11 in a 0.90–0.95 human-review band. Splitting is **by seed
-task**, not by row, because 6,257 traces come from only 2,599 distinct queries; splits are
-stratified by source benchmark and all 16 reach all three splits.
+**A correction to the out-of-domain set's provenance.** It is usually described — and was described
+by us in an earlier draft — as drawn from one web-research suite. It is not only that: **31 of its
+142 distinct questions (21.8%), covering 56 of its 184 runs (30.4%), are verbatim tasks from the
+development split of a second public web-browsing benchmark.** It changes no number here — the set
+is held out and the training corpus is measurably clean of both splits of that benchmark (0
+verbatim matches, maximum cosine 0.251) — but it changes what counts as a *fresh* out-of-domain set
+(§6, limitation 1).
 
-**A correction to the out-of-domain set's provenance.** This benchmark is usually described — and
-was described by us in an earlier draft — as drawn from one web-research task suite. It is not only
-that: **31 of its 142 distinct questions (21.8%), covering 56 of its 184 runs (30.4%), are tasks
-from the development split of a second public web-browsing benchmark**, verbatim. We found this
-while assessing candidate fresh test sets and report it because a reader comparing our numbers
-against either benchmark needs to know. It changes no number here — the set is held out, its
-questions are never trained on, and the training corpus is measurably clean of both splits of that
-second benchmark (0 verbatim matches, maximum cosine 0.251) — but it changes what counts as a
-*fresh* out-of-domain set (§6, limitation 1).
-
-### 2.2 Step scorer
+### 2.2 Scorer, filtered view and prompt
 
 A **LambdaRank gradient-boosted ranker** (one query per run) ranks a run's steps with **no LLM
-call**. It uses 44 features per step in five groups: position (6), agent identity (5), step kind
-(3), text statistics (7), rule flags (3: tool-error regex, empty output, exact duplicate of an
-earlier step) and semantic (20: four cosine similarities plus 16 principal components of static
-sentence embeddings). **The principal components and the feature scaler are fitted on the training
-split only.** Hyperparameters came from an 8-point grid with early stopping on validation NDCG@3;
-training takes 24 s on a laptop CPU with no GPU. Appendix B.2 gives the settings.
+call**, from 44 features per step: position, agent identity, step kind, text statistics, three rule
+flags, and 20 semantic features over static sentence embeddings. **The principal components and the
+scaler are fitted on the training split only.** Training takes 24 s on a laptop CPU with no GPU.
+Appendix B.2 gives the features and the settings.
 
-### 2.3 Filtered view and relative width
+Both arms see either the **full log** or a **filtered view** of the top-scored steps with their
+neighbours, at a width **relative** to the run's length, `k = max(2, ceil(0.10 × n_steps))`, with
+original step indices preserved so an answer is always in original step numbers. ⚠️ **How much the
+filter actually removes is measured, and the answer is "less than expected":** where the median trace
+is six steps the shape keeps almost every step, and the remainder is dominated by the fixed cost of
+the instructions and the few-shot block. §6 states the consequence for the cost claim.
 
-Both LLM arms can be shown either the **full log** or a **filtered view**. The filtered view
-contains the task, the agent list, the first step, the top-scored steps each with their immediate
-neighbours, and the final step; omitted spans are replaced by a marker line and **steps keep their
-original indices**, so an answer is always in original step numbers.
+Both arms receive the **same prompt**, so the comparison is between models and not between prompts;
+it was frozen in December 2026 and is hash-checked before any spend. Prompts are capped at **7,500
+metered tokens** because the cheap provider meters 8,000 a minute; after trimming no prompt exceeds
+the cap, and **9 of 184 out-of-domain prompts (4.9%) are trimmed**. A trimmed prompt has had context
+removed, so it is a different question; every metric is therefore also reported split by trimmed and
+untrimmed. **Appendix B.3** gives the view, the prompt and the trimming rule in full.
 
-The number of steps kept is **relative to the run's length**: `k = max(2, ceil(0.10 × n_steps))`. A
-fixed width is wrong across these datasets — the natural-failure set's hand-crafted subset has a
-median of 32 steps against a median of 6 in the injected-fault validation split, so a fixed `k = 2`
-would keep 38.6% of a typical injected-fault trace and 8.3% of a natural one.
+### 2.3 The two models
 
-**How much this actually removes from the prompt is measured, not assumed**, and the answer is
-"less than expected": where the median trace is six steps, the shape above keeps almost every step,
-and the remainder is dominated by the fixed cost of the instructions and few-shot block. §6 states
-the consequence for the cost claim.
+**Cheap:** `openai/gpt-oss-20b`, on a provider free tier for most of the study, so the cheap arm ran
+**one day's quota at a time** behind a resume-safe runner that stops *before* a call it cannot pay
+for. Three seeds. **Strong:** `claude-sonnet-5-5` on a batch API at half the token price, one seed;
+thinking cannot be disabled on this model, so the setting closest to our specification is adaptive
+thinking at low effort, and the sampling temperature is recorded in configuration but deliberately
+not sent, because the model rejects a non-default value. An invalid JSON reply gets exactly one
+repair retry; a second failure is an abstention and is **counted as wrong**. An arm is usable only
+below a 5% invalid-plus-abstain rate; the cheap arm reached 1.0% on the calibration set.
 
-### 2.4 Prompt, cap and trimming
+### 2.4 Escalation policy
 
-Both LLM arms receive the **same prompt**, so the comparison is between models and not between
-prompts. The prompt asks for one JSON object naming the guilty agent, the decisive step, an error
-family and a self-reported confidence, with few-shot examples drawn **only from the training
-split**. The prompt and few-shot file were frozen in December 2026 and are hash-checked before any
-spend.
+Escalation is **per run**, between the two models reading the **filtered view**. An L2-regularised
+logistic regression predicts the probability that the cheap answer is step-exact correct, and the
+rule is **escalate when that probability is below a threshold**. The **pre-call** variant reads only
+what is known before paying for the cheap call, so it can skip that call and pays one model or the
+other; the **post-call (cascade)** variant has already paid, so it may also read the cheap answer
+itself, and its cost is the cheap call **plus** the strong call when it escalates. **Nine signals in
+all for the cascade, five of which depend on the step scorer** (Appendix B.4).
 
-The cheap provider meters 8,000 tokens per minute, so prompts are capped at **7,500 metered
-tokens**. Over-cap prompts are trimmed by dropping the steps farthest from the top-scored set
-first, protecting those steps, inserting `[trimmed N steps]` markers and keeping original step
-numbers. After trimming, zero prompts exceed the cap, and **9 of 184 out-of-domain prompts (4.9%)
-are trimmed**. A trimmed prompt has had context removed, so it is a different question; every
-metric is therefore also reported split by trimmed and untrimmed. Appendix B records the two token
-measurements the cap rests on, and why the cap alone cannot prevent a rate-limit refusal.
-
-### 2.5 The two models
-
-- **Cheap model:** `openai/gpt-oss-20b`, run on a provider free tier for most of the study. That
-  tier allows 200,000 tokens per day, about 40–45 calls, so the cheap arm was run **one day's quota
-  at a time** by a resume-safe runner that stops *before* a call it cannot pay for. Three seeds.
-- **Strong model:** `claude-sonnet-5-5` on a batch API at half the token price, one seed. Thinking
-  cannot be disabled on this model, so the setting closest to our specification is adaptive thinking
-  at low effort; the sampling temperature is recorded in configuration but deliberately not sent,
-  because the model rejects a non-default value.
-
-An invalid JSON reply gets exactly one repair retry; a second failure is recorded as an abstention
-and **counted as wrong**. An arm is usable only if its invalid-plus-abstain rate is below 5%; the
-cheap arm reached 1.0% on the calibration set.
-
-### 2.6 Escalation policy
-
-Escalation is **per run**, between the cheap and strong models reading the **filtered view**. An
-L2-regularised logistic regression predicts the probability that the cheap answer is step-exact
-correct, and the rule is **escalate to the strong model when that probability is below a
-threshold**.
-
-Two variants differ in what they may look at, which is what makes their cost models differ. The
-**pre-call** policy may use only what is known before paying for the cheap call — the scorer's
-top-1 probability, margin and entropy, the run length and the agent count — so it can skip that
-call, and its cost is one model or the other. The **post-call (cascade)** policy has already paid
-for the cheap call, so it may additionally use whether the cheap answer matches the scorer's top
-step, the distance between them, the cheap model's self-reported confidence and whether it
-abstained; its cost is always the cheap call, **plus** the strong call when it escalates. Nine
-signals in total for the cascade, **five of which depend on the step scorer**.
-
-Both models are fitted on a **100-run calibration set** with **5-fold cross-fitting**, so every
-run's probability is out-of-fold and the threshold sweep never sees an in-fold value. The threshold
-is swept from 0 to 1 in steps of 0.01 **offline**, with no API call: all four model-and-view
-combinations are stored in advance, so every curve point re-reads answers already paid for. The
-operating point is the **most accurate threshold costing at most 50% of always-strong that also
-beats a rate-matched random escalation control**, and it is then **frozen and applied unchanged**.
-The frozen point is the **post-call cascade at a threshold of 0.80**.
+Both are fitted on a **100-run calibration set** with **5-fold cross-fitting**, so every run's
+probability is out-of-fold and the sweep never sees an in-fold value. The threshold is swept from 0
+to 1 in steps of 0.01 **offline**: all four model-and-view combinations are stored in advance, so
+every curve point re-reads answers already paid for. The operating point is the **most accurate
+threshold costing at most 50% of always-strong that also beats a rate-matched random escalation
+control**, and it is then **frozen and applied unchanged**. The frozen point is the **post-call
+cascade at a threshold of 0.80**.
 
 > **This selection rule is an amendment to the pre-specified design, disclosed in full in
-> Appendix A.1, together with two other protocol deviations.** The amendment was recorded before
-> any test label was read, nothing was refitted, and both rules' selected operating points are
-> reported.
+> Appendix A.1 together with two other protocol deviations.** The amendment was recorded before any
+> test label was read, nothing was refitted, and both rules' selected operating points are reported.
 
 Four reference policies bracket the result: **always-cheap**, **always-strong**, an **oracle** that
 escalates exactly when the cheap answer is wrong, and a **random policy at a matched escalation
 rate** averaged over 1,000 draws. A policy that does not beat the last of these has spent money
 without learning anything.
 
-### 2.7 Cost ledger
+### 2.5 Cost ledger
 
 Every API call is logged with provider, model, purpose, run, seed, token counts, list price, billed
 amount, free-tier flag, latency and status. **Reported cost is tokens × list price regardless of
@@ -267,101 +216,78 @@ code with per-purpose sub-caps, and a call that would breach a cap is refused be
 ## 3. Experimental setup
 
 **Metrics.** The primary metric is **step-exact accuracy**: the predicted step equals the labelled
-step. Secondary metrics are agent accuracy, step accuracy within ±1, recall@k, recall at the
-production filter width, mean reciprocal rank, abstention rate, dollars per run and escalation rate.
-Metrics are computed per run and averaged over runs, with a **percentile bootstrap 95% interval
-resampling runs** (10,000 resamples, seed 42) — runs, because a run is the unit of the research
-question. Paired comparisons use an exact **McNemar** test with **Holm** correction over a family
-declared in advance, and a difference's bootstrap resamples both systems with the **same** run
-indices. A run whose label cannot be resolved to a step is excluded from training and counted as
-wrong for every system, so no method can profit from it.
+step; secondary metrics are agent accuracy, step accuracy within ±1, recall@k, mean reciprocal rank,
+abstention rate, dollars per run and escalation rate. All are computed per run and averaged over
+runs, with a **percentile bootstrap 95% interval resampling runs** (10,000 resamples, seed 42) —
+runs, because a run is the unit of the research question. Paired comparisons use an exact **McNemar**
+test with **Holm** correction over a family declared in advance. A run whose label cannot be resolved
+to a step is counted as wrong for every system, so no method can profit from it (Appendix H).
 
 **Pre-specified non-inferiority test.** Fixed before any test data was seen: the policy is
 non-inferior to always-strong if the lower bound of the 95% interval on the accuracy difference is
 above **−5 points**, at **no more than 50%** of always-strong's cost. At n = 184 only differences of
 roughly 6–11 points are detectable, which is precisely why the margin, the test and the correction
-were fixed in advance. **The analysis was implemented and unit-tested on synthetic data before the
-test results existed**, so all four are fixed in code rather than in prose.
+were fixed in advance, **implemented and unit-tested on synthetic data before the test results
+existed**.
 
 **Baselines, including four cue controls.** Position rules, a seeded random ordering, a length-only
 ablation, a TF-IDF step classifier, a text-free ablation of the scorer and a label-leak detector,
 plus the cheap and strong models on both the full log and the filtered view — where the **strong
 model on the filtered view is the published filtered-diagnosis baseline** this work compares against.
-Every baseline is expressed as a ranking over a run's steps and measured with the same recall code
-and the same bootstrap. Appendix C.3 lists them and records the one cue detector we **deliberately
-did not implement**, because our source does not define it precisely enough to build without
-inventing a method and attributing it to someone else.
+Every baseline is a ranking over a run's steps, measured with the same recall code and bootstrap.
+Appendix C.3 lists them and records the one cue detector we **deliberately did not implement**,
+because our source does not define it precisely enough to build without inventing a method and
+attributing it to someone else.
 
 **Seeds and budget.** Three seeds for the cheap model, one for the strong model. Total budget USD 20,
 enforced in code.
 
 ## 4. Results
 
-> Every subsection below names its set and its status. §4.1 and §4.2 are validation and training
-> data; **§4.3–§4.5 are test-set results**, computed after the sets were opened and after the policy
-> was frozen. The frozen policy was **applied, never refitted**, and the analysis plan was written
-> and unit-tested on synthetic data before any test label existed.
+> §4.1 and §4.2 are validation and training data; **§4.3–§4.5 are test-set results**, computed after
+> the sets were opened and the policy frozen. The policy was **applied, never refitted**, and the
+> analysis plan was written and unit-tested on synthetic data before any test label existed.
 
 ### 4.1 The step scorer in domain, with cue controls (validation)
 
 Validation split, 915 runs of which 840 are leak-free. Every row is reported twice — on all runs,
-and on the leak-free subset (§4.2) — from one code path, so the two columns cannot drift. The full
-table is Appendix C.1; the rows that matter are these recall@1 figures:
-
-| row | recall@1 (all) | recall@1 (leak-free) |
-|---|---|---|
-| always-first step | 0.0 [0.0, 0.0] | 0.0 [0.0, 0.0] |
-| position prior | 37.1 [34.0, 40.2] | 40.4 [37.1, 43.6] |
-| always-last step | 36.3 [33.2, 39.4] | 39.6 [36.2, 42.8] |
-| scorer without text features | 58.4 [55.1, 61.7] | 59.1 [55.8, 62.3] |
-| length-only ranker | 62.8 [59.7, 65.9] | 64.6 [61.4, 67.8] |
-| **full scorer (frozen)** | **84.6 [82.2, 86.9]** | **86.4 [84.0, 88.7]** |
-| **TF-IDF + logistic regression** | **90.5 [88.5, 92.3]** | **90.1 [88.1, 92.1]** |
-
-Three readings, all of which must appear beside any quotation of the 84.6%:
+and on the leak-free subset (§4.2) — from one code path, so the two columns cannot drift. **The full
+table, all eleven rows at three widths, is Appendix C.1.** The frozen scorer reaches **84.6
+[82.2, 86.9]** recall@1 (86.4 leak-free), and three readings must appear beside any quotation of it:
 
 1. **The TF-IDF probe beats our scorer**, 90.5 against 84.6 with non-overlapping intervals, and
-   90.1 against 86.4 on the leak-free subset where the intervals still do not overlap. A bag of
-   words over each step's text — no position, no agent, no embeddings, no boosting — localises the
-   decisive step better than the 44-feature ranker. **Our scorer's recall is therefore not evidence
-   that it understands the failure.**
-2. **Most of the recall survives with no text at all.** Position, agent and step-kind features
-   alone reach 58.4, which is 69% of the full scorer's recall@1. Reading the text is worth at most
-   26.1 points on top of trace shape — an upper bound, not a measurement, because position is
-   itself a cue.
+   90.1 against 86.4 on the leak-free subset where they still do not overlap. A bag of words over
+   each step's text — no position, no agent, no embeddings, no boosting — localises the decisive
+   step better than the 44-feature ranker. **Our scorer's recall is therefore not evidence that it
+   understands the failure.**
+2. **Most of the recall survives with no text at all.** Position, agent and step-kind features alone
+   reach 58.4, which is 69% of the full scorer's recall@1, so reading the text is worth at most 26.1
+   points on top of trace shape — an upper bound, because position is itself a cue.
 3. **Position alone is strong here, in one direction.** Always-last reaches 36.3 and always-first
    0.0, because this benchmark's label prior sits at relative position 0.975.
 
-**Which words the probe reads** is set out in Appendix C.2: the largest group is a reasoning frame
-that marks a step as *having a written rationale* rather than as being wrong, and the cleanest
-single signal is stated confidence — "am confident" occurs in 7.0% of decisive steps and in **none**
-of the 5,453 others.
+**Which words the probe reads** is in Appendix C.2: the largest group is a reasoning frame that marks
+a step as *having a written rationale* rather than as being wrong, and the cleanest single signal is
+stated confidence — "am confident" occurs in 7.0% of decisive steps and in **none** of the 5,453
+others.
 
 ### 4.2 A label leak in the training benchmark (validation and train)
 
 The literal string `'is_injected': True` appears in the step text that both the scorer and the LLM
 arms are shown: in two of the agent frameworks a step's content is a serialised per-agent turn list
-that still carries the injection harness's own flags. It affects **420 of 4,376 training runs
-(9.6%)**, **75 of 915 validation runs (8.2%)** and **102 of the 943-run injected-fault test pool
-(10.8%)**, and in **100%** of those runs the first flagged step **is** the labelled step. Appendix D
-gives the per-split table.
+still carrying the injection harness's own flags. It affects **420 of 4,376 training runs (9.6%)**,
+**75 of 915 validation runs (8.2%)** and **102 of the 943-run injected-fault test pool (10.8%)**, and
+in **100%** of those runs the first flagged step **is** the labelled step.
 
 **Both test sets, and the calibration set, carry zero flagged runs — by construction rather than by
-luck.** The out-of-domain set is a different dataset with natural failures and no injection harness.
-The in-domain set is the *multi-agent* sample, and every run in the two affected frameworks is
-single-agent, so those frameworks are structurally excluded from it. **The leak touches training and
-validation data only, and no headline test number in this paper can be contaminated by it.** We
-report it for all splits anyway, because the flag is a **string match over text the model is shown
-and reads no label at all** — knowing whether an *input* is contaminated is not a test-set metric,
-and not knowing would have been the worse failure.
-
-A detector that greps for one fixed string is therefore a perfect oracle on that slice, worth **+8.2
-points over the position prior** on validation. **That figure measures the oracle, not inflation in
-our numbers**: the leak-free column of §4.1 answers the inflation question directly and the answer is
-none. We **do not strip the flag**, because doing so would alter the text a frozen prompt renders and
-invalidate completed, paid-for strong-model runs — to correct a contamination that neither test
-set has. A second, weaker leak of the same family is known and **not** covered by this flag
-(Appendix D; §6, limitation 4).
+luck**, and **no headline test number here can be contaminated by it** (Appendix D gives the
+per-split table and the mechanism). A detector that greps for one fixed string is a perfect oracle on
+that slice, worth **+8.2 points over the position prior** on validation; **that figure measures the
+oracle, not inflation in our numbers**, since the leak-free column of §4.1 answers the inflation
+question directly and the answer is none. We **do not strip the flag**, because that would alter the
+text a frozen prompt renders and invalidate completed, paid-for strong-model runs — to correct a
+contamination neither test set has. A second, weaker leak of the same family is known and **not**
+covered by this flag (§6, limitation 4).
 
 ### 4.3 The escalation result on both test sets (frozen policy applied)
 
@@ -386,74 +312,65 @@ threshold.
 
 **In domain the policy does what the method was designed to do.** It is **10.8 points more accurate
 than always-strong** — not merely non-inferior — at **38.1% of its cost**, escalating a quarter of
-runs, and it beats a rate-matched random control by 13.3 points. The oracle scores 91.7%, so the
-frozen policy captures almost all available headroom between a 75.8% floor and that ceiling. The
-gain over always-strong is possible because the cheap model gets some runs
-the strong model misses, so a policy that keeps the right cheap answers can beat the strong model
-outright rather than merely approach it.
+runs and beating a rate-matched random control by 13.3 points, against a 91.7% oracle. Beating
+always-strong outright is possible because the cheap model gets some runs the strong model misses, so
+a policy that keeps the right cheap answers can exceed it rather than merely approach it.
 
-**Out of domain it fails its own criterion, and the failure is informative rather than marginal.**
-The policy escalates **90%** of runs, which makes it **more expensive than always-strong** (103.1%,
-because a cascade pays the cheap call and then the strong one) while scoring 2.2 points *below* it.
-It is technically non-inferior — the lower bound of −4.9 clears the −5 margin — but
-**non-inferiority at 103% of the cost is not a result worth having**, and the pre-specified
-precondition fails too: at a 90% escalation rate a matched random control scores **34.6% [32.6,
-37.0]**, which is *higher* than the policy's 33.7%. **On this set the learned signals carry no
-evidence of working at all.** We report it as a null and do not rescue it with a post-hoc
-threshold.
+**Out of domain it fails its own criterion, and the failure is informative rather than marginal.** It
+escalates **90%** of runs, which makes it **more expensive than always-strong** (103.1%, because a
+cascade pays the cheap call and then the strong one) while scoring 2.2 points *below* it. It is
+technically non-inferior — the lower bound of −4.9 clears the −5 margin — but **non-inferiority at
+103% of the cost is not a result worth having**, and the pre-specified precondition fails too: at a
+90% escalation rate a matched random control scores **34.6% [32.6, 37.0]**, *higher* than the
+policy's 33.7%. **On this set the learned signals carry no evidence of working at all.** We report it
+as a null and do not rescue it with a post-hoc threshold.
 
-**Both policies, and what the superseded rule would have chosen.** The pre-call policy at the
-threshold the superseded selection rule picked — 0.00 — escalates nothing and is therefore
-*identical to the always-cheap baseline by construction*: 75.8% [68.3, 83.3] in domain and 23.4%
-[17.4, 29.9] out of it, differences of **−3.3 [−12.5, +5.8]** and **−12.5 [−19.6, −5.4]** against
-always-strong. **That rule would have shipped always-cheap as the headline and failed the project's
-own criterion on both sets** (Appendix A.1).
+**What the superseded selection rule would have chosen.** It picks a threshold of 0.00, which
+escalates nothing and is *identical to the always-cheap baseline by construction*: **−3.3 [−12.5,
++5.8]** in domain and **−12.5 [−19.6, −5.4]** out of it against always-strong. **That rule would have
+shipped always-cheap as the headline and failed the project's own criterion on both sets**
+(Appendix A.1).
 
 ### 4.4 In domain versus out of domain
 
 **Every system scores far lower out of domain.** The cheap model falls from 75.8% to 23.4%, the
-strong model from 79.2% to 35.9%, the oracle from 91.7% to 41.8%, and the scorer's recall@3 from
-96.0% on the calibration set to 35.4%. What the escalation result adds is narrower and more useful:
-**the policy transfers to the set its signals transfer to, and not to the set they do not.**
+strong model from 79.2% to 35.9%, the oracle from 91.7% to 41.8%, the scorer's recall@3 from 96.0% to
+35.4%. What the escalation result adds is narrower: **the policy transfers to the set its signals
+transfer to, and not to the set they do not.**
 
 **The scorer out of domain, with the cue controls beside it.** Its **recall@1 is 5.5% [2.2, 8.8]**,
 *below* the trivial **always-first-step** baseline at **11.0% [6.6, 16.0]**; at k = 3 it reaches
-35.4% [28.2, 42.5] against always-first's 36.5% [29.8, 43.6] and length-only's 35.4% [28.7, 42.5].
-Out of domain the scorer is **indistinguishable from, or worse than, baselines that read no text at
-all** — against 97.0% recall@3 in domain. We state this plainly because the published audits of
-this benchmark family exist precisely to catch claims that do not clear such baselines, and here
-ours does not. **The scorer claims of §4.1 are in-domain claims and we do not generalise them.** The
-out-of-domain set carries **no leak-marked runs at all**, so contamination cannot explain the gap.
+35.4% [28.2, 42.5] against always-first's 36.5% and length-only's 35.4%. Out of domain the scorer is
+**indistinguishable from, or worse than, baselines that read no text at all** — against 97.0%
+recall@3 in domain. The published audits of this benchmark family exist precisely to catch claims
+that do not clear such baselines, and here ours does not. **The scorer claims of §4.1 are in-domain
+claims and we do not generalise them.** The out-of-domain set carries **no leak-marked runs at all**,
+so contamination cannot explain the gap.
 
 ### 4.5 Trimmed versus untrimmed
 
-A prompt that cannot fit the cheap provider's per-request limit is trimmed, and a trimmed prompt is
-a different question, so every metric is reported both ways. Out of domain **9 of 184 runs (4.9%)**
-are trimmed, and the frozen policy scores **35.4% [28.6, 42.9]** on the 175 untrimmed runs against
-**0.0% [0.0, 0.0]** on the 9 trimmed ones. Not one trimmed run is answered correctly. In domain no
-run is trimmed, so the two columns coincide at 90.0%.
-
-Nine runs cannot carry an interval worth quoting and we do not claim one: the honest statement is
-that the subset is small, that it scored zero, and that 0 of 9 is consistent with anything from
-"trimming destroys the answer" to "these nine were the hardest traces in the set" — a 95% bound on
-0/9 reaches roughly 28% on its own. **What it rules out is the convenient assumption that trimming
-is harmless.**
+A trimmed prompt is a different question, so every metric is reported both ways. Out of domain **9 of
+184 runs (4.9%)** are trimmed, and the frozen policy scores **35.4% [28.6, 42.9]** on the 175
+untrimmed runs against **0.0% [0.0, 0.0]** on the 9 trimmed ones: **not one trimmed run is answered
+correctly.** In domain no run is trimmed. Nine runs cannot carry an interval worth quoting and we
+claim none — a 95% bound on 0/9 reaches roughly 28% on its own — but **it rules out the convenient
+assumption that trimming is harmless.**
 
 ---
 
 ## 5. Why it failed out of domain
 
-> **Everything in this section was computed after the test sets were opened and after the headline
-> was known. None of it was pre-specified, none of it revises the policy, the threshold or the
-> margin, and no number in §4 changes because of it.** It is a diagnosis, not a result.
+> **Everything here was computed after the test sets were opened and the headline was known. None of
+> it was pre-specified, none revises the policy, the threshold or the margin, and no number in §4
+> changes because of it.** It is a diagnosis, not a result.
 
 ### 5.1 The threshold is not the problem
 
-Swept across the whole pre-specified grid, the best threshold out of domain scores **35.9%** — which
-is just always-strong — while accuracy stays nearly flat and cost climbs steeply. **No threshold
-recovers the result**, which is more useful than if some other value had worked: the problem is the
-signal, not where the line was drawn. In domain the same sweep has a broad plateau and the frozen
-threshold sits on it, at the best accuracy available anywhere on the grid.
+Swept across the whole pre-specified grid, the best threshold out of domain scores **35.9%** — just
+always-strong — while accuracy stays nearly flat and cost climbs steeply. **No threshold recovers the
+result**, which is more useful than if some other value had worked: the problem is the signal, not
+where the line was drawn. In domain the same sweep has a broad plateau and the frozen threshold sits
+on it, at the best accuracy available anywhere on the grid.
 
 **The policy's own confidence is the symptom, and one number carries it.** Its median is **0.925 in
 domain** and **0.389 out of it**. The frozen threshold of 0.80 therefore sits above almost the
@@ -467,37 +384,29 @@ The guilty step falls in the **last third** of the log for **69.7%** of validati
 calibration runs and 66.7% of the in-domain test set — but out of domain **45.3%** of guilty steps
 are in the **first** third and only 23.8% in the last. The median relative position is 0.833 in
 domain against 0.400 out of it, and the out-of-domain logs are longer (median 10 steps against 6;
-90th percentile 65 against 11–12). For a ranker whose features include step position this is close
-to an inversion of the pattern it was fitted to, and it is consistent with the scorer's measured
-collapse and with always-first-step beating it at recall@1. **It explains the scorer's collapse, not
-the policy's failure**: §5.3 shows the four signals that do not touch the scorer fail to transfer
-too, and nothing here measures why.
+90th percentile 65 against 11–12). For a ranker whose features include step position this is close to
+an inversion of the pattern it was fitted to, consistent with the scorer's measured collapse and with
+always-first-step beating it at recall@1. **It explains the scorer's collapse, not the policy's
+failure**: §5.3 shows the four signals that never touch the scorer fail to transfer too.
 
 ### 5.3 Held to the same escalation rate, the policy does not beat chance
 
 **This section corrects a claim an earlier draft of our own made.** The obvious repair is to drop the
-five scorer-derived signals and route on the cheap model's own confidence. Fitted on the calibration
-set with the same estimator, settings, cross-fitting and selection rule, that policy scores **23.9%**
-out of domain (9.8 points *below* the frozen policy) and **79.2%** in domain (10.8 below). So
-dropping the scorer is not a repair. **We previously read that 9.8-point gap as evidence that the
-scorer signals carry information out of domain. It is not.** The two policies escalate **20.1%** and
-**89.7%** of out-of-domain runs, and the strong arm is 12.5 points more accurate than the cheap one
-there, so the higher-escalating policy wins whether or not any individual decision is informative.
+five scorer-derived signals and route on the cheap model's own confidence; fitted with the same
+estimator, settings, cross-fitting and selection rule, that policy scores **23.9%** out of domain
+(9.8 points *below* the frozen policy) and **79.2%** in domain, so dropping the scorer is not a
+repair. **We previously read that 9.8-point gap as evidence that the scorer signals carry information
+out of domain. It is not.** The two policies escalate **20.1%** and **89.7%** of out-of-domain runs
+and the strong arm is 12.5 points better than the cheap one there, so the higher-escalating policy
+wins whether or not any individual decision is informative.
 
-We therefore repeated §3's random-escalation control at **every** one of the 101 thresholds rather
-than at the frozen point alone, matching the control to each point's own realised rate over 1,000
-draws.
+We therefore repeated §3's random-escalation control at **every** one of the 101 thresholds, matched
+to each point's own realised rate over 1,000 draws.
 
-| set | policy | threshold | escalation rate | routed accuracy | random at the same rate | difference | p |
-|---|---|---:|---:|---|---|---|---:|
-| out | frozen cascade | 0.80 | 89.7% | 33.7% [27.2, 40.8] | 34.6% [32.6, 37.0] | **−0.9** [−3.3, +1.1] | 0.859 |
-| out | no-scorer variant | 0.65 | 20.1% | 23.9% [17.9, 30.4] | 25.9% [23.4, 28.3] | **−2.0** [−4.3, +0.5] | 0.942 |
-| in | frozen cascade | 0.80 | 25.0% | 90.0% [84.2, 95.0] | 76.7% [72.5, 80.8] | **+13.3** [+9.2, +17.5] | < 0.001 |
-| in | no-scorer variant | 0.65 | 23.3% | 79.2% [71.7, 85.8] | 76.6% [72.5, 80.8] | **+2.6** [−1.7, +6.7] | 0.132 |
-
-*The policy's interval is a bootstrap over runs; the control's and the difference's are over the
-1,000 draws of chance with the run sample held fixed, which makes p an exact one-sided randomisation
-p-value for the null that this escalation set is no better than a random set of the same size.*
+At the frozen point the comparison is **−0.9 [−3.3, +1.1]** out of domain (33.7% against the
+control's 34.6% [32.6, 37.0], randomisation p = 0.859) and **+13.3 [+9.2, +17.5]** in domain (90.0%
+against 76.7% [72.5, 80.8], p < 0.001); the no-scorer variant is **−2.0 [−4.3, +0.5]** out and
+**+2.6 [−1.7, +6.7]** in. **Appendix F.1** gives all four rows with their thresholds and rates.
 
 **Out of domain the frozen policy clears its matched control at 0 of 101 thresholds** (0 of the 99
 where the comparison is not degenerate by construction), and so does the no-scorer variant: **both
@@ -508,12 +417,12 @@ the 25.9% a coin flip returns. **In domain the policy clears its control at 71 o
 including the frozen one, and beats the no-scorer variant by **+9.2 [+4.2, +14.2]** at a matched 28
 escalations — so the in-domain win is a win of the *choice* of runs, not of the rate.
 
-**What this settles about the cause, and what it leaves open.** Because the no-scorer variant is
-*also* at or below its control, **the scorer's collapse is not established as the cause.** The four
-signals that never touch the scorer do not transfer either, and we measured no transfer figure for
-any of them. **The supportable claim is that the escalation signal set as a whole did not transfer**,
-with the step scorer the one component we quantified. Attributing the failure to the scorer alone
-would repeat the mistake this section was written to correct.
+**What this settles, and what it leaves open.** Because the no-scorer variant is *also* at or below
+its control, **the scorer's collapse is not established as the cause**: the four signals that never
+touch it do not transfer either, and we measured no transfer figure for any of them. **The
+supportable claim is that the escalation signal set as a whole did not transfer**, with the step
+scorer the one component we quantified. Attributing the failure to the scorer alone would repeat the
+mistake this section was written to correct.
 
 ### 5.4 The confidence is inverted on the target that matters
 
@@ -530,129 +439,95 @@ runs where the **strong model is right and the cheap one wrong**.
 *The second target's informative direction is* below *0.5 because the policy escalates on a* low
 *probability. Percentile bootstrap over runs, 10,000 resamples.*
 
-Out of domain the probability still ranks "cheap correct" slightly above chance — 0.600, with a
-lower bound above 0.5 — so it is not literally noise. But on the target that decides whether
-escalating is worth anything it is **inverted**: 0.624, with the whole interval on the wrong side of
-0.5. **The runs the policy is most confident about are disproportionately the ones the strong model
-would have rescued, so it spends its escalations on the runs least likely to benefit.** That is a
-mechanism for landing *below* a random control rather than merely level with it.
-
-The two findings are consistent because **107 of 184 out-of-domain runs are wrong under both
-models** (58%, against 10 of 120 in domain), so identifying a cheap-model failure buys nothing
-unless the strong model would have fixed it. In domain the same probability is sharply informative
-on both targets, which is what the in-domain result rests on.
+Out of domain the probability still ranks "cheap correct" slightly above chance (0.600, lower bound
+above 0.5), so it is not literally noise. But on the target that decides whether escalating is worth
+anything it is **inverted**: 0.624, the whole interval on the wrong side of 0.5. **The runs it is
+most confident about are disproportionately the ones the strong model would have rescued, so it
+spends its escalations on the runs least likely to benefit** — a mechanism for landing *below* a
+random control rather than level with it. The two findings are consistent because **107 of 184
+out-of-domain runs are wrong under both models** (58%, against 10 of 120 in domain). In domain the
+same probability is sharply informative on both targets, which is what the in-domain result rests
+on.
 
 ### 5.5 There was something to find, so it is a targeting failure
 
-A perfect oracle reaches **41.8%** out of domain, six points above always-strong, so headroom
-existed. Sharper: the frozen policy's *own* 33.7% was attainable by escalating **10.3%** of runs at
-**$0.001577** per run — 23.8% of always-strong — against the **89.7%** and **$0.006844** (103.1%) it
-actually spent. **Identical accuracy for 4.3× the money.** That gap is the avoidable cost, and it is
-what "the escalation rate is what makes the saving" means in practice. The genuine ceiling is the
-benchmark itself: no escalation policy can reach the 107 runs both models get wrong.
+A perfect oracle reaches **41.8%** out of domain, six points above always-strong, so headroom existed.
+Sharper: the frozen policy's *own* 33.7% was attainable by escalating **10.3%** of runs at
+**$0.001577** — 23.8% of always-strong — against the **89.7%** and **$0.006844** (103.1%) it spent.
+**Identical accuracy for 4.3× the money**, which is what "the escalation rate is what makes the
+saving" means in practice. The genuine ceiling is the benchmark: no policy can reach the 107 runs
+both models get wrong.
 
 ### 5.6 Two further findings, moved to the appendix
 
-**The shift bites one stage earlier as well.** Replaying the scores the arms actually ran against,
-the guilty step is inside the filtered view the models were shown for 96.7% of in-domain test runs
-but only **65.7%** out of domain, so about a third of the out-of-domain set was unanswerable by
-either model before either was called; running both models on the full log instead changes the
-strong model's out-of-domain accuracy by **−2.2 points [−7.6, +3.3]**, an interval spanning zero,
-because filtering removes noise and evidence at the same time. **Appendix I** has the paired
-comparison in full.
+**The shift bites one stage earlier as well.** The guilty step is inside the filtered view the
+models were shown for 96.7% of in-domain test runs but only **65.7%** out of domain, so about a third
+of that set was unanswerable before either model was called; running both on the full log instead
+moves the strong model's out-of-domain accuracy by **−2.2 points [−7.6, +3.3]**, an interval spanning
+zero, because filtering removes noise and evidence together. **Appendix I**, in full.
 
-**A scorer fitted inside the out-of-domain corpus ranks its guilty steps far better.** Under
-5-fold cross-validation inside that corpus, folds grouped by question, the same feature set reaches
-**30.7% [±1.4] recall@1** against the frozen scorer's **5.5%** — which is *below* a uniform
-ranking's 9.5%, so the frozen ordering is actively misleading rather than merely uninformative.
-**This is cross-validated on a test set we had already opened and it does not isolate "injected
-versus natural" as the operative variable**, since corpus, log length, agent count and harness all
-change together; **Appendix J** states the protocol and that limit in full.
+**A scorer fitted inside the out-of-domain corpus ranks its guilty steps far better** — **30.7%
+[±1.4] recall@1** under 5-fold cross-validation inside that corpus against the frozen scorer's
+**5.5%**, which is *below* a uniform ranking's 9.5%, so the frozen ordering is actively misleading
+rather than merely uninformative. **It is cross-validated on a test set we had already opened and it
+does not isolate "injected versus natural" as the operative variable**, since corpus, log length,
+agent count and harness change together. **Appendix J**, in full.
 
 ---
 
 ### 5.7 A rate-only rule, and the finding that deflates our own claim
 
-Both results below read **no label at all** and are post-hoc like the rest of §5.
-
-**A cost limit follows from the two prices.** A cascade costs `cheap + r·strong` at escalation rate
-`r`, while always-strong costs `strong` and never makes the cheap call. Equating them gives a
-**break-even rate of 87.0%** on the calibration prices; equating the cascade to half of
-always-strong gives a **half-cost rate of 37.0%**, this paper's own cost bar. **Above 37.0% the
-policy has already failed §3's criterion on cost alone, whatever its accuracy — and that is knowable
-from the escalation rate before a single label is read.**
-
-**A rule built on the calibration set only would have stopped the out-of-domain run after ten runs.**
-*After the first n runs, stop if the exact one-sided 95% lower bound on the realised escalation rate
-exceeds 37.0%.* Over **10,000 random run orders** with the stored decisions: out of domain (realised
-89.7%) it stops in **100.0%** of orders, at **n = 10** in the median order, after about **$0.07** of
-the **$1.10** that run cost. In domain (realised 25.0%) it stops in **0.2%** — the false-alarm rate.
-Out of domain, falling back to always-strong gives 35.9% at $0.006637 per run against the cascade's
-33.7% at $0.006844 — more accurate *and* cheaper; falling back to always-cheap gives 23.4%, the real
-price of stopping. **This is not a new idea**: monitoring an operating rate against a control limit
-is statistical process control, its LLM framing is published, and production guidance already advises
-alerting when a tier's escalation rate rises above baseline. Only the limit is specific here, being
-derived from the two arms' prices rather than chosen.
-
-**And the finding we did not go looking for: the learned policy reduces to one signal.** Escalating
-iff the cheap arm's step disagrees with the scorer's top step — one binary feature, no fitting —
-makes **exactly the same decisions as the frozen nine-signal policy on all 120 in-domain test runs
-and on 180 of 184 (97.8%) out of domain**: same rate, same accuracy, same cost, same +13.3 against a
-matched control. **The in-domain win is reproducible with no fitting at all**, using the same kind of
-disagreement trigger the closest prior work uses (§1.2). It changes no number in §4, but it is why
-§1.3 no longer claims the learned policy as a contribution, and a reader is entitled to know the nine
-signals bought nothing measurable on either test set. Whether they would on a third distribution is a
-question this study cannot answer; asserting it would repeat the error §5.3 corrects.
+Two further results read **no label at all** and are post-hoc like the rest of §5; **Appendix K.4**
+has both in full. **(a) A cost limit follows from the two prices alone.** A cascade costs
+`cheap + r·strong` while always-strong costs `strong` and never makes the cheap call, so the
+**half-cost rate is 37.0%**: above it the policy has already failed §3's cost criterion whatever its
+accuracy, **knowable from the escalation rate before a single label is read.** A stopping rule set
+on the calibration set only would have halted the out-of-domain run at **n = 10** in the median of
+10,000 random run orders, after about $0.07 of the $1.10 it cost, and fires on the in-domain run in
+0.2% of orders. **(b) The learned policy reduces to one signal.** Escalating iff the cheap arm's
+step disagrees with the scorer's top step — one binary feature, no fitting — makes **exactly the
+same decisions as the frozen nine-signal policy on all 120 in-domain test runs and on 180 of 184
+(97.8%) out of domain**: same rate, same accuracy, same cost, same +13.3 against a matched control.
+**The in-domain win is reproducible with no fitting at all.** It changes no number in §4, but it is
+why §1.3 no longer claims the learned policy as a contribution.
 
 ## 6. Limitations
 
-**1. The headline result does not transfer, and this is the central limitation.** Everything we claim
-about cost saving is an **in-distribution** claim. We do not know whether the in-domain win would
-survive on a third benchmark; only that it did not survive the one move we could test. §5 diagnoses
-it post-hoc, and the diagnosis is **partial**: a policy stripped of every scorer-derived signal fails
-out of domain too, so **we cannot say which part of the signal set is responsible.** The obvious next
-study — fitting on a calibration set drawn from both sources and freezing again — is new work with a
-new pre-specification, and we deliberately did not do it: the threshold cannot be refitted after the
-test sets have been read without destroying what makes the rest of this paper checkable.
+> **Every limitation this study has is listed here. The supporting numbers for 1, 2, 7, 8 and 9 are
+> in Appendix M**, which is elaboration rather than additional limitations — nothing in it is a
+> caveat this section does not state.
 
-**That study currently has nowhere clean to be run.** We checked four published natural-failure
-benchmarks on metadata alone, and none clears every bar. One has the right label shape and reuses
-**135 of its 220 questions** from our out-of-domain set. A second has an openly-licensed
-**462-trajectory** half with zero question overlap, but **31 of the 33 development questions it also
-draws from are verbatim in our out-of-domain set**, it localises failures to an event-graph node with
-**no responsible-agent label**, and it is published only as an anonymised review artefact. A third
-carries **no licence of any kind**. A fourth is the best-shaped — integer step label, agent label and
-a planted/natural flag under a permissive licence — but **its natural labels came from an LLM
-proposer-verifier ensemble with no human verification and no agreement figure**, and 79 of its 1,114
-trajectories reuse a question covering **55.6% of our out-of-domain set's distinct questions**;
-excluding those leaves 327 natural trajectories, so the labels are the problem and not the size.
-**The missing piece has moved**: not "a benchmark with the right labels" but **"a benchmark with the
-right labels whose natural ones a human has checked"**. Scoring an LLM diagnoser against labels an
-LLM ensemble wrote would measure agreement between judges, not accuracy.
+**1. The headline result does not transfer, and this is the central limitation.** Every cost-saving
+claim here is an **in-distribution** claim: we do not know whether the in-domain win would survive on
+a third benchmark, only that it did not survive the one move we could test. §5's diagnosis is
+**partial** — a policy stripped of every scorer-derived signal fails out of domain too, so **we
+cannot say which part of the signal set is responsible.** The obvious next study, fitting on a
+calibration set drawn from both sources and freezing again, is new work with a new pre-specification,
+and we deliberately did not do it: refitting the threshold after reading the test sets would destroy
+what makes the rest of this paper checkable. **It also has nowhere clean to be run** — of four
+published natural-failure benchmarks, none clears every bar, and the best-shaped one has **natural
+labels written by an LLM ensemble with no human verification** (Appendix L).
 
 **1a. Two test sets is a weak basis for a claim about shift.** One in-domain and one out-of-domain
-result establishes that transfer *can* fail and identifies a plausible mechanism; it cannot
-characterise *when* it fails or which benchmark properties predict it. "Escalation policies inherit
-the shift of their signals" is a hypothesis this study supports with one clean case, not an
-established rate.
+result establishes that transfer *can* fail and suggests a mechanism; it cannot characterise *when*
+it fails or which benchmark properties predict it. "Escalation policies inherit the shift of their
+signals" is a hypothesis this study supports with one clean case, not an established rate.
 
 **1b. A third of the out-of-domain set was unanswerable by any of our systems, and we did not know
 that when we designed the comparison.** The always-strong baseline every non-inferiority test is
-measured against is capped at roughly 65.7% there (§5.6) — though that ceiling was not what limited
-it, since the same model given the full log reaches only 38.0%. We report the set as it stands rather
-than restricting to the answerable subset, because choosing a subset after seeing results is what
+measured against is capped at roughly 65.7% there (§5.6). We report the set as it stands rather than
+restricting to the answerable subset, because choosing a subset after seeing results is what
 pre-specification exists to prevent — but a reader comparing our numbers with a system that reads
 whole logs is not comparing like with like. **A pipeline that filters before diagnosing should report
 this visibility rate as a matter of course, and we did not plan to.**
 
-**2. Injected faults, not natural ones, in the training data.** Nothing trained on
-replayed-and-injected failures is guaranteed to transfer to failures that happen on their own; one
-audit measures exactly this gap at 65.7% against 20.0%. **We tested the obvious remedy and it did
-not work:** a scorer trained on a published corpus of *natural* failures, selected entirely on that
-corpus and then tested once here, reaches 9.9% recall@1 against a 9.5% uniform ranking (Appendix
-K.2). **So this limitation is real but it is not, on our evidence, the cause of the transfer
-failure** — a scorer fitted inside the target corpus reaches 30.7% whichever origin its faults have,
-which points at the corpus rather than the origin.
+**2. Injected faults, not natural ones, in the training data**, and nothing trained on
+replayed-and-injected failures is guaranteed to transfer to failures that happen on their own. **We
+tested the nearest available remedy and it did not work**, and ⚠️ **it also does not separate the
+fault's origin from the corpus**, because the outside corpus we trained on is itself
+majority-planted. **The limitation therefore stands, unresolved**, and the closest published
+matched-pair work injects *both* members of its pairs, so it varies fault position rather than
+origin. Appendix M.1 has the figures.
 
 **3. A label leak, and what it does and does not do.** It did **not** inflate our scorer's recall
 (§4.2). But **the LLM arms see the marker too**, so a validation-split arm answer on an affected run
@@ -662,13 +537,13 @@ natural follow-up and is not done here.
 
 **4. Length and position artefacts, and nameable surface cues.** A length-only model reaches 62.8%
 recall@1 and position alone 36.3%, so **most of what the scorer knows is trace shape** — the
-regularity fault injection creates. Three of the eight cue groups we could name are properties of
-the data rather than of the failure, including a harness-written annotation our leak flag does not
-cover. We state that rather than correct it: re-defining the leak-free subset over 5 validation runs
-would change a quantity three tables carry, and no test-set number can be affected.
+regularity fault injection creates. Three of the eight cue groups we could name are properties of the
+data rather than of the failure, including a harness-written annotation our leak flag does not cover.
+We state that rather than correct it: re-defining the leak-free subset over 5 validation runs would
+change a quantity three tables carry, and no test-set number can be affected.
 
 **5. The filtered view is not a cost lever on these benchmarks.** It was expected to remove a large
-share of the prompt and measurably does not (§2.3), so **any cost result here has to come from
+share of the prompt and measurably does not (§2.2), so **any cost result here has to come from
 routing**, and the filtered arms should be read as a published-baseline comparison rather than as our
 cost mechanism.
 
@@ -676,35 +551,25 @@ cost mechanism.
 deterministic, and with one seed we cannot separate run-to-run variance from a real difference.
 
 **7. Provider rate limits shaped the experiment, and changed part-way through.** The cheap model ran
-on a free tier for most of the study — 200,000 tokens a day, about 40–45 calls — so three seeds took
-weeks of calendar time; a paid tier then took effect and the remaining 2,292 calls finished in one
-afternoon. The **7,500-token prompt cap exists because of the free tier's per-minute limit**, not
-because of any methodological choice, and it is frozen into every result. The **client-side rate
-limiter was the one frozen value amended mid-study** (Appendix A.3). All cheap-model cost is reported
-at list price regardless of tier.
+on a free tier for most of the study, so three seeds took weeks of calendar time. The **7,500-token
+prompt cap exists because of that tier's per-minute limit**, not because of any methodological
+choice, and it is frozen into every result; the **client-side rate limiter was the one frozen value
+amended mid-study** (Appendix A.3). All cheap-model cost is reported at list price regardless of
+tier. Appendix M.2.
 
-**8. One strong model, and a second cheap model that answers only half the question.** We ran the
-cheap arm again with a larger model of the **same family and provider** (20B → 120B, one seed,
-post-hoc). It is a better diagnoser on its own — **+6.0, +7.1 and +8.3 points** on the calibration
-set and the two test sets — at about **1.9× the price per run**. **It does not change either
-verdict.** Out of domain the same no-fit escalation rule reaches **34.2% [27.7, 41.3] at 112.0% of
-always-strong** and still **does not beat a rate-matched random control** (−1.0 points, p = 0.900),
-against the smaller model's 33.7% at 103.1%; in domain it reaches 90.0% and beats its control by
-+6.8. **So a bigger cheap model does not rescue the transfer failure**, which corroborates §5 from a
-direction §5 could not reach. What remains open is the **choice** of cheap model: both are
-`openai/gpt-oss-*` on one provider, so a second *vendor* is still untested, as is a second strong
-model.
+**8. One strong model, and a second cheap model that answers only half the question.** A larger model
+of the **same family and provider** is a better diagnoser on its own and **changes neither verdict**:
+out of domain it still does not beat a rate-matched random control. **So a bigger cheap model does
+not rescue the transfer failure**, which corroborates §5 from a direction §5 could not reach — but
+both are `openai/gpt-oss-*` on one provider, so the **choice** of cheap model is untested, as is a
+second strong model. Appendix M.3.
 
 **9. Small evaluation sets, and a 100-run calibration set carrying more weight than its size.**
-**Everything frozen rests on 100 calibration runs**: nine coefficients, the selection of a threshold
-from a 101-point grid, and the comparison against the random control. That is thin for fitting nine
-parameters and then choosing a threshold on the same data, even with cross-fitting, and §4.3 recorded
-before the freeze that at n = 100 the oracle's and the control's intervals already overlapped. **We
-cannot separate "fitted on too little data to transfer" from "the signal does not transfer"**: §5.1
-points at the signal, but a larger calibration set might have chosen a threshold that degrades more
-gracefully, and we did not test that. One benchmark finds three experts agree on the failing step
-only 16.2% of the time, so exact-step accuracy against one label is a lower bound on any method's
-usefulness.
+**Everything frozen rests on 100 calibration runs**: nine coefficients, a threshold from a 101-point
+grid, and the comparison against the random control. **We cannot separate "fitted on too little data
+to transfer" from "the signal does not transfer"**: §5.1 points at the signal, but a larger
+calibration set might have chosen a threshold that degrades more gracefully, and we did not test
+that. Appendix M.4 adds the inter-annotator figure that bounds exact-step accuracy itself.
 
 **10. No novelty guarantee.** The gap claim rests on a literature search carried out in December
 2026, and the field moves weekly — this paper's own first-of-its-kind claims were withdrawn three
@@ -713,40 +578,38 @@ weeks after they were written (§1.2).
 ## 7. Conclusion
 
 We asked when a cheap model is enough to attribute a multi-agent failure, and answered with a policy
-frozen before the answer could influence it. **The answer is that it depends entirely on whether the
-signal transfers, and ours did not.**
+frozen before the answer could influence it. **The answer depends entirely on whether the signal
+transfers, and ours did not.**
 
 **In distribution, cheap is usually enough and the saving is large.** Escalating a quarter of runs
-reached 90.0% [84.2, 95.0] against 79.2% [71.7, 85.8] for always calling the strong model, at 38.1%
-of its cost — more accurate *and* cheaper, beating a rate-matched random control by 13.3 points and
-clearing it at 71 of 101 thresholds.
-
-**Out of distribution the same artefact failed its own criterion, in the most expensive direction.**
-It escalated 90% of runs, cost 103.1% of always-strong, scored 2.2 points below it, and beat the
-matched control at none of the 101 thresholds. It cleared the non-inferiority margin on a
-technicality while delivering no saving — a reminder that **non-inferiority alone is not a result: a
-cost-aware method must clear a cost bar too**, and ours was written in so that this case could not
-be reported as a success.
+reached 90.0% [84.2, 95.0] against always-strong's 79.2% [71.7, 85.8] at 38.1% of its cost — more
+accurate *and* cheaper, beating a rate-matched random control by 13.3 points and clearing it at 71 of
+101 thresholds. **Out of distribution the same artefact failed its own criterion, in the most
+expensive direction:** 90% escalation, 103.1% of always-strong's cost, 2.2 points below it, and no
+threshold at which it beat the matched control. It cleared the non-inferiority margin on a
+technicality while delivering no saving — **non-inferiority alone is not a result; a cost-aware
+method must clear a cost bar too**, and ours was written in so this case could not be reported as a
+success.
 
 **The diagnosis is post-hoc and partial, and both words matter.** The scorer collapses from 96.0% to
 35.4% recall@3, the policy's confidence falls from a median of 0.925 to 0.389, and on the only target
-that decides whether escalating pays its confidence is **inverted** out of domain — so it escalates
-the runs least likely to benefit. But dropping the scorer signals does not repair the failure and
-does not make them informative either: held to the same rate the two policies are indistinguishable
-and both sit below chance. **What we can show is that the signal set as a whole did not transfer**,
-not which part of it is responsible. **An escalation policy is a claim about which runs are hard, and
-it is exactly as portable as the signals behind that claim.** Validate a router on the target
-distribution, and price it there too.
+that decides whether escalating pays its confidence is **inverted** out of domain — it escalates the
+runs least likely to benefit. But dropping the scorer signals neither repairs the failure nor makes
+them informative: held to the same rate the two policies are indistinguishable and both sit below
+chance. **What we can show is that the signal set as a whole did not transfer**, not which part is
+responsible. **An escalation policy is a claim about which runs are hard, and it is exactly as
+portable as the signals behind that claim.** Validate a router on the target distribution, and price
+it there too.
 
 **Three findings carry forward independently.** A **label leak** — `'is_injected': True` inside the
 step text of 9.6% of our training split and 8.2% of validation, always on the labelled step, which
 anyone using this benchmark should check for. **Our step scorer is beaten by a TF-IDF probe in domain
-and by a trivial first-step rule out of domain**, which the cue-controlled baselines made visible.
-And **trimming is not free**: the 9 out-of-domain prompts over the provider's cap scored 0 of 9.
+and by a trivial first-step rule out of domain.** And **trimming is not free**: the 9 out-of-domain
+prompts over the provider's cap scored 0 of 9.
 
-**What we deliberately did not do.** We did **not** refit the threshold after reading the test sets.
-Doing so would have converted every pre-specification claim here into a story about what we found
-afterwards — and the value of the negative half rests entirely on it having been impossible to tune
+**What we deliberately did not do.** We did **not** refit the threshold after reading the test sets:
+doing so would have converted every pre-specification claim here into a story about what we found
+afterwards, and the value of the negative half rests entirely on it having been impossible to tune
 away.
 
 # Appendix
@@ -754,7 +617,7 @@ away.
 ## A. Protocol deviations, disclosed in full
 
 **Every deviation from our own pre-specified protocol is listed here. The main text points to this
-appendix from §2.6 and from limitation 7.** Each entry states what the rule was, what was done
+appendix from §2.4 and from limitation 7.** Each entry states what the rule was, what was done
 instead, when, why, and the objection against it.
 
 ### A.1 The operating-point selection rule was amended before the freeze
@@ -863,9 +726,16 @@ know what changed.
   4.9% (§4.5).
 - **"Scorer v2 shows the training source is the cause."** First softened to "consistent with",
   because changing the training corpus also changes log length, agent count, format and harness.
-  **Now withdrawn outright**: a scorer trained on a corpus of *natural* failures reaches 9.9%
-  recall@1 here against a 9.5% uniform ranking, so the fault's origin is not what the transfer
-  failure turns on (Appendix K).
+  **Now withdrawn**: a scorer trained on an outside corpus that includes natural failures reaches
+  9.9% recall@1 here against a 9.5% uniform ranking, so the remedy did not work (Appendix K.2).
+- **"And so the corpus, not the fault's origin, is what the transfer failure turns on."** Written
+  into an earlier draft of Appendix K.2 as the conclusion of that same experiment. **Withdrawn, and
+  the correction is ours rather than a reviewer's:** the outside corpus is **majority-planted** —
+  482 of 697 training runs injected against 215 natural — so what changed between the two scorers
+  was *natural failures added to a planted corpus*, not one fault origin swapped for the other, and
+  the corpora differ in log length, agent roles, task mix and harness as well. **The experiment
+  does not separate origin from corpus in either direction**, and no claim in this paper now says it
+  does.
 
 ## B. Scorer configuration, and the two measurements behind the prompt cap
 
@@ -891,6 +761,30 @@ static sentence embeddings). Principal components and scaler fitted on the train
 Hyperparameters from an 8-point grid (2 × 2 × 2 over leaves, learning rate and minimum child
 samples) with early stopping on validation NDCG@3. Selected: **31 leaves, learning rate 0.05,
 minimum child samples 30, stopping at iteration 178.** Training takes 24 s on a laptop CPU, no GPU.
+
+### B.3 The filtered view, the prompt and the trimming rule
+
+The filtered view contains the task, the agent list, the first step, the top-scored steps each with
+their immediate neighbours, and the final step; omitted spans are replaced by a marker line and
+**steps keep their original indices**. The number of steps kept is **relative to the run's length**,
+`k = max(2, ceil(0.10 × n_steps))`, because a fixed width is wrong across these datasets: the
+natural-failure set's hand-crafted subset has a median of 32 steps against a median of 6 in the
+injected-fault validation split, so a fixed `k = 2` would keep 38.6% of a typical injected-fault
+trace and 8.3% of a natural one.
+
+The prompt asks for one JSON object naming the guilty agent, the decisive step, an error family and
+a self-reported confidence, with few-shot examples drawn **only from the training split**. Over-cap
+prompts are trimmed by dropping the steps farthest from the top-scored set first, protecting those
+steps, inserting `[trimmed N steps]` markers and keeping original step numbers.
+
+### B.4 The nine escalation signals
+
+The **pre-call** policy may read only the five signals available before the cheap call is paid for:
+the scorer's top-1 probability, its margin, its entropy, the run length and the agent count. The
+**post-call (cascade)** policy may read those plus four more that exist only once the cheap answer
+is in hand: whether that answer matches the scorer's top step, the distance between the two, the
+cheap model's self-reported confidence, and whether it abstained. **Five of the nine depend on the
+step scorer**, which is what §5.3 is about.
 
 ## C. In-domain baselines in full, and the cues the probe reads
 
@@ -947,7 +841,7 @@ coefficient ranking without occurrence counts would have reported the regularise
 | position prior | steps ranked by distance from the label position learned on train |
 | random order | random order within a run, seeded |
 | rules + position | first tool-error step, else first exact-duplicate step, else the position prior |
-| always-first / always-last | the two trivial position rules the audit literature calls for |
+| always-first / always-last | the two trivial position rules the audit literature calls for. The study that reports always-last at 67–96% elsewhere **links that range, in its own abstract, to how the labels were written**, so it is a claim about label construction as much as about benchmark difficulty; here always-last reaches 36.3 in domain and 3.9 out of it |
 | length-only | the same ranker on three length features only |
 | text-free scorer | the scorer with all 30 text-derived features removed, keeping the 14 position, agent and step-kind features |
 | TF-IDF + logistic regression | a step classifier over each step's text, fitted on the training split only: 1-2 grams, sublinear term frequency, minimum document frequency 3, 50,000 features, balanced class weights |
@@ -972,6 +866,14 @@ recorded as pending.
 | prompt development | 30 | 0 | — | 0.0% |
 | **in-domain test set** | 120 | **0** | — | **0.0%** |
 | **out-of-domain test set** | 184 | **0** | — | **0.0%** |
+
+**Why the test sets are clean by construction rather than by luck.** The out-of-domain set is a
+different dataset with natural failures and no injection harness; the in-domain set is the
+*multi-agent* sample, and every run in the two affected frameworks is single-agent, so those
+frameworks are structurally excluded from it. **The leak touches training and validation data only.**
+We report it for all splits anyway, because the flag is a string match over text the model is shown
+and reads no label at all — knowing whether an *input* is contaminated is not a test-set metric, and
+not knowing would have been the worse failure.
 
 The precision is 100%, not approximately: every flagged run carries the flag on the labelled step
 and on no earlier step. The leak was found by printing the TF-IDF probe's strongest coefficients,
@@ -1001,6 +903,21 @@ and were reported as *no evidence that the signals work*.
 
 ## F. The threshold sweep on both test sets
 
+### F.1 The rate-matched random control at the frozen point
+
+| set | policy | threshold | escalation rate | routed accuracy | random at the same rate | difference | p |
+|---|---|---:|---:|---|---|---|---:|
+| out | frozen cascade | 0.80 | 89.7% | 33.7% [27.2, 40.8] | 34.6% [32.6, 37.0] | **−0.9** [−3.3, +1.1] | 0.859 |
+| out | no-scorer variant | 0.65 | 20.1% | 23.9% [17.9, 30.4] | 25.9% [23.4, 28.3] | **−2.0** [−4.3, +0.5] | 0.942 |
+| in | frozen cascade | 0.80 | 25.0% | 90.0% [84.2, 95.0] | 76.7% [72.5, 80.8] | **+13.3** [+9.2, +17.5] | < 0.001 |
+| in | no-scorer variant | 0.65 | 23.3% | 79.2% [71.7, 85.8] | 76.6% [72.5, 80.8] | **+2.6** [−1.7, +6.7] | 0.132 |
+
+*The policy's interval bootstraps over runs; the control's and the difference's are over the 1,000
+draws with the run sample fixed, making p an exact one-sided randomisation p-value against the null
+that this escalation set is no better than a random set of the same size.*
+
+### F.2 The full sweep
+
 Every tenth threshold on the pre-specified grid. **The sweep is exploratory; the single point at
 0.80 is the pre-specified result, and no other point on this curve may be quoted as one.**
 
@@ -1019,6 +936,35 @@ Every tenth threshold on the pre-specified grid. **The sweep is exploratory; the
 | 1.00 | 35.9% | 100.0% | $0.007529 | 79.2% | 100.0% | $0.006580 |
 
 ## G. Comparison with published results
+
+### G.1 The closest prior work, in full
+
+A December 2026 gating study — *"When Should the Judge Be Asked? Gating LLM Judges in Rule-Based
+Root-Cause Attribution for Agent Failures"* — is the nearest work to this one and reaches several
+places we expected to be first to. It holds a rule-based debugging engine and an LLM judge fixed and
+compares **nine policies for when to consult the judge**, on 184 runs of the same natural-failure
+benchmark we use plus 499 tau-bench and 106 TraceElephant runs. Asking the judge only when the rules
+are unsure doubles exact-step accuracy on the algorithm-generated subset (21.4% → 42.9% at 0.52
+calls per run) while lifting the hand-crafted subset only 19.0% → 24.1%. Its §5.5.5 adds an
+**exploratory cheap-judge-to-strong-judge cascade**, its §5.5.4 compares selection rules **against a
+random gate at equal call budgets**, and its §3.3 records a gate threshold *"set as a constant …
+before any judge results existed"*. It also concludes, as we do, that the gate's benefit may track
+log length rather than the rule score.
+
+**Three claims an earlier version of this paper made are therefore withdrawn**: that no published
+study routes between a cheap and a strong judge for failure attribution, that none reports accuracy
+per dollar for it, and that this is the first such study. **We claim no priority.**
+
+**What remains differs, and only this.** (i) Its gate is a constant on a rule score; ours is a
+learned logistic policy over nine signals — **true of the method and nearly empty of the decisions**,
+since §5.7 shows ours makes the same calls as a one-signal disagreement rule on every in-domain test
+run and 180 of 184 out of domain. (ii) It reports *"we could not price the cheap judges, so we
+compare calls"*; **both** of our models are priced in dollars at dated list prices, which is what
+lets a cost–accuracy curve exist. (iii) Its evaluation is natural-only; ours covers **planted and
+natural** errors, which is what produces this paper's central contrast. The overlap in findings is
+mutual corroboration of the negative result rather than a loss.
+
+### G.2 Published figures, as reported by their authors
 
 **As reported by the authors; not re-run by us.** Every figure is the paper's own claim, recorded
 from a literature review of December 2026. Subset labels are the authors'. Blank cells mean the
@@ -1100,7 +1046,7 @@ same time**, and here the two effects nearly cancel. The 0-of-65 result also che
 model never names a step it was not shown, which confirms the visibility replay matches what the
 arms actually saw.
 
-## J. A scorer trained on natural failures does far better (moved from §5.7)
+## J. A scorer fitted inside the out-of-domain corpus does far better (moved from §5.6)
 
 Under 5-fold cross-validation *inside* the out-of-domain set — folds grouped by question, the
 principal components fitted inside each training fold, our own fixed settings, no tuning on
@@ -1124,13 +1070,16 @@ surface properties travelling with it. Even so, it would not rescue the pipeline
 rankings the filtered view would hold the guilty step 73.9% of the time against 65.7%, still leaving
 roughly a quarter of runs unanswerable by either model.
 
-**A later experiment separates the two, and it does not support the training source.** Appendix K
-trains the same feature set on a published corpus whose failures are **natural** rather than
-injected and tests it once here: it reaches 74.7% recall@1 on its own held-out questions and
-**9.9%** on this set, against a uniform ranking's 9.5%. **Changing the fault's origin while leaving
-the corpus foreign bought almost nothing; changing the corpus bought everything.** On that evidence
-the operative variable is the **corpus**, not the fault's origin — so the "consistent with" above
-should be read as superseded rather than merely cautious.
+**A later experiment tests the obvious remedy and it fails, which weakens the "consistent with"
+above without replacing it.** Appendix K.2 trains the same feature set on a published outside corpus
+that **includes natural failures** and tests it once here: it reaches 74.7% recall@1 on its own
+held-out questions and **9.9%** on this set, against a uniform ranking's 9.5%. **That does not
+separate the two variables either**, and we are explicit about why: its training set is **482
+injected runs to 215 natural ones**, so natural failures were *added* to a planted corpus rather
+than substituted for it, and that corpus differs from ours in length, roles, task mix and harness as
+well. So the position after both experiments is: adding natural failures from outside did not
+transfer, fitting inside the target corpus does far better, **and which of those two things is
+responsible is still not established by anything we have run.**
 
 ## K. Three exploratory follow-ups: a disagreement gate, a natural-failure scorer, and a label budget
 
@@ -1151,6 +1100,15 @@ diagnosed step is not the scorer's top-ranked step.** There is no threshold in i
 tuned after the fact. Using the cross-validated scorer and both models' stored full-log answers,
 over ten cross-validation repeats:
 
+🚨 **Read the table under this condition, which is stronger than "exploratory" usually implies. The
+scorer is cross-validated inside each evaluation set separately**, so the folds for the in-domain
+column are drawn from the in-domain set and the folds for the out-of-domain column from that set.
+No run is scored by a model that saw *that run*, but **every run is scored by a model fitted on its
+neighbours in the same set, which means the in-domain figure used in-domain step labels.** It is
+therefore **not** a held-out number and **must not be compared with the pre-specified policy's 90.0%
+in §5.3**, which read no label from that set at all — and which is the higher of the two in any
+case.
+
 | | in domain | out of domain |
 |---|---:|---:|
 | gate accuracy | **88.3%** [82.5, 94.2] | 38.7% [31.5, 45.9] |
@@ -1161,21 +1119,24 @@ over ten cross-validation repeats:
 | always-strong, same runs | 79.2% at \$0.0062 | 38.7% at \$0.0081 |
 | oracle | 90.8% | 45.9% |
 
-**In domain the gate is above always-strong at 39% of its cost**, against a 90.8% ceiling. **Out of
-domain it is not a result**: the control's own interval contains the gate's point, and at a 74.6%
-escalation rate it saves 12%.
+**In domain the gate is above always-strong at 39% of its cost**, against a 90.8% ceiling — but see
+the condition above: that column is not held out, and it is below the pre-specified policy's 90.0%,
+so nothing here is an improvement on the policy this paper reports. **Out of domain it is not a
+result**: the control's own interval contains the gate's point, and at a 74.6% escalation rate it
+saves 12%.
 
 One number explains both columns. **Once the cheap answer agrees with the scorer's top step it is
 right 95.5% of the time in domain and 54.5% out of it**, against base rates of 76.7% and 27.1%. So
 agreement carries real information on both sets — out of domain it is simply rare, holding on 44 of
 181 runs, so three quarters of the work escalates anyway and the saving nearly disappears.
 
-### K.2 Training on natural failures does not fix transfer
+### K.2 Adding natural failures from an outside corpus does not fix transfer
 
 §5.6 and Appendix J leave open whether the transfer failure is caused by the fault's **origin** —
 injected rather than natural — or by everything else that travels with a change of corpus. A
 published corpus of agent trajectories carries both streams under one schema, with an explicit
-planted/natural flag, which makes the comparison possible for the first time in this project.
+planted/natural flag, which is the nearest thing to that comparison available to this project.
+**It turns out not to be close enough, and the reason is in the training counts below.**
 
 **Protocol, fixed before training.** Every trajectory whose task text is verbatim-equal or cosine
 ≥ 0.90 to any question in either benchmark used here is dropped first — 113 of 1,114, of which 79
@@ -1186,15 +1147,26 @@ never on ours**. Then one test.
 | scorer | trained on | recall@1, out of domain |
 |---|---|---:|
 | the frozen scorer | injected faults, a different corpus | 5.5 |
-| **this one** | **natural + injected faults, a different corpus** | **9.9** |
+| **this one** | **482 injected + 215 natural faults, a different corpus** | **9.9** |
 | the cross-validated scorer | natural faults, **the target corpus itself** | 30.7 |
 | uniform ranking | — | 9.5 |
 
 The selected model reaches **74.7% recall@1 on its own held-out questions** and **9.9% here**, which
 is a uniform ranking. On the in-domain set it reaches 5.8% against a 16.6% uniform ranking — below
-chance. **Adding natural failures to the training source bought almost nothing; moving the training
-source into the target corpus bought everything.** On this evidence the operative variable is the
-**corpus**, not the fault's origin.
+chance.
+
+⚠️ **What these rows support, and what an earlier draft wrongly took them to support.** They
+support one statement: *training on an outside corpus that included natural failures did not
+transfer, while a scorer fitted inside the target corpus does far better.* They do **not** separate
+the fault's origin from the corpus, for two reasons that compound. **(i) The selected mix is
+majority-planted** — 482 injected training runs against 215 natural — so the step from the frozen
+scorer to this one **added** natural failures to a planted corpus rather than exchanging one origin
+for the other. **(ii)** The outside corpus differs from ours in log length, agent roles, task mix
+and harness as well as in fault origin, so every row moves several variables at once. An earlier
+draft of this subsection concluded that the corpus rather than the origin is the operative
+variable; **that conclusion is withdrawn here and in Appendix A.5.** Separating the two still
+requires planted and natural failures over logs matched on length and format — the same gap
+Appendix J names, and one this experiment does not close.
 
 The gate of K.1 built on this scorer escalates 91.2% and 96.7% of runs and lands exactly on its own
 random control (37.6% against 37.7%; 79.2% against 79.1%). **A scorer at chance makes a gate at
@@ -1233,3 +1205,106 @@ with the scorer frozen, reached here from the opposite direction with the scorer
 calibrating a router threshold, already locates the few-label regime at around twenty labels, and
 already attributes failures with no step-level labels at all. What is measured here is the curve for
 **this** pipeline on **this** corpus, which is the only claim the evidence carries.
+
+### K.4 Two findings that read no label at all
+
+Both results below read **no label at all** and are post-hoc like the rest of §5.
+
+**A cost limit follows from the two prices.** A cascade costs `cheap + r·strong` at escalation rate
+`r`, while always-strong costs `strong` and never makes the cheap call. Equating them gives a
+**break-even rate of 87.0%** on the calibration prices; equating the cascade to half of
+always-strong gives a **half-cost rate of 37.0%**, this paper's own cost bar. **Above 37.0% the
+policy has already failed §3's criterion on cost alone, whatever its accuracy — and that is knowable
+from the escalation rate before a single label is read.**
+
+**A rule built on the calibration set only would have stopped the out-of-domain run after ten runs.**
+*After the first n runs, stop if the exact one-sided 95% lower bound on the realised escalation rate
+exceeds 37.0%.* Over **10,000 random run orders** with the stored decisions: out of domain (realised
+89.7%) it stops in **100.0%** of orders, at **n = 10** in the median order, after about **$0.07** of
+the **$1.10** that run cost. In domain (realised 25.0%) it stops in **0.2%** — the false-alarm rate.
+Out of domain, falling back to always-strong gives 35.9% at $0.006637 per run against the cascade's
+33.7% at $0.006844 — more accurate *and* cheaper; falling back to always-cheap gives 23.4%, the real
+price of stopping. **This is not a new idea**: monitoring an operating rate against a control limit
+is statistical process control, its LLM framing is published, and production guidance already advises
+alerting when a tier's escalation rate rises above baseline. Only the limit is specific here, being
+derived from the two arms' prices rather than chosen.
+
+**And the finding we did not go looking for: the learned policy reduces to one signal.** Escalating
+iff the cheap arm's step disagrees with the scorer's top step — one binary feature, no fitting —
+makes **exactly the same decisions as the frozen nine-signal policy on all 120 in-domain test runs
+and on 180 of 184 (97.8%) out of domain**: same rate, same accuracy, same cost, same +13.3 against a
+matched control. **The in-domain win is reproducible with no fitting at all**, using the same kind of
+disagreement trigger the closest prior work uses (§1.2). It changes no number in §4, but it is why
+§1.3 no longer claims the learned policy as a contribution, and a reader is entitled to know the nine
+signals bought nothing measurable on either test set. Whether they would on a third distribution is a
+question this study cannot answer; asserting it would repeat the error §5.3 corrects.
+
+## L. The four candidate natural-failure benchmarks, and why none clears every bar
+
+Checked on **metadata only** — nothing was scored and no model was run — because the question is
+whether a set could carry a planted-against-natural comparison at all, not how we would do on it.
+
+1. **Right label shape, heavy question reuse.** It reuses **135 of its 220 questions** from our
+   out-of-domain set, leaving 41 fresh QA traces.
+2. **Openly-licensed 462-trajectory half with zero question overlap**, but **31 of the 33
+   development questions it also draws from are verbatim in our out-of-domain set**, it localises
+   failures to an event-graph node with **no responsible-agent label**, and it is published only as
+   an anonymised review artefact.
+3. **No licence of any kind.**
+4. **The best-shaped candidate** — integer step label, agent label and a planted/natural flag under
+   a permissive licence, 1,114 unsafe trajectories (728 injected, 386 natural). ⛔ **Its natural
+   labels came from an LLM proposer-verifier ensemble with no human verification and no reported
+   inter-annotator agreement**, and 79 of its 1,114 trajectories reuse a question covering **55.6%
+   of our out-of-domain set's distinct questions**; excluding those leaves 327 natural
+   trajectories, **so the labels are the problem and not the size.** This is the corpus Appendix K.2
+   trains on, which is why K.2 trains and never scores against it.
+
+## M. The limitations of §6, with their figures
+
+**Elaboration only.** Every caveat below is already stated in §6; this appendix carries the numbers
+behind limitations 2, 7, 8 and 9 that would otherwise crowd the main text. **No limitation appears
+here that §6 does not state.**
+
+### M.1 Limitation 2 — injected faults in the training data
+
+One audit measures the transfer gap directly: a classifier right on 65.7% of *injected* failures was
+right on only 20.0% of *natural* ones. **The nearest available remedy was tested and it did not
+work:** a scorer trained on a published outside corpus that *includes* natural failures, selected
+entirely on that corpus and tested once here, reaches 9.9% recall@1 against a 9.5% uniform ranking
+(Appendix K.2).
+
+⚠️ **That corpus is majority-planted — 482 of its 697 training runs injected against 215 natural — so
+the experiment does not separate the fault's origin from the corpus**, and we do not claim it does.
+The honest position is that adding natural failures from outside did not transfer, that a scorer
+fitted inside the target corpus does far better (30.7%), and that **which of those two changes is
+responsible is not established by anything we ran.** Separating them needs planted and natural
+failures over logs matched on length and format, which no public dataset we could find provides.
+
+**The closest published work matches on the question instead.** *Same Question, Different Fault* [35]
+builds 339 matched pairs from the in-domain benchmark — the same question and the same actor sequence
+with the fault injected at a different **position** — locating single injections at 73.8 / 70.4 /
+54.8% and both members of a pair at 56.6 / 49.3 / 29.8%. **Both members of each of its pairs are
+injected**, so it varies position and not origin; the comparison limitation 2 needs is still unmade.
+
+### M.2 Limitation 7 — provider rate limits
+
+The cheap model's free tier allowed 200,000 tokens a day, about 40–45 calls, so three seeds took
+weeks of calendar time; a paid tier then took effect and the remaining 2,292 calls finished in one
+afternoon.
+
+### M.3 Limitation 8 — the second cheap model
+
+A larger model of the same family and provider (20B → 120B, one seed, post-hoc) gains **+6.0, +7.1
+and +8.3 points** on the calibration set and the two test sets, at about **1.9× the price per run**.
+Out of domain the same no-fit escalation rule reaches **34.2% [27.7, 41.3] at 112.0% of
+always-strong** and still **does not beat a rate-matched random control** (−1.0 points, p = 0.900),
+against the smaller model's 33.7% at 103.1%; in domain it reaches 90.0% and beats its control by
++6.8.
+
+### M.4 Limitation 9 — the 100-run calibration set
+
+Fitting nine parameters and then choosing a threshold on the same 100 runs is thin even with
+cross-fitting, and §4.3 recorded before the freeze that at n = 100 the oracle's and the control's
+intervals already overlapped. Separately, one benchmark finds three experts agree on the failing step
+only **16.2%** of the time, so **exact-step accuracy against a single label is a lower bound on any
+method's usefulness**, ours included.

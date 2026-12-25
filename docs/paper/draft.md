@@ -280,7 +280,11 @@ A4 arm, which we run as a baseline.
 Two 2026 audits are load-bearing for how we evaluate RQ1, and we treat them as requirements rather
 than as related work to be mentioned once. **Structural Baselines Matter** [20] (preprint,
 arXiv:2610.16661) shows that simple position rules — always-first, always-last — score close to
-several published methods, and that many methods do not clearly beat them. **Auditing Failure
+several published methods, and that many methods do not clearly beat them: it reports always-last
+correct **67–96%** of the time. ⚠️ **Its own abstract links that range to how the labels were
+written**, so the figure is a statement about label construction as much as about benchmark
+difficulty, and we cite it that way throughout: on our sets the same rule reaches 36.3 in domain and
+**3.9** out of it. **Auditing Failure
 Attribution** [21] (preprint, arXiv:2610.17747) shows that on Who&When Pro a TF-IDF classifier
 finds the injected step 95–100% of the time in some systems, because injection leaves a "reasoning
 stops here" cue, and that fine-tuned judges drop 31–99 points when that cue is removed. The same
@@ -1028,7 +1032,15 @@ its guilty steps far better than one fitted outside it**, which is consistent wi
 source being the cause and rules out "natural failures are unrankable"; it does not separate the
 fault's origin from the surface properties that travel with it. Separating them needs natural and
 planted failures over logs matched on length and format, which no public dataset we could find
-provides. Even so, it does not rescue the pipeline on its own — under the better
+provides. **The nearest published attempt matches on the question instead:** *Same Question,
+Different Fault* [35] (preprint, arXiv:2612.30344) builds 339 matched pairs from Who&When Pro — the
+same question and the same actor sequence with the fault injected at a different **position** —
+locating single injections at 73.8 / 70.4 / 54.8% and both members of a pair at 56.6 / 49.3 / 29.8%.
+**Both members of each pair are injected**, so it varies position and not origin, and the comparison
+this paragraph asks for remains unmade. **Appendix K.2 tests the nearest remedy and it fails, but it
+does not settle the question either** — the outside corpus it trains on is 482 injected runs to 215
+natural ones, so natural failures were added to a planted corpus rather than substituted for it.
+Even so, it does not rescue the pipeline on its own — under the better
 rankings the filtered view would hold the guilty step 73.9% of the time against 65.7%, still
 leaving roughly a quarter of runs unanswerable by either arm. Source:
 `reports/scorer_v2_exploratory.md`.
@@ -1228,7 +1240,15 @@ rate as a matter of course, and we did not plan to.
 and injecting a fault. Nothing trained on them is guaranteed to transfer to failures that happen
 on their own. [21] measures this directly: a classifier right on 65.7% of injected failures was
 right on only 20.0% of natural ones. This is why Who&When is held back untouched, and why every
-number in §5.1 is labelled in-domain.
+number in §5.1 is labelled in-domain. **We tested the nearest available remedy and it did not work,
+and it also did not settle the question.** A scorer trained on a published outside corpus that
+*includes* natural failures, selected entirely on that corpus and tested once here, reaches 9.9%
+recall@1 against a 9.5% uniform ranking. ⚠️ **That corpus is majority-planted — 482 of its 697
+training runs are injected against 215 natural — so natural failures were added to a planted corpus
+rather than exchanged for it, and the corpora differ in log length, agent roles, task mix and harness
+as well.** The honest position is therefore: adding natural failures from outside did not transfer,
+a scorer fitted inside the target corpus does far better (30.7%), **and which of those two changes is
+responsible is not established by anything we have run.**
 
 **3. A label leak, and what it does and does not do.** §5.2 found `'is_injected': True` inside the
 step text on 8.2% of validation runs, always on the labelled step. Three things follow, each matched

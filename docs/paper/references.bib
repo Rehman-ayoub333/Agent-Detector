@@ -225,7 +225,10 @@
   year      = {2026},
   eprint    = {2610.16661},
   archivePrefix = {arXiv},
-  note      = {Ref [20]. Preprint. Source of the always-first / always-last baselines}
+  note      = {Ref [20]. Preprint. Source of the always-first / always-last baselines. Its
+               abstract links the 67--96\% always-last figure to how the labels were written, so
+               the range is a statement about label construction as much as about the benchmarks,
+               and it must be cited with that context rather than as a bare accuracy}
 }
 
 @misc{xu2026auditing,
@@ -324,4 +327,17 @@
                threshold fixed on 30 Oct 2026 before any judge result existed. It withdraws three
                of our novelty claims. It prices neither cheap judge ("we could not price the cheap
                judges, so we compare calls") and evaluates natural failures only}
+}
+
+@misc{samequestion2026,
+  title     = {Same Question, Different Fault},
+  year      = {2026},
+  eprint    = {2612.30344},
+  archivePrefix = {arXiv},
+  note      = {Ref [35]. Preprint. THE CLOSEST MATCHED-PAIR WORK. 339 matched pairs from
+               Who\&When Pro: the same question and the same actor sequence, with the fault
+               injected at different positions. Single injections are located at 73.8 / 70.4 /
+               54.8\% and both members of a pair at 56.6 / 49.3 / 29.8\%. BOTH MEMBERS OF ITS PAIR
+               ARE INJECTED, so it varies fault position and not fault origin; the
+               planted-against-natural comparison on a matched question is not what it measures}
 }
