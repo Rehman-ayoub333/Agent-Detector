@@ -241,6 +241,57 @@ two seeds agree to within 1.6 points and change no verdict.
 expensive than always-strong, and does not beat a random control at that rate, which is a null and
 is reported as one.
 
+### The third dataset: the frozen router fails again (DEC-099, 25 December 2026)
+
+A third benchmark asks whether Test A's failure is a property of *that benchmark* or of the
+*method*. **400 human-labelled failures from a tool-use agent benchmark disjoint from both of the
+others** — maximum cosine **0.61** against Who&When and against Who&When Pro — split **120
+calibration / 280 held out** by task group, with the held-out labels **sealed out of the database**
+behind a committed sha256 until the analysis was frozen and tagged. Every test, the choice rule,
+both tie-breaks, the measure, the detectable effect and a stop condition were **committed before the
+first paid call** (DEC-099). Source: `reports/third_dataset.md`.
+
+| On 280 held-out runs | escalation | accuracy | cost/run | Δ vs rate-matched random |
+|---|---:|---:|---:|---:|
+| **Test 1** frozen policy, applied unchanged | 90.0% | 33.9% | $0.006651 | **+0.29 [−1.44, +2.06]** |
+| **Test 3** locally fitted rule (chosen on the 120) | 58.2% | 32.1% | $0.004942 | **+2.81 [+0.01, +5.59]** |
+| always-cheap | 0% | 21.4% | $0.000896 | — |
+| always-strong | 100% | 35.0% | $0.007291 | — |
+| oracle (not achievable) | — | 41.1% | — | — |
+
+**The frozen router fails again, in the same expensive direction**: 33.9% against always-strong's
+35.0% at **91% of its cost**, with routing worth +0.29 points over escalating as many runs at random
+and an interval containing zero. **Two benchmarks of natural failures, two failures of the same
+frozen artefact** — which is what moves the claim from "it failed on Who&When" to "it did not
+transfer".
+
+**Test 2 fires, from the inputs alone and before any label is read.** The rate-based early-warning
+rule (37.0% half-cost, 87.0% break-even, both fixed in advance) flags at 90.0% that this policy
+costs more than always-strong. Every signal it reads is a property of the input or of the cheap
+model's own output, which is why it can be computed on a sealed test set.
+
+⚠️ **Test 3 is reported as NOT ESTABLISHED, not as a win.** Its +2.81 points is roughly ten times the
+frozen policy's, at two-thirds of always-strong's cost — but it is **below the 3.4-point effect the
+pre-specified power calculation says 280 runs can detect** (`reports/third_mde.md`, computed before
+any arm ran), and its lower bound of +0.01 is a hair from zero. **Local tuning moved the number in
+the right direction and proved nothing.** Under DEC-099 that is where it stops: no third candidate,
+no re-tuned threshold.
+
+**One number bounds any method of this shape: on 85 of 280 runs (30%) both models blame the same
+wrong step.** They agree, confidently, and are both wrong — a property of the two models, not of the
+router.
+
+**Both headline figures were recomputed by different arithmetic** — closed form, and by drawing the
+rate-matched control 2,000 times — agreeing to 0.03 points.
+
+**What this dataset cannot say** is in `reports/third_dataset.md` §4 in full: one agent with tools
+rather than a team; labels produced with model-assisted pre-annotation whose measured anchoring
+points at **Gemini (76.8%)** rather than at the Claude family our strong arm belongs to (64.5%); the
+English rather than the evaluated Chinese edition; and **100 of the 400 runs over the prompt cap**,
+with the strong arm abstaining on 11 of 120 calibration runs and naming the trimmed steps as the
+reason. ⛔ **A planned side comparison with a larger model stopped at its spending cap and has no
+accuracy figure** (`reports/third_opus_stopped.md`).
+
 **The cause is measured, not guessed.** The frozen step scorer's recall@3 is 97.0% [95.8, 98.1] on
 validation and 96.0% [92.0, 99.0] on the calibration set, but **35.4% [28.2, 42.5] on Test A**, and
 five of the nine escalation signals depend on that scorer. An escalation policy inherits the

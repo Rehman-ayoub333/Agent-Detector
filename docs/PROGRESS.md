@@ -10,7 +10,7 @@
 > 4. Commit the update: `docs: update progress`. Use real timestamps; never squash or rebase.
 > 5. **Advisor loop (DEC-050):** Claude Code is the only one that commits here. It ends each session with a HANDOFF block; Rehman pastes it to the planning chat (advisor), which sends back doc changes + the next prompt.
 
-**Last updated:** 25 Dec 2026, eighth session · by: Claude Code (**🆕 A THIRD DATASET OF REAL FAILURES IS IN FLIGHT under DEC-099, committed before the first paid call. TrajErrBench's tau2 part, English, 400 human-labelled failures: USABLE, overlap with both existing datasets ZERO at every band (max cosine 0.61), 232 task groups, split 120 calibration / 280 test at seed 42 with no group in both, and the 280 test labels SEALED OUT OF THE DATABASE behind a committed sha256. All three tests, the choice rule, both tie-breaks, the recomputed 3.4–5.4-point detectable effect and the stop-if-it-fails clause were fixed in advance. 300 of 400 runs fit the prompt cap; 100 do not and lose context.**) · *(previous session: ⛔ THE SAME-APP PLANTED-VS-NATURAL EXPERIMENT IS DROPPED under DEC-098, whose five limits were committed before the trial ran. Four of them pass and the pair rate went from 1-in-40 to 18-in-40 at temperature 0.7 — but technical failures went 0% → 14.5%, because the same sampling re-opened the native-tool-call refusal that temperature 0 suppressed. Earlier in the session: the second pilot was measuring recall, not retrieval — 79 of its 120 runs never requested a paragraph and `READ:` was used zero times, because the prompt never listed the ten titles.** Earlier: **the pilot was re-run after two HARNESS faults were fixed — 0 technical failures, 0 provider 400s — but only 1 of 40 questions gives both outcomes, so the app is near-deterministic. And training a scorer on an OUTSIDE corpus that included natural failures did NOT fix transfer: 9.9 recall@1 against a 9.5 uniform ranking — a claim of ours is withdrawn. **(Corrected 25 Dec: that corpus is 482 planted runs to 215 natural, so the experiment does NOT separate fault origin from corpus, and the wording that said it did is itself now withdrawn.)**** Earlier: **🔒 ESCALATION POLICY FROZEN — `policy-freeze-v1`, cascade τ = 0.80**)*
+**Last updated:** 25 Dec 2026, eighth session · by: Claude Code (**🔴 THE FROZEN ROUTER DOES NOT TRANSFER, AND A THIRD DATASET SAYS SO. Applied unchanged to 400 real human-labelled failures disjoint from both existing datasets, it escalates 90.0% of 280 held-out runs, costs 91% of always-strong, scores 1.1 points BELOW it, and its routing is worth +0.29 [-1.44, +2.06] points over escalating as many runs at random. Two benchmarks of natural failures, two failures of the same artefact. A rule fitted on that dataset's own calibration split reaches +2.81 [+0.01, +5.59] at two-thirds the cost and is reported as NOT ESTABLISHED, because +2.81 is below the 3.4-point effect the pre-registered power calculation said 280 runs could detect. Local tuning moved the number in the right direction and proved nothing. The Opus side comparison STOPPED at its cap and has no accuracy figure. All of it was fixed in DEC-099 before the first paid call.** · *(earlier in this session: A THIRD DATASET OF REAL FAILURES IS IN FLIGHT under DEC-099, committed before the first paid call. TrajErrBench's tau2 part, English, 400 human-labelled failures: USABLE, overlap with both existing datasets ZERO at every band (max cosine 0.61), 232 task groups, split 120 calibration / 280 test at seed 42 with no group in both, and the 280 test labels SEALED OUT OF THE DATABASE behind a committed sha256. All three tests, the choice rule, both tie-breaks, the recomputed 3.4–5.4-point detectable effect and the stop-if-it-fails clause were fixed in advance. 300 of 400 runs fit the prompt cap; 100 do not and lose context.**) · *(previous session: ⛔ THE SAME-APP PLANTED-VS-NATURAL EXPERIMENT IS DROPPED under DEC-098, whose five limits were committed before the trial ran. Four of them pass and the pair rate went from 1-in-40 to 18-in-40 at temperature 0.7 — but technical failures went 0% → 14.5%, because the same sampling re-opened the native-tool-call refusal that temperature 0 suppressed. Earlier in the session: the second pilot was measuring recall, not retrieval — 79 of its 120 runs never requested a paragraph and `READ:` was used zero times, because the prompt never listed the ten titles.** Earlier: **the pilot was re-run after two HARNESS faults were fixed — 0 technical failures, 0 provider 400s — but only 1 of 40 questions gives both outcomes, so the app is near-deterministic. And training a scorer on an OUTSIDE corpus that included natural failures did NOT fix transfer: 9.9 recall@1 against a 9.5 uniform ranking — a claim of ours is withdrawn. **(Corrected 25 Dec: that corpus is 482 planted runs to 215 natural, so the experiment does NOT separate fault origin from corpus, and the wording that said it did is itself now withdrawn.)**** Earlier: **🔒 ESCALATION POLICY FROZEN — `policy-freeze-v1`, cascade τ = 0.80**)*
 
 ---
 
@@ -79,14 +79,42 @@
 - 💰 **Prices checked on the official page today, and one of them bites.** `claude-sonnet-5-5` unchanged at $2/$10 ($1/$5 batch); **`claude-opus-5-6` $4/$20 ($2/$10 batch)**; **`claude-haiku-5-5` $0.10/$0.50 ($0.05/$0.25 batch) for prompts up to 100,000 tokens and five times that above** — the only prompt-length-tiered price in this project. `Price.per_1m` now takes a **per-request** prompt length and **refuses to guess it**; `project_cost` and `BudgetGuard.project_batch` pass the per-call figure, because costing the aggregate would read 400 × 6,000 tokens as one 2.4M-token prompt and overstate Haiku five-fold. New caps `third_main` $4.50 · `third_haiku` $0.44 · `third_opus` $2.25 = **$7.19 of the $11.33 unspent**.
 - ⚠️ **One of the brief's own limits is close but not what the authors measured, and the measured version is reported instead.** The brief says the annotation protocol "may favour Claude models". The paper's Appendix A confirms annotators saw pre-annotations from **GPT-5.4, Gemini-3.1-Pro and Claude-Opus-4-6**, each given the full trajectory, the gold task specification and the benchmark's own failure information — but its **Table 4, on this exact 400-run subset**, gives exact match with the final human label as **Gemini 3.1 Pro 76.8%, Claude Opus 4.6 64.5%, GPT-5.4 53.2%. The strongest anchoring points at GEMINI.** The Claude-family concern stands and is still reported — 64.5% is far above chance and both our strong arm and the side comparison are Claude models — but it is not the largest effect present. **Those pre-annotators also saw gold outcomes and failure details our arms never see**, so 64.5–76.8% is not a ceiling our arms should be expected to approach.
 
-- 🚧 **TASK 3 — two of four groups COMPLETE, one STOPPED at its cap by the rule that was written first, one still running.** The frozen scorer v1 scored all 400 runs (**11,709 step rows**), **loaded and not retrained** (DEC-073), so A3/A4's filtered view can be built; `scorer score` gained `--sets` so only the two new sets were written and the 48,146 existing rows are untouched (verified: 48,146 + 11,709 = 59,855, and `testA` still has its 4,092). Arms **A6** (`claude-haiku-5-5`) and **A7** (`claude-opus-5-6`) are wired on the **same frozen prompt and the same filtered view** as A3/A4, because Test 3 asks whether a different *model* changes the routing. `scripts/run_third_arms.py` puts DEC-099's gate in code: a **5-run smoke test for every distinct arm in a group**, then a projection of the whole group from the smoke's **measured** tokens, then stop-and-report if it exceeds the cap.
-- ✅ **A3 (`gpt-oss-20b`) is COMPLETE on all 400: 120 + 280 predictions, 5 abstentions (1.25%, under DEC-034's 5% ceiling), $0.3572** against a $0.5348 worst case. ⚠️ **34 attempts came back as provider 400s with code `json_validate_failed`** — the model failing to emit JSON matching the strict schema — and **all were recovered by the existing retry path**, which is why 400 of 400 have an answer. Recorded rather than passed over: 8.5% of attempts is higher than this prompt has seen on Who&When, and the plausible cause is prompt length. It is a **different** failure from 24 Dec's `tool_use_failed`, which came from the prompt naming tools; nothing here invited a tool call.
-- ✅ **A6 (`claude-haiku-5-5`) is COMPLETE on all 400: $0.1254 against a $0.1282 measured projection and a $0.44 cap — within 2%.** That is the gate doing exactly what it was built for. Measured from its smoke: **5,723 metered input tokens a call against our 3,630 estimate (ratio 1.576** — Anthropic's tokenizer against our o200k estimate, much higher than A3's 1.076**)**, output mean 138, max 154. Thinking disabled worked.
-- ⛔ **A7 (`claude-opus-5-6`) is STOPPED AT ITS CAP, and DEC-099 named it as the group at risk before its smoke test existed** (`reports/third_opus_stopped.md`). Cap **$2.25**, $0.0858 spent on the smoke, **measured projection $2.3370 for the remaining 115, total $2.4228. Over.** The cause is the predicted one: **560 output tokens a call on average, max 877**, against roughly 152 for the same JSON schema on Sonnet 5.5 — so about **400 tokens a call are thinking**, which Opus 5.6 **will not let us switch off** and which bills at $10/MTok. 🔒 **The projection uses the measured MAXIMUM because DEC-099 fixed that in advance**; the measured *mean* would have fitted, and arguing for it with the figures in hand is exactly what the pre-registration refuses. **Nothing the main result depends on is affected** — Opus 5.6 is a calibration-only side comparison — and **no accuracy figure for it exists or will be quoted.** For Rehman: 120 runs cost about **$2.06** at the measured mean and **$2.42** at the max, so a **$2.60** cap would cover the worst case.
-- 🎉 **TEST 2 IS ANSWERED, and no label was read to answer it** (`reports/third_early_warning.md`). **The frozen policy escalates 253 of 280 held-out runs = 90.4%** (and 110 of 120 = 91.7% on calibration), **above both of DEC-093 §(h)'s limits — 37.0% half-cost and 87.0% break-even.** At 90.4% the frozen policy on this dataset **costs more than sending every run to the strong model**, before any question of accuracy. It needed no label because **all nine signals the frozen cascade reads are properties of the input and of the cheap model's own output** — which is precisely why DEC-093 called it an *early* warning. **Second time the rule has fired on real failures, first on a dataset nobody involved had seen.** ⚠️ It is a **cost** alarm, not an accuracy prediction; whether the policy beats a rate-matched control here is Test 1.
-- 📊 **Also label-free and already measured: Test 3 candidate (a) escalates 163 of 280 = 58.2%** (61.7% on calibration), far below the frozen policy's 90.4% — so the two cheap models **agree on about 42% of runs**. Whether that agreement is *informative* is the part that needs A4 and the sealed labels.
-- 🐞 **The 24 Dec mistake repeated itself and was caught in five calls, not a hundred.** Running the driver as a plain script meant `.env` never loaded, so `GROQ_API_KEY` looked missing: **5 calls failed at $0.00 and stored 5 abstention predictions that are artefacts of a missing key, not model behaviour.** The predictions were **deleted**, the 5 error rows **kept in the ledger as the record**, and the cache is clean by design (failures are never served). The driver now calls `load_env()` itself.
-- 🧊 **One wedged batch, diagnosed rather than waited out.** The first `claude-sonnet-5-5` smoke batch sat `in_progress` for **155 minutes with 0 of 5 succeeded**, while on the same account and the same day a Haiku batch finished in 35 minutes and two more in 12–18 — and **every batch in the account's history before today ended within minutes, including 3-item ones**. That is a wedged batch, not a latency pattern. It was **cancelled (4 canceled, 1 succeeded — so it was processing, just pathologically slowly)** at a cost of about $0.004, and resubmitted. **A4 is the one remaining input**, and it is the only thing standing between here and Tests 1 and 3.
+- ✅ **TASK 3 — COMPLETE. Every arm ran, one group stopped at its cap by the rule that was written first.** The frozen scorer v1 scored all 400 runs (**11,709 step rows**), **loaded and not retrained** (DEC-073); `scorer score` gained `--sets` so only the two new sets were written and the 48,146 existing rows are untouched (verified: 48,146 + 11,709 = 59,855, and `testA` still has its 4,092). Arms **A6** (`claude-haiku-5-5`) and **A7** (`claude-opus-5-6`) use the **same frozen prompt and the same filtered view** as A3/A4, because Test 3 asks whether a different *model* changes the routing.
+
+| arm | model | runs | abstentions | spend | cap |
+|---|---|---:|---:|---:|---:|
+| A3 | `gpt-oss-20b` | 400 | 1 (0.25%) | — | — |
+| A4 | `claude-sonnet-5-5` | 400 | 16 (4.0%) | **$2.9370** | $4.50 (shared with A3) |
+| A6 | `claude-haiku-5-5` | 400 | 16 (4.0%) | **$0.1270** | $0.44 |
+| A7 | `claude-opus-5-6` | **5, STOPPED** | 0 | $0.0858 | $2.25 |
+
+- 📏 **The gate worked on every group, and it is in code rather than in judgement.** A 5-run smoke test per distinct arm, a projection from its **measured** tokens reported beside the worst case, then stop-and-report if it exceeds the cap. A6 landed at **$0.1254 against a $0.1282 projection — within 2%.**
+- ⛔ **A7 STOPPED, exactly as DEC-099 predicted it might** (`reports/third_opus_stopped.md`). Measured projection **$2.3370** for the remaining 115, **$2.4228 in total against $2.25**. The cause is the predicted one: **560 output tokens a call on average, max 877**, against roughly 152 for the same schema on Sonnet 5.5 — about 400 tokens a call of thinking that Opus 5.6 **will not let us switch off**, billed at $10/MTok. 🔒 **The projection uses the measured MAXIMUM because DEC-099 fixed that in advance; the measured mean would have fitted.** Arguing for the mean with the figures in hand is precisely what the pre-registration refuses. **Nothing the main result depends on is affected** — Opus is a calibration-only side comparison — and **no accuracy figure for it exists or will be quoted.** For Rehman: 120 runs cost about **$2.06** at the mean and **$2.42** at the max; **$2.60** would cover the worst case.
+- 🧊 **One wedged batch, diagnosed rather than waited out.** The first Sonnet smoke batch sat `in_progress` for **155 minutes with 0 of 5 succeeded** while a Haiku batch on the same account finished in 35 minutes and two more in 12–18 — and every batch in the account's history before today ended within minutes. **Cancelled (4 canceled, 1 succeeded, so it *was* processing)** for about $0.004 and resubmitted; the resubmission took 98 minutes and every later batch 7–16.
+- 🔧 **A real gap closed: `batch.py` can now RESUME a submitted batch instead of paying for it twice.** It has persisted every batch id since DEC-064, documented as "the only way to collect those results instead of paying for them twice if this process dies while polling" — but nothing could use it, and **the environment killed every background task twice today**, the second time orphaning a batch that had already *ended* with 5 of 5 succeeded. `run()` now takes `resume_batch_id`, and the whole post-poll path is **shared** with the submit path rather than copied.
+- 🐞 **A bug of mine, caught by the smoke test before 400 runs saw it.** The first resume branch did not forward the schema, so `_collect` validated every reply against nothing: **five Sonnet answers carrying a real step, three evidence steps and `abstain: false` were stored as five ABSTENTIONS** — a 100% abstention rate where A3 and A6 had answered the same runs fine. The raw ledger rows were correct the whole time, which is the shape of fault that survives a casual look at the numbers. Fixed, the parameter is now required, a test reproduces it, and the five were re-collected **from cache at $0.0000**.
+- 🐞 **And the 24 Dec mistake repeated itself, caught in five calls rather than a hundred.** Running the driver as a plain script meant `.env` never loaded: 5 calls failed at $0.00 and stored 5 abstention predictions that are artefacts of a missing key. Predictions **deleted**, error rows **kept as the record**, driver now calls `load_env()` itself.
+- ✂️ **A4's 280 test runs went as two batches of 140**, because `BudgetGuard` projects the **worst case** — every answer filling the full 1,600-token output budget, which for 280 runs is $4.20 against $3.35 of remaining cap — and refused. Measured output is **153 tokens**, a thirteenth of that. Splitting let each half's worst case fit while the arm, prompt, set, view and seed stayed identical; the second half found the first 140 in cache. The same manoeuvre the 23 Dec session used on `test_arms`.
+- ⚠️ **The prompt cap is measurably biting, and the strong arm says so unprompted.** A4 abstained on **11 of 120** calibration runs, giving reasons like *"the log is heavily trimmed (steps 2-5, 9, 15-22 missing), so the decisive content is not visible."* That is TASK 1's measurement — 100 of 400 runs over the cap, median 10 steps dropped, max 43 — turning into a measured behavioural consequence. Checked rather than assumed: these are genuine model abstentions, distinguishable from the resume bug's opposite signature.
+
+- 🔒 **TASK 4 — THE TEST 3 ROUTER IS FROZEN AND TAGGED, AND THE LABELS WERE OPENED ONCE.** Candidate **(a)** won on the 120 calibration runs by **3.78 points** (+5.51 against +1.74) — outside DEC-099's 1.0-point band, **so the tie-break never applied.** Frozen into `configs/frozen.yaml` as `third_policy:` and tagged **`third-policy-freeze-v1`**, commit-then-tag, with the tag verified to name the commit holding the block. The block records **both** candidates' figures, deliberately: DEC-099 allows no second attempt, so a later reader must be able to see that the rule was *applied* rather than that the winner was *picked*. Then **all six preconditions passed** and the 280 labels were opened at `76adba417670`, once.
+- 🔴 **THE RESULT, and it is a failure to transfer** (`reports/third_dataset.md`). On 280 held-out runs, grouped for every interval:
+
+| | escalation | accuracy | cost/run | Δ vs rate-matched random |
+|---|---:|---:|---:|---:|
+| **Test 1** frozen policy, unchanged | 90.0% | 33.9% | $0.006651 | **+0.29 [−1.44, +2.06]** |
+| **Test 3** chosen rule (two cheap models disagree) | 58.2% | 32.1% | $0.004942 | **+2.81 [+0.01, +5.59]** |
+| always-cheap | 0% | 21.4% | $0.000896 | — |
+| always-strong | 100% | 35.0% | $0.007291 | — |
+| oracle (not achievable) | — | 41.1% | — | — |
+
+- 🧨 **Test 1 fails, in the same expensive direction as Test A.** Less accurate than always-strong **and** barely cheaper, with routing worth +0.29 points and an interval containing zero. **It pays almost the full price of the strong model for none of the benefit of choosing.** Two benchmarks of natural failures, two failures of the same frozen artefact — **which is what moves the claim from "it failed on Who&When" to "it did not transfer".**
+- ⚠️ **Test 3 is reported as NOT ESTABLISHED, not as a win.** Its CI excludes zero by **+0.01** — a hair — and **+2.81 is below the 3.4-point effect the pre-registered power calculation said 280 runs could detect.** The verdict function gained a **third case** for exactly this: DEC-099 fixed that a CI *containing* zero reads as underpowered but did not anticipate one that *barely excludes* it while the point estimate sits below the floor. Calling that "beats the control" would be true of the arithmetic and false of the evidence. **Local tuning moved the number in the right direction and proved nothing.**
+- 🧱 **One number bounds any method of this shape: on 85 of 280 runs (30%) both models blame the SAME WRONG STEP.** They agree, confidently, and are both wrong, so neither a disagreement rule nor a confidence threshold has anything to work with there. A property of the two models, not of the router.
+- 🔁 **Both headline figures were recomputed by different arithmetic** — closed form, and by drawing the rate-matched control 2,000 times — agreeing to **0.007 and 0.032 points**.
+- 🚨 **A published figure of mine was corrected because it did not reproduce.** `reports/third_early_warning.md` first reported 253 of 280 = 90.4%; the authoritative path gives **252 = 90.0%**, and so does a faithful re-run of the ad-hoc script, in two separate processes. **The cause is measured: exactly one run has a p-hat sitting 0.000907 from τ = 0.80**, and one run is 0.36 points. Test 2's verdict is untouched — both readings are far above both limits — but a figure that does not reproduce gets corrected, and a threshold with a run balanced on it to within a thousandth is a fragility a reader is entitled to know about.
+
+- 📄 **TASK 5 — the three-part story is in both papers, and the main text is 7,495 of its new 7,500-word budget.** §1.1, §4.6 and §7 of `submission.md` and §5.8 of `draft.md`: the router works on planted errors, the same frozen router fails on real ones, and on a third set of real errors it **fails again** while local tuning improves on it and cannot be established. **arXiv:2612.08485 now carries its ID in the submission and its transfer finding in both** — on τ-bench *"the rules alone reach 73.6% and the judge never exceeds them"*, and its advice that a gate *"may track log length, not the rule score"* is what §4.6 reaches independently. **Nothing was dropped to fit the budget**: six rounds of compression and a new **Appendix N**, which carries provenance, both licences, the grouping rationale, the choice rule, the full failure breakdown for both routers, the second recomputation, the knife edge, the five limits and the Opus stop. **No "first" claim** — the single occurrence is the existing disclaimer that this is *not* the first cost-aware gating study.
 
 ### 25 Dec (seventh session) — THE SECOND PILOT MEASURED WHAT THE MODEL REMEMBERS, NOT WHAT THE APP RETRIEVES
 
@@ -561,28 +589,36 @@
 
 ## 4. Next step (do these in order)
 
-0-NEWEST (25 Dec 2026, eighth session). **The third dataset: what is done, what is running, what is
-blocked.**
-  - **(a) ✅ TASKS 0, 1 and 2 are complete and committed.** The front-end spec is committed as
-    written; the third dataset is checked, grouped, split and sealed; **DEC-099 is committed at
-    `5828c53`, before the first paid call**, with all three tests, the choice rule, both
-    tie-breaks, the main measure, the recomputed detectable effect and the stop clause fixed in
-    advance.
-  - **(b) 🚧 TASK 3 is in progress and the binding constraint is batch latency, not money.** A3's
-    smoke is clean (5 of 5, $0.0040). The 5-item `claude-sonnet-5-5` smoke batch
-    `msgbatch_01UxW7Ef6U2uDUr3sgVdkjN2` has been `in_progress` for over 40 minutes, against the
-    **109 seconds** 23 Dec's 184-item batch took. Nothing is wrong with it — 0 errored, 5
-    processing — it is simply slow, and the remaining groups need roughly **seven more batches**.
-  - **(c) 🔒 The test labels stay sealed until the gate opens.** `agentdoctor third check` prints
-    the five preconditions and currently refuses on three of them, which is correct: the inputs do
-    not exist yet. **DEC-099 is explicit — if inputs are missing, do not open them.**
-  - **(d) 🟢 Money is not the constraint.** $8.6678 of $20 spent, **$11.33 unspent**, and DEC-099's
-    three caps need $7.19 of it. The worst-case projections put two of three groups over their cap,
-    but only on the assumption that every answer fills the full output budget; the smoke tests
-    decide, and `BudgetGuard.check` refuses the individual call that would breach a cap.
-  - **(e) ⚠️ One limit in the brief was corrected against the paper rather than repeated.** The
+0-NEWEST (25 Dec 2026, eighth session). **The third dataset is finished, and the answer is that the
+frozen router does not transfer.**
+  - **(a) ✅ ALL FIVE TASKS ARE COMPLETE.** The front-end spec is committed as written; the third
+    dataset is checked, grouped, split, sealed, run, frozen, opened and written up; **DEC-099 was
+    committed at `5828c53` before the first paid call**; and the three-part story is in both papers
+    with the main text at 7,495 of its new 7,500-word budget.
+  - **(b) 🔴 THE HEADLINE: the frozen router fails on a third dataset too.** 90.0% escalation, 91%
+    of always-strong's cost, 1.1 points below it, routing worth **+0.29 [−1.44, +2.06]** points.
+    **Two benchmarks of natural failures, two failures of the same artefact** — the claim is no
+    longer "it failed on Who&When" but "it did not transfer". The locally fitted rule reaches
+    **+2.81 [+0.01, +5.59]** at two-thirds the cost and is reported as **not established**, because
+    +2.81 is below the 3.4-point detectable effect fixed before any arm ran.
+  - **(c) ⛔ DEC-099's stop clause now applies.** Test 3 did not establish a gain, so there is **no
+    second candidate set and no re-tuned threshold**. A further attempt needs a new dated entry
+    from Rehman. This was written before the result for exactly this moment.
+  - **(d) ❓ TWO THINGS FOR REHMAN.** **(i) The Opus 5.6 side comparison stopped at its $2.25 cap**
+    on a measured projection of $2.4228 — its always-on thinking costs ~560 output tokens a run.
+    120 runs would cost about **$2.06** at the measured mean and **$2.42** at the max; **$2.60**
+    covers the worst case. Raising it is a decision, not a code change, and nothing in the main
+    result depends on it. **(ii) The paper's main text has 5 words of headroom** at 7,495 of 7,500,
+    which is too thin for comfortable revision — the next edit will need either a further trim or a
+    higher budget.
+  - **(e) 🟢 Money is not a constraint.** **$11.8136 of $20 spent, $8.19 unspent.** This session
+    spent **$3.1498**: `third_main` $2.9370 of $4.50, `third_haiku` $0.1270 of $0.44, `third_opus`
+    $0.0858 of $2.25. **No cap was breached and no sample was shrunk.**
+  - **(f) ⚠️ One limit in the brief was corrected against the paper rather than repeated.** The
     annotation protocol's measured anchoring points at **Gemini (76.8%)**, not Claude (64.5%), on
     this exact subset. The Claude concern is still reported; it is just not the largest effect.
+  - **(g) 🗓️ The only dated work outstanding is still the 1 Feb novelty re-check and the 28 Feb M4
+    freeze.** Neither has started and neither is blocked.
 
 0-OLDER (25 Dec 2026, seventh session). **Where the project actually is after this session.**
   - **(a) ⛔ The same-app planted-vs-natural experiment is DROPPED** under DEC-098, on evidence and
@@ -785,6 +821,28 @@ for the calendar time still to elapse, which is why this is 85% and not more. Wh
 further seeds.
 
 ## 6. Budget ledger summary
+
+### The 25 December snapshot (eighth session) — the third dataset
+
+- Paid: **$11.8136** of $20 · list price the same (DEC-014) · **$8.1864 left** · **8,292 calls**.
+- **This session spent $3.1498**, all of it on the third dataset: **`third_main` $2.9370 of its
+  $4.50 cap** (A3 on 400 runs plus A4 on 400), **`third_haiku` $0.1270 of $0.44** (A6 on 400), and
+  **`third_opus` $0.0858 of $2.25** — five smoke calls, after which that group **stopped at its cap
+  by the pre-registered rule** and did not run.
+- **Every group was gated by a 5-run smoke test and a projection from its measured tokens.** A6
+  came in at $0.1254 against a $0.1282 projection, within 2%. A7's projection was $2.4228 against
+  $2.25 and it stopped; `reports/third_opus_stopped.md` carries the arithmetic.
+- **Two refusals by the guard, both correct and both recorded.** `BudgetGuard` refused A4 on the
+  full 280 test runs because it projects the **worst case** ($4.20 against $3.35 of remaining cap);
+  the measured output is a thirteenth of that, so the run was split into two batches of 140, which
+  changed nothing about the arm, the prompt, the set or the seed. The second refusal is A7's.
+- **One cancelled batch cost about $0.004** — a wedged 5-item Sonnet batch, 0 of 5 after 155
+  minutes — and its resubmission was paid once, not twice. **A batch orphaned by a killed poller
+  was recovered rather than re-paid**, which is what `resume_batch_id` now exists for.
+- ⚠️ **The per-purpose caps now sum to $27.19, not $20** (DEC-099 added three worth $7.19). The
+  **$20 global cap is what binds**, a per-purpose cap can only refuse sooner than it, and three
+  tests pin all of that.
+
 
 **Second session of 23 Dec spent $0.00 and made no API call** — the independent recompute, all four
 exploratory analyses and both figures read stored predictions, the local frozen scorer and the
