@@ -32,13 +32,12 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
+from agentdoctor.paths import CACHE_DIR  # noqa: E402
+
 URL = "https://huggingface.co/datasets/TraceElephant/TraceElephant/resolve/main/data.zip"
 CD_OFFSET = 596_176_212
 CD_SIZE = 434_415
-CACHE = Path(
-    "C:/Users/RIZWAN~1/AppData/Local/Temp/claude/F--PIAIC-6-PROJECTS-Agent-Detector/"
-    "315ec0d8-138c-4559-838e-17e71138789e/scratchpad/traceelephant_metadata.json"
-)
+CACHE = CACHE_DIR / "traceelephant_metadata.json"
 OUT = REPO / "reports" / "traceelephant_check.md"
 HIGH, REVIEW = 0.95, 0.90
 

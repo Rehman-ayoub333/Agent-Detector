@@ -32,11 +32,9 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
-SCRATCH = Path(
-    "C:/Users/RIZWAN~1/AppData/Local/Temp/claude/F--PIAIC-6-PROJECTS-Agent-Detector/"
-    "190e3987-4c0c-4a48-ac5e-d53f9b568299/scratchpad"
-)
-PARQUET = SCRATCH / "aftraj_unsafe.parquet"
+from agentdoctor.paths import CACHE_DIR  # noqa: E402
+
+PARQUET = CACHE_DIR / "aftraj_unsafe.parquet"
 UNSAFE_URL = (
     "https://huggingface.co/datasets/ZBox008003/AFTraj/resolve/main/aftraj_unsafe.parquet"
 )
@@ -91,7 +89,7 @@ def norm(text: str) -> str:
 
 
 def load_aftraj() -> list[dict]:
-    """The 1,114 unsafe trajectories. Cached in the scratchpad; **never committed.**"""
+    """The 1,114 unsafe trajectories. Cached under `data/cache/`, which is git-ignored."""
     import pyarrow.parquet as pq
 
     if not PARQUET.exists():
@@ -321,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
     #: every interruption is a selection that invites being quietly narrowed.
     import json as _json
 
-    cache_path = SCRATCH / "scorer_v3_candidates.json"
+    cache_path = CACHE_DIR / "scorer_v3_candidates.json"
     cached = _json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
 
     candidates: list[Candidate] = []
@@ -446,6 +444,19 @@ def router_with_v3(test_results: dict[str, dict]) -> dict[str, dict]:
             "strong_usd": strong_usd,
         }
     return out
+
+
+def _n_train_for(candidates: list, mix: str) -> int:
+    """How many runs a given source mix trains on, read off the candidate table.
+
+    Used so the planted/natural split of the chosen mix is **derived from the same numbers the
+    selection table prints** rather than typed in beside it. A hard-coded 482 was how the earlier
+    write-up came to describe a majority-planted training set as "a corpus of natural failures".
+    """
+    for candidate in candidates:
+        if candidate.mix == mix:
+            return candidate.n_train
+    return 0
 
 
 def render(
@@ -581,7 +592,18 @@ def render(
         "",
         "## 5. What this answers, and it is not what we expected",
         "",
-        "**Training on natural failures did not fix transfer. Nothing close.** The chosen model "
+        "⚠️ **First, what the chosen model was actually trained on, because the obvious shorthand "
+        f"for it is wrong.** The selected mix is `{chosen.mix}`, and of its "
+        f"**{chosen.n_train} training runs {_n_train_for(candidates, 'aftraj-planted')} are "
+        f"PLANTED and {_n_train_for(candidates, 'aftraj-natural')} are natural** — read straight "
+        "off §2's table, where the planted-only and natural-only rows train on exactly those "
+        "counts. **So this is not 'a scorer trained on a corpus of natural failures'**: it is a "
+        "scorer trained on a majority-planted outside corpus that also contains natural failures. "
+        "Anything below that reads as a clean contrast in the fault's *origin* is overstating "
+        "what was varied.",
+        "",
+        "**Training on an outside corpus that included natural failures did not transfer. Nothing "
+        "close.** The chosen model "
         f"reaches **{chosen.recall_at_1:.1f} recall@1 on AFTraj's own held-out questions** and "
         f"**{test_results['testA']['v3']['r1']:.1f} on Who&When**, where a uniform ranking scores "
         f"{test_results['testA']['chance'].get('all:r1', float('nan')):.1f}. On Who&When Pro it "
@@ -589,24 +611,29 @@ def render(
         f"{test_results['testB']['chance'].get('all:r1', float('nan')):.1f} — **below chance.** A "
         "scorer can be very good on the corpus it was fitted to and carry none of it across.",
         "",
-        "**That is evidence on the question the appendix on scorer v2 said it could not settle, "
-        "and it points the other way.** Three scorers, three training sources, one target:",
+        "**It does bear on the question the appendix on scorer v2 said it could not settle, but "
+        "it does not settle it either.** Three scorers, three training sources, one target:",
         "",
         "| scorer | trained on | recall@1 on Who&When |",
         "|---|---|---:|",
         "| v1 (frozen) | injected faults, **a different corpus** | 5.5 |",
-        f"| **v3 (here)** | **natural + injected faults, a different corpus** | "
+        f"| **v3 (here)** | **mostly injected + some natural faults, a different corpus** | "
         f"**{test_results['testA']['v3']['r1']:.1f}** |",
         "| v2 (cross-validated) | natural faults, **the target corpus itself** | 30.7 |",
         "",
-        "**Adding natural failures to the training source bought almost nothing; moving the "
-        "training source into the target corpus bought everything.** On this evidence the "
-        "operative variable is **the corpus, not the fault's origin** — the opposite of the "
-        "reading that the v2 result was 'consistent with the training source being the cause'. "
-        "One caveat cuts both ways: AFTraj differs from Who&When in log length, agent roles, task "
-        "mix and harness as well as in fault origin, so **'corpus' here means all of that "
-        "together**. What this experiment does separate is origin from corpus, and it can do that "
-        "only because the origin changed while the corpus stayed foreign in both cases.",
+        "**What the three rows support, and nothing more: training on an outside corpus that "
+        "included natural failures did not transfer, while a scorer fitted inside the target "
+        "corpus does far better.** **This does not separate the fault's origin from the corpus**, "
+        "for two reasons that compound. **(1)** v3's training set is "
+        f"{_n_train_for(candidates, 'aftraj-planted')} planted runs to "
+        f"{_n_train_for(candidates, 'aftraj-natural')} natural ones, so the step from v1 to v3 "
+        "added natural failures to a planted corpus rather than replacing one origin with the "
+        "other. **(2)** AFTraj differs from Who&When in log length, agent roles, task mix and "
+        "harness as well as in fault origin, so every row here moves several things at once. "
+        "**Separating them still needs natural and planted failures over logs matched on length "
+        "and format**, which is exactly what the scorer v2 appendix said and what this experiment "
+        "does not provide. An earlier version of this report read these rows as showing that the "
+        "corpus and not the origin is what matters; that reading is withdrawn.",
         "",
         "**The gate built on v3 carries no information.** It escalates "
         + ", ".join(f"{m4.pct(r['rate'])} on {name}" for name, r in router.items())

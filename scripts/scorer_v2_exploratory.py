@@ -43,14 +43,13 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
+from agentdoctor.paths import CACHE_DIR  # noqa: E402
+
 OUT = REPO / "reports" / "scorer_v2_exploratory.md"
 #: Per-repeat results are cached so the 10 repeats can accumulate across several invocations:
 #: each repeat is a full 5-fold refit of both the v2 and the length-only models and the whole set
 #: does not fit in one run here. The cache is keyed by seed, so a cached repeat is the same repeat.
-REPEAT_CACHE = Path(
-    "C:/Users/RIZWAN~1/AppData/Local/Temp/claude/F--PIAIC-6-PROJECTS-Agent-Detector/"
-    "315ec0d8-138c-4559-838e-17e71138789e/scratchpad/v2_repeats.json"
-)
+REPEAT_CACHE = CACHE_DIR / "v2_repeats.json"
 #: `Run` does not carry the Who&When subset, so it is read from the database once and passed
 #: around. On Test A it maps 1:1 with the framework (Algorithm-Generated = captainagent,
 #: Hand-Crafted = magentic-one), which is why the two breakdowns agree.

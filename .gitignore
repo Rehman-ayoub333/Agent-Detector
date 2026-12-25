@@ -39,6 +39,13 @@ data/*.db-shm
 # scorer feature cache: regenerable from the DB with `agentdoctor scorer features`
 data/features/
 
+# exploratory-script cache (`agentdoctor.paths.CACHE_DIR`): cross-validation repeats, downloaded
+# dataset metadata, label-budget draws. Every file is regenerable by re-running the script that
+# wrote it. It is a project path rather than a system temp folder so the work survives a reboot and
+# is readable on another machine - five scripts used to hard-code a path that contained the chat
+# session id of whoever happened to write the cache first.
+data/cache/
+
 # hand-off exports: these carry raw trace text (task and step content) lifted out of the DB, so
 # they follow the DB's rule and not the reports' one. Regenerable - e.g. the error-analysis sheet
 # comes from `scripts/export_umair_error_analysis.py`.

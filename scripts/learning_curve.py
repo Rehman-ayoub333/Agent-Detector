@@ -42,11 +42,9 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
-SCRATCH = Path(
-    "C:/Users/RIZWAN~1/AppData/Local/Temp/claude/F--PIAIC-6-PROJECTS-Agent-Detector/"
-    "190e3987-4c0c-4a48-ac5e-d53f9b568299/scratchpad"
-)
-CACHE = SCRATCH / "learning_curve.json"
+from agentdoctor.paths import CACHE_DIR  # noqa: E402
+
+CACHE = CACHE_DIR / "learning_curve.json"
 OUT = REPO / "reports" / "learning_curve.md"
 
 BUDGETS = (0, 10, 20, 50, 100)
