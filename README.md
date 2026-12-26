@@ -294,8 +294,8 @@ is not committed.
 
 | Path | Contents |
 |---|---|
-| `src/agentdoctor/` | the package: data loading, scorer, diagnosis arms, LLM client, cost ledger, CLI |
-| `docs/` | the specification and the decision log; `PROGRESS.md` is the status file |
+| `src/agentdoctor/` | the package: data loading, scorer, diagnosis arms, router, LLM client, cost ledger, CLI — **ResearchDesk, the project's own app for RQ3, is `src/agentdoctor/researchdesk/`** |
+| `docs/` | the specification and the decision log; `PROGRESS.md` is the status file, and `RESULTS.md`, `STATUS_HISTORY.md` and `RELATED_WORK.md` hold the detail behind this page |
 | `configs/` | model roles, dated prices, and `frozen.yaml` (the prompt freeze) |
 | `prompts/` | the frozen prompt and its few-shot examples |
 | `reports/` | generated reports; every number quoted elsewhere comes from here |
@@ -303,10 +303,12 @@ is not committed.
 | `data/` | datasets and the SQLite database (contents git-ignored, manifest committed) |
 | `models/` | trained scorer artefacts |
 | `results/` | experiment outputs |
-| `app/` | reserved for ResearchDesk (RQ3, from April 2027) and the dashboard; empty so far |
 | `logs/` | JSONL run logs (git-ignored) |
 | `scripts/` | standalone helpers: the daily runner's scheduled task, the diagnosis viewer |
 | `.github/` | CI workflow, issue templates, pull-request template |
+
+There is no dashboard directory yet: M7 is at 0% and the Streamlit pages are specified but not
+written.
 
 Repository documentation: [CONTRIBUTING.md](CONTRIBUTING.md) (setup, tests, commit style),
 [SECURITY.md](SECURITY.md) (how keys are handled and how to report a problem),
@@ -339,15 +341,11 @@ decisions behind them) and [CITATION.cff](CITATION.cff).
 
 | Date | Milestone |
 |---|---|
-| **Done 18 December 2026** | A4, the strong filtered arm, on the calibration set (100/100) |
-| ~21 December 2026 | A3, the cheap filtered arm, on the calibration set — **complete 21 December, 100 of 100, 1.0% abstentions** |
-| 15 January 2027 | Cheap arm finishes all three seeds on the free tier (estimated, one day at a time) |
-| As soon as A3 is complete | Escalation policy fitted and threshold swept; **the policy freeze now happens when its inputs exist, not on a fixed date** (DEC-080), with **7 February 2027** kept as the deadline. `docs/FREEZE_CHECKLIST.md` lists the preconditions; `agentdoctor policy check` verifies them |
+| **Now** | **Dashboard (M7)** — build the pages in `docs/05b_frontend_spec.md`; the interface above is a prototype |
+| **On or after 11 January 2027** | RQ3's paid ResearchDesk runs may begin: fault injection, diagnosis and the fix-and-rerun loop |
 | 1 February 2027 | Novelty re-check against new publications |
-| 8 – 28 February 2027 | Final runs on Who&When and Who&When Pro; **results frozen 28 February** |
+| 28 February 2027 | **M4 freeze** — results frozen |
 | **26 March 2027** | **Paper draft (RQ1, RQ2)** |
-| April–May 2027 | ResearchDesk and the fix-and-rerun loop (RQ3) |
-| May 2027 | Dashboard |
 | **June 2027** | **Final report and submission** |
 
 ## Citation
