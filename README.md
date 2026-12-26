@@ -9,6 +9,26 @@
 [![Prompt freeze](https://img.shields.io/badge/prompt%20freeze-v1-informational.svg)](configs/frozen.yaml)
 ![Status](https://img.shields.io/badge/status-active%20research-orange.svg)
 
+## The result
+
+AgentDoctor works out which agent, and at which step, a failed LLM agent run went wrong, and it
+prices that diagnosis instead of reporting accuracy alone. **On planted errors the escalation policy
+works**: on the Who&When Pro test set it is 10.8 points more accurate than always calling the strong
+model, at 38% of its cost. **On two separate sets of real, human-labelled errors it fails** — on
+Who&When and again on a disjoint tool-use benchmark it is *less* accurate than always-strong while
+costing about as much, and its routing is worth no more than escalating as many runs at random.
+
+| Test set | Errors | Runs | Router | Always strong | Always cheap | Random, same rate | Cost vs always-strong |
+|---|---|---:|---:|---:|---:|---:|---:|
+| **Test B** — Who&When Pro | planted | 120 | **90.0%** | 79.2% | 75.8% | 76.7% (at 25%) | **38.1%** |
+| **Test A** — Who&When | real | 184 | 33.7% | 35.9% | 23.4% | 34.6% (at 90%) | 103.1% |
+| **Test 3** — TrajErrBench (tau2) | real | 280 | 33.9% | 35.0% | 21.4% | 33.6% (at 90%) | 91.2% |
+
+Step-attribution accuracy, one escalation policy frozen before any test label was read and applied
+unchanged to all three sets. Confidence intervals, costs per run and the pre-specified verdicts are
+in [`reports/m4_results.md`](reports/m4_results.md) (Tests A and B) and
+[`reports/third_dataset.md`](reports/third_dataset.md) (Test 3).
+
 ## Abstract
 
 When a multi-agent LLM system fails, someone has to work out which agent went wrong and at which
