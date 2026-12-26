@@ -179,6 +179,17 @@ coefficients without importing the analysis code.
 
 ![Cost against accuracy on both test sets](reports/figures/f1_cost_accuracy.png)
 
+## Interface preview
+
+![Dashboard mock-up: toggles for the kind of errors and for who answers, a flow showing 28 runs keeping the cheap answer against 252 sent to the strong model at 33.9% correct, and a bar chart putting the router at 33.9% beside always-strong 35.0%, always-cheap 21.4% and a random pick at 33.6%.](docs/assets/interface_overview.png)
+
+*Interface design prototype. The dashboard is not built yet.*
+
+The design and the page-by-page specification are in
+[`docs/05b_frontend_spec.md`](docs/05b_frontend_spec.md) and
+[`docs/05_dashboard_design.md`](docs/05_dashboard_design.md). Milestone M7 is at 0%; the numbers
+drawn in the mock-up are the real ones from `reports/third_dataset.md`.
+
 ## Cost control
 
 The budget is a hard constraint, not an estimate.

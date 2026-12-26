@@ -265,6 +265,47 @@ NEXT = [
     "Repair experiment (RQ3) in February. Paper draft gate: 26 March 2027. Final submission: June 2027.",
 ]
 CHANGELOG = CHANGELOG + [("25 Dec 2026", "Report 15: second cheap model, three exploratory studies, ResearchDesk trial repeated.")]
+# ---- Report 16 updates (25 Dec 2026, evening)
+REPORT_NO = 16
+PROGRESS = [r for r in PROGRESS if not r[0].startswith("M6")]
+PROGRESS.insert(5, ("M6 Repair experiment (RQ3)", 10, 30, "Test application built and its search step fixed; paid runs start after 11 January 2027"))
+DONE = [d for d in DONE if "automated tests pass" not in d and "ResearchDesk trial repeated" not in d] + [
+    "Third dataset tested: TrajErrBench, 400 natural failures labelled by people (120 for calibration, 280 for testing). The plan was fixed in writing before any paid call.",
+    "Two statements in the paper about the outside-dataset scorer corrected; the paper now includes the third dataset.",
+    "ResearchDesk search step fixed: 174 of 178 usable runs now read a document before answering (before: 41 of 120 searched).",
+    "Interactive front-end design and specification prepared.",
+    "1,207 automated tests pass; every paid call logged.",
+]
+RESULT_TABLES = RESULT_TABLES[:1] + [
+    ("Third dataset: 280 held-out natural failures (plan fixed before the runs)",
+     ["Method", "Correct", "Gain over random, points", "Cost per run", "Verdict"],
+     [["Frozen policy, unchanged", "33.9%", "+0.29 [-1.44, +2.06]", "USD 0.0067", "Does not transfer"],
+      ["New rule: two cheap models disagree", "32.1%", "+2.81 [+0.01, +5.59]", "USD 0.0049", "Not established"],
+      ["Always strong", "35.0%", "-", "USD 0.0073", "-"],
+      ["Always cheap", "21.4%", "-", "USD 0.0009", "-"]]),
+] + RESULT_TABLES[1:]
+RESULT_NOTE = (
+    "Reading: the method works on planted errors and has now failed on two separate sets of natural errors. "
+    "The new rule looks better than random, but its gain is smaller than the 3.4 points this test could reliably "
+    "detect, so it is not claimed. In 85 of 280 runs both models blamed the same wrong step, which no rule that "
+    "compares two models can repair. As decided in advance, no further routers will be tried.")
+BUDGET = [["Spent so far", "USD 11.81 of 20.00"], ["Remaining", "USD 8.19"],
+          ["Paid runs still needed for the paper", "None"],
+          ["Repair experiment (RQ3)", "USD 1.18 to 2.77 projected; starts after 11 January 2027"]]
+PROBLEMS = [p for p in PROBLEMS if not p[0].startswith("ResearchDesk agents often")] + [
+    ("ResearchDesk agents often answered without searching the documents.",
+     "Fixed on 25 December. A planned comparison of planted and natural errors inside this application was dropped, "
+     "because 14.5% of its trial runs failed for technical reasons (limit: 5%).", "Closed"),
+    ("No funds for paid model calls until 11 January 2027.",
+     "Work that needs no paid calls comes first: paper, TMLR format and dashboard.", "Managed"),
+]
+NEXT = [
+    "Until 11 January: finish the paper text and build the dashboard. No paid calls.",
+    "From 11 January: repair experiment (RQ3).",
+    "Repeat the search for competing papers on 1 February 2027.",
+    "Paper draft gate: 26 March 2027. Final submission: June 2027.",
+]
+CHANGELOG = CHANGELOG + [("25 Dec 2026", "Report 16: third dataset tested; the frozen policy does not transfer; paid work paused until 11 January.")]
 # ---------------------------------------------------------------- LAYOUT
 NAVY = colors.HexColor("#1F3A5F")
 LIGHT = colors.HexColor("#EEF2F7")
