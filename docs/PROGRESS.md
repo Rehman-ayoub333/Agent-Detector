@@ -10,7 +10,7 @@
 > 4. Commit the update: `docs: update progress`. Use real timestamps; never squash or rebase.
 > 5. **Advisor loop (DEC-050):** Claude Code is the only one that commits here. It ends each session with a HANDOFF block; Rehman pastes it to the planning chat (advisor), which sends back doc changes + the next prompt.
 
-**Last updated:** 25 Dec 2026, eighth session · by: Claude Code (**🔴 THE FROZEN ROUTER DOES NOT TRANSFER, AND A THIRD DATASET SAYS SO. Applied unchanged to 400 real human-labelled failures disjoint from both existing datasets, it escalates 90.0% of 280 held-out runs, costs 91% of always-strong, scores 1.1 points BELOW it, and its routing is worth +0.29 [-1.44, +2.06] points over escalating as many runs at random. Two benchmarks of natural failures, two failures of the same artefact. A rule fitted on that dataset's own calibration split reaches +2.81 [+0.01, +5.59] at two-thirds the cost and is reported as NOT ESTABLISHED, because +2.81 is below the 3.4-point effect the pre-registered power calculation said 280 runs could detect. Local tuning moved the number in the right direction and proved nothing. The Opus side comparison STOPPED at its cap and has no accuracy figure. All of it was fixed in DEC-099 before the first paid call.** · *(earlier in this session: A THIRD DATASET OF REAL FAILURES IS IN FLIGHT under DEC-099, committed before the first paid call. TrajErrBench's tau2 part, English, 400 human-labelled failures: USABLE, overlap with both existing datasets ZERO at every band (max cosine 0.61), 232 task groups, split 120 calibration / 280 test at seed 42 with no group in both, and the 280 test labels SEALED OUT OF THE DATABASE behind a committed sha256. All three tests, the choice rule, both tie-breaks, the recomputed 3.4–5.4-point detectable effect and the stop-if-it-fails clause were fixed in advance. 300 of 400 runs fit the prompt cap; 100 do not and lose context.**) · *(previous session: ⛔ THE SAME-APP PLANTED-VS-NATURAL EXPERIMENT IS DROPPED under DEC-098, whose five limits were committed before the trial ran. Four of them pass and the pair rate went from 1-in-40 to 18-in-40 at temperature 0.7 — but technical failures went 0% → 14.5%, because the same sampling re-opened the native-tool-call refusal that temperature 0 suppressed. Earlier in the session: the second pilot was measuring recall, not retrieval — 79 of its 120 runs never requested a paragraph and `READ:` was used zero times, because the prompt never listed the ten titles.** Earlier: **the pilot was re-run after two HARNESS faults were fixed — 0 technical failures, 0 provider 400s — but only 1 of 40 questions gives both outcomes, so the app is near-deterministic. And training a scorer on an OUTSIDE corpus that included natural failures did NOT fix transfer: 9.9 recall@1 against a 9.5 uniform ranking — a claim of ours is withdrawn. **(Corrected 25 Dec: that corpus is 482 planted runs to 215 natural, so the experiment does NOT separate fault origin from corpus, and the wording that said it did is itself now withdrawn.)**** Earlier: **🔒 ESCALATION POLICY FROZEN — `policy-freeze-v1`, cascade τ = 0.80**)*
+**Last updated:** 26 Dec 2026, ninth session · by: Claude Code (**📄 DOCUMENTATION ONLY, $0, NO PAID CALL. The README is now a **1,499-word front page** against about 8,000 before: it opens with the result — three sentences and one table covering all three test sets — and every long section moved, unchanged, to a file it links to. New: `docs/RESULTS.md`, `docs/METHOD.md`, `docs/COST.md`, `docs/STATUS_HISTORY.md`, `docs/RELATED_WORK.md`. **Nothing was deleted, no result, frozen file or paper section was touched, and the two new prose files were added to `check_paper_consistency.py`'s FILES so moving text out of the README does not move it out of the checker's reach.** The abstract now states the negative result; the roadmap drops finished rows and the layout table drops an `app/` row the repository does not have; the interface prototype is shown with the caption that the dashboard is not built. The spend figures were refreshed from `agentdoctor budget` — the README's $8.6678 predated the third dataset.**) · *(previous session: **🔴 THE FROZEN ROUTER DOES NOT TRANSFER, AND A THIRD DATASET SAYS SO. Applied unchanged to 400 real human-labelled failures disjoint from both existing datasets, it escalates 90.0% of 280 held-out runs, costs 91% of always-strong, scores 1.1 points BELOW it, and its routing is worth +0.29 [-1.44, +2.06] points over escalating as many runs at random. Two benchmarks of natural failures, two failures of the same artefact. A rule fitted on that dataset's own calibration split reaches +2.81 [+0.01, +5.59] at two-thirds the cost and is reported as NOT ESTABLISHED, because +2.81 is below the 3.4-point effect the pre-registered power calculation said 280 runs could detect. Local tuning moved the number in the right direction and proved nothing. The Opus side comparison STOPPED at its cap and has no accuracy figure. All of it was fixed in DEC-099 before the first paid call.** · *(earlier in this session: A THIRD DATASET OF REAL FAILURES IS IN FLIGHT under DEC-099, committed before the first paid call. TrajErrBench's tau2 part, English, 400 human-labelled failures: USABLE, overlap with both existing datasets ZERO at every band (max cosine 0.61), 232 task groups, split 120 calibration / 280 test at seed 42 with no group in both, and the 280 test labels SEALED OUT OF THE DATABASE behind a committed sha256. All three tests, the choice rule, both tie-breaks, the recomputed 3.4–5.4-point detectable effect and the stop-if-it-fails clause were fixed in advance. 300 of 400 runs fit the prompt cap; 100 do not and lose context.**) · *(previous session: ⛔ THE SAME-APP PLANTED-VS-NATURAL EXPERIMENT IS DROPPED under DEC-098, whose five limits were committed before the trial ran. Four of them pass and the pair rate went from 1-in-40 to 18-in-40 at temperature 0.7 — but technical failures went 0% → 14.5%, because the same sampling re-opened the native-tool-call refusal that temperature 0 suppressed. Earlier in the session: the second pilot was measuring recall, not retrieval — 79 of its 120 runs never requested a paragraph and `READ:` was used zero times, because the prompt never listed the ten titles.** Earlier: **the pilot was re-run after two HARNESS faults were fixed — 0 technical failures, 0 provider 400s — but only 1 of 40 questions gives both outcomes, so the app is near-deterministic. And training a scorer on an OUTSIDE corpus that included natural failures did NOT fix transfer: 9.9 recall@1 against a 9.5 uniform ranking — a claim of ours is withdrawn. **(Corrected 25 Dec: that corpus is 482 planted runs to 215 natural, so the experiment does NOT separate fault origin from corpus, and the wording that said it did is itself now withdrawn.)**** Earlier: **🔒 ESCALATION POLICY FROZEN — `policy-freeze-v1`, cascade τ = 0.80**)*
 
 ---
 
@@ -56,7 +56,53 @@
 
 > Dates, model names and prices inside `03`, `04`, `06` are from 6 Nov. Where they differ, `decisions.md` wins (DEC-045…070). `03`, `04`, `06`, `07` and `08` were synced to DEC-064…070 on 14 Dec, each changed line citing its DEC.
 
-## 3. Current status (25 Dec 2026, eighth session)
+## 3. Current status (26 Dec 2026, ninth session)
+
+### 26 Dec (ninth session) — THE README IS A FRONT PAGE AGAIN: 8,156 words to 1,499, nothing lost
+
+- 📄 **The README leads with the result.** Three plain sentences and **one table for all three test
+  sets** — runs, router, always-strong, always-cheap, the rate-matched random control and cost as a
+  share of always-strong — sourced from `reports/m4_results.md` and `reports/third_dataset.md`. The
+  only derived figure is Test 3's random control at **33.6%**, which is its 33.9% accuracy minus the
+  reported **+0.29**-point Δ.
+- 📦 **Five new files, every one of them text that was already written.** `docs/RESULTS.md` (the
+  full results and the research-integrity audit), `docs/METHOD.md` (why it matters, the pipeline,
+  the dataset table with both licences, reproducibility, the research questions, the repository
+  layout and every $0 command), `docs/COST.md`, `docs/STATUS_HISTORY.md` (the per-milestone notes)
+  and `docs/RELATED_WORK.md` (the novelty correction in full). **Moved unchanged**, apart from
+  relative image links that gained a `../`.
+- 🛡️ **The checker was extended, not weakened.** `scripts/check_paper_consistency.py` now reads
+  `docs/RESULTS.md` and `docs/RELATED_WORK.md` as well as the two papers and the README, so the
+  withdrawn phrasings and the restated facts are still checked where the prose now lives. No test
+  reads the repository README, so none needed changing.
+- 🔢 **Two stale numbers corrected from their own sources.** Spend was **$8.6678 across 7,057
+  calls** in the README and is **$11.8136 of $20 across 8,292 calls** in the ledger — it predated
+  the third dataset's $3.1498. And the status block still said a third dataset was *in flight*; it
+  finished on 25 December. Milestone percentages are unchanged: **overall 67.0%, paper track 91.4%**.
+- 🗺️ **The roadmap and the layout now describe the repository that exists.** Finished and overtaken
+  rows are gone; what remains is the dashboard now, **RQ3's paid runs on or after 11 January 2027**,
+  the 1 February novelty re-check, the 28 February M4 freeze, the 26 March draft and June 2027.
+  **The `app/` row is removed** — `app/` is an empty, untracked directory, and ResearchDesk has
+  always lived in `src/agentdoctor/researchdesk/`.
+- 🖼️ **The interface prototype is on the front page** (`docs/assets/interface_overview.png`) with
+  alt text and the caption *"Interface design prototype. The dashboard is not built yet."* M7 is
+  still 0%. `docs/05b_frontend_spec.md` and the supervisor's Report 16 are committed as they stood.
+- ✅ **Every command the README shows was run, not assumed.** `freeze` (OK, 8 files), `budget`,
+  `keys`, `leak-scan`, `router headroom`, `cue-controls`, `baselines`, the `--dry-run` projection
+  and both forms of `scripts/callforge_show_diagnosis.py` all work; `data download`, `data build`,
+  `scorer run --shift-checks`, `scorer score` and `data backfill-arm` were verified to parse.
+- ⚠️ **One thing found and deliberately not committed: two reports no longer regenerate
+  byte-identically.** Re-running `router headroom` reproduces every accuracy in
+  `reports/router_headroom.md` but **not its cost column** (always-cheap $0.000848 → $0.002438),
+  because the ledger now attributes more cheap-arm calls to those runs; and `m1_baselines.md`'s A1
+  row moves (63.3 → 66.7 step exact) because the database holds more prompt-dev answers than when
+  it was written. **Both files were restored with `git checkout`** — this session touches no
+  result. Accuracy figures are unaffected and nothing quoted anywhere changes, but a reader who
+  regenerates those two reports will see the difference. **For Rehman: a decision, not a bug.**
+- ✅ **End of session: 1,210 passed, 13 skipped, 2 deselected, 0 failures.** `ruff` clean;
+  `agentdoctor freeze` **OK on 8 files**; both paper checkers green (**63 of 63**, main text 7,495
+  of 7,500). **$0 spent, not one API call; ledger unchanged at $11.8136 of $20.** No frozen file,
+  no τ, no `reports/` file and no paper section was modified.
 
 ### 25 Dec (eighth session) — A THIRD DATASET OF REAL FAILURES: USABLE, SPLIT, SEALED, AND EVERY TEST LOCKED BEFORE THE FIRST PAID CALL
 
@@ -589,7 +635,19 @@
 
 ## 4. Next step (do these in order)
 
-0-NEWEST (25 Dec 2026, eighth session). **The third dataset is finished, and the answer is that the
+0-NEWEST (26 Dec 2026, ninth session). **The README is a front page again, and nothing was lost.**
+  - **(a) ✅ 8,156 words to 1,499**, with the result first and every long section moved unchanged to
+    `docs/RESULTS.md`, `docs/METHOD.md`, `docs/COST.md`, `docs/STATUS_HISTORY.md` or
+    `docs/RELATED_WORK.md`. $0 spent, no paid call, no result or frozen file touched.
+  - **(b) ⚠️ FOR REHMAN — two reports do not regenerate byte-identically any more.**
+    `reports/router_headroom.md`'s cost column and `reports/m1_baselines.md`'s A1 row move when
+    re-run, because the ledger and the database have grown since they were written. Accuracies are
+    unchanged and nothing quoted anywhere moves. **They were restored, not committed** — refreshing
+    a results file is your call, not a documentation session's.
+  - **(c) ▶️ Next is the dashboard (M7)**, which the roadmap now dates as "now"; RQ3's paid runs
+    wait until on or after 11 January 2027.
+
+1-PREVIOUS (25 Dec 2026, eighth session). **The third dataset is finished, and the answer is that the
 frozen router does not transfer.**
   - **(a) ✅ ALL FIVE TASKS ARE COMPLETE.** The front-end spec is committed as written; the third
     dataset is checked, grouped, split, sealed, run, frozen, opened and written up; **DEC-099 was
