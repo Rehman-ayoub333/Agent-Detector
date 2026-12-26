@@ -31,7 +31,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-FILES = ("docs/paper/submission.md", "docs/paper/draft.md", "README.md")
+#: `docs/RESULTS.md` holds the detailed result sections that used to live in `README.md`
+#: (26 Dec 2026). It is checked here for the same reason the README is: moving prose out of the
+#: front page must not move it out of the checker's reach.
+FILES = ("docs/paper/submission.md", "docs/paper/draft.md", "README.md", "docs/RESULTS.md")
 
 #: A paragraph containing one of these may also contain a retracted phrasing, because it is naming
 #: that phrasing in order to correct or disown it. **Every marker is itself a negation**, so a
