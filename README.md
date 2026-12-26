@@ -33,25 +33,27 @@ in [`reports/m4_results.md`](reports/m4_results.md) (Tests A and B) and
 
 When a multi-agent LLM system fails, someone has to work out which agent went wrong and at which
 step. Published methods answer that question with large language models and report accuracy while
-leaving the cost of the diagnosis itself unmeasured. AgentDoctor treats cost as a first-class
-result: a free gradient-boosted step scorer narrows a trace to a handful of candidate steps, a
+leaving the cost of the diagnosis itself unmeasured. AgentDoctor treats cost as a result in its
+own right: a free gradient-boosted step scorer narrows a trace to a handful of candidate steps, a
 cheap model diagnoses most runs, and an **escalation policy** sends a run to a strong model only
-when the evidence says the cheap answer cannot be trusted. Every number is reported on a cost–accuracy curve rather
-than as a single accuracy figure, and the whole study runs under a hard $20 budget with a
+when the evidence says the cheap answer cannot be trusted. **The headline is split, and the negative
+half is the larger finding:** the policy beats always calling the strong model on planted errors, by
+10.8 points at 38% of its cost, and then fails on real human-labelled errors twice over — on
+Who&When and again on a disjoint tool-use benchmark it is less accurate than always-strong, costs
+about as much, and routes no better than escalating as many runs at random. Every number is reported
+on a cost–accuracy curve rather than as a single accuracy figure, under a hard $20 budget with a
 list-price ledger behind every call. The work is a BS Computer Science final year project at
 Government College University Faisalabad, with a paper draft due March 2027.
 
-> ⚠️ **Novelty correction, 24 December 2026.** An earlier version of this README and of the paper
-> claimed that no published study routes between a cheap and a strong judge for failure attribution.
-> **That is not true.** [arXiv:2612.08485](https://arxiv.org/abs/2612.08485) (5 December 2026) gates
-> an LLM judge behind a rule-based debugger on the same 184 Who&When runs we use, and its §5.5.5
-> adds an exploratory **cheap-judge-to-strong-judge cascade**, its §5.5.4 a **random gate** at equal
-> call budgets, and its §3.3 a **threshold fixed in advance**. We make **no priority claim**. What
-> is particular to this project is narrower and is the only thing we now assert: a **learned**
-> policy rather than a constant, **both** models priced in dollars rather than compared by call
-> count, and **planted and natural** errors rather than natural alone. That paper could not price
-> its cheap judges ("we could not price the cheap judges, so we compare calls") and evaluates
-> natural failures only. Full sweep: `reports/novelty_check_2026-12-24.md`.
+## Related work
+
+Cost-aware gating for failure attribution is already published, and we make **no priority claim**:
+[arXiv:2612.08485](https://arxiv.org/abs/2612.08485) (5 December 2026) gates an LLM judge behind a
+rule-based debugger on the same 184 Who&When runs, with a cheap-judge-to-strong-judge cascade, a
+random gate at equal call budgets and a threshold fixed in advance. What is particular here is
+narrower: a **learned** policy rather than a constant, **both** models priced in dollars rather than
+compared by call count, and **planted and natural** errors rather than natural alone — the full
+correction and the sweep behind it are in [`docs/RELATED_WORK.md`](docs/RELATED_WORK.md).
 
 ## Why this matters
 
